@@ -50,10 +50,14 @@ local PAGES: { Page } = {
 	},
 	{
 		title = "CLASSES & DIAMONDS",
-		text = ("Survive nights (+%d) and arrest thieves (+%d) to earn diamonds. Spend them on classes in the SHOP."):format(
-			Config.Diamonds.PerNight,
-			Config.Diamonds.PerArrest
-		),
+		text = if Config.Diamonds.PerArrest > 0
+			then ("Survive nights (+%d) and arrest thieves (+%d) to earn diamonds. Spend them on classes in the SHOP."):format(
+				Config.Diamonds.PerNight,
+				Config.Diamonds.PerArrest
+			)
+			else ("Survive nights (+%d) and complete daily quests to earn diamonds. Spend them on classes in the SHOP."):format(
+				Config.Diamonds.PerNight
+			),
 		scene = { { icon = "Classes" }, { class = "Assault" }, { icon = "Diamond" } },
 	},
 }

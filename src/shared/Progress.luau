@@ -562,8 +562,8 @@ end
 export type Goal = {
 	kind: string, -- "Class" | "Level" | "Quest"
 	icon: string, -- пиксельная иконка (UI/PixelIcon)
-	text: string, -- надпись на полоске: «38/150 TO TECHNICIAN»
-	near: string, -- крупно на GAME OVER: «112 MORE TO TECHNICIAN»
+	text: string, -- надпись на полоске: «12/30 TO TECHNICIAN»
+	near: string, -- крупно на GAME OVER: «18 MORE TO TECHNICIAN»
 	have: number,
 	need: number,
 	fraction: number, -- 0..1

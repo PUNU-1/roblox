@@ -2,7 +2,7 @@
 --
 -- Окно: клавиша B, кнопка SHOP под алмазами (HubHUD), F у подставки витрины или нажатие на серую карточку.
 -- 5 больших карточек — крутящаяся 3D-модель класса, умение, описание с числами из Config, цена и кнопка
--- BUY 150 💎 / NEED 150 💎 / OWNED / FREE. Покупка — с подтверждением «Buy Technician for 150 💎?», потом Remote
+-- BUY 30 💎 / NEED 30 💎 / OWNED / FREE. Покупка — с подтверждением «Buy Technician for 30 💎?», потом Remote
 -- BuyClass; сервер сам проверяет класс, цену и алмазы (ProfileStore) и отвечает ShopResult. Закрыть — B или крестик.
 -- Этап 5, блок A: окно в пиксельном стиле (UI/PixelWindow), кнопки BUY / OWNED / YES / NO — пиксельные.
 --
@@ -418,7 +418,7 @@ end
 local function refresh()
 	local state = status()
 	walletLabel.Text = if state == ProfileStatus.Loading or state == nil then "..." else tostring(GameState.diamondsOf(localPlayer))
-	local sub = "Earn diamonds by surviving nights and catching thieves"
+	local sub = "Earn diamonds by surviving nights and completing quests"
 	if state == ProfileStatus.Offline then
 		sub ..= '   <font color="#E8913A">Studio: all classes are open, diamonds are not saved</font>'
 	elseif state == ProfileStatus.Error then
@@ -450,7 +450,7 @@ function confirmOpen(role: string)
 	if not enabled then
 		local cost = GameState.classPrice(role)
 		if cost > 0 and not GameState.ownsClass(localPlayer, role) and status() == ProfileStatus.Ready then
-			showMessage(("You need %d more 💎 — survive nights and catch thieves"):format(cost - GameState.diamondsOf(localPlayer)), Colors.Red)
+			showMessage(("You need %d more 💎 — survive nights and complete quests"):format(cost - GameState.diamondsOf(localPlayer)), Colors.Red)
 		end
 		return
 	end

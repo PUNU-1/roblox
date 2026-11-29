@@ -441,17 +441,26 @@ local function resetChest(has: boolean)
 	chestScale.Scale = 1
 end
 
-Remotes.get(Remotes.Names.ChestResult).OnClientEvent:Connect(function(amount, gold)
-	if typeof(amount) ~= "number" or chestState == "none" then
+Remotes.get(Remotes.Names.ChestResult).OnClientEvent:Connect(function(diamonds, gold, xp)
+	if typeof(diamonds) ~= "number" or chestState == "none" then
 		return
 	end
+	local xpAmount = if typeof(xp) == "number" then math.max(0, math.floor(xp)) else 0
 	chestState = "open"
 	chestButton.root.Visible = false
 	chestIcon.Visible = gold ~= true
 	chestGoldIcon.Visible = gold == true
+	local parts = {}
+	if xpAmount > 0 then
+		table.insert(parts, ('<font color="#FFFFFF">+%d XP</font>'):format(xpAmount))
+	end
+	if diamonds > 0 then
+		table.insert(parts, ("+%d 💎"):format(diamonds))
+	end
+	local rewardText = if #parts > 0 then table.concat(parts, "  ") else "+0 XP"
 	chestText.Text = if gold == true
-		then ('<font color="#FFE08A">GOLDEN CHEST! x%d</font>   +%d 💎'):format(Config.Chest.GoldMultiplier, amount)
-		else ("+%d 💎"):format(amount)
+		then ('<font color="#FFE08A">GOLDEN CHEST!</font>  %s'):format(rewardText)
+		else rewardText
 	chestText.Visible = true
 	-- Подпрыгивает, когда открылся
 	chestScale.Scale = 0.7
@@ -658,12 +667,12 @@ local function showResults(results: { [string]: any })
 	local nightDiamonds = if typeof(results.diamonds) == "table" then tonumber(results.diamonds[myKey]) else nil
 	local runDiamonds = if typeof(results.diamondsRun) == "table" then tonumber(results.diamondsRun[myKey]) else nil
 	local notSaved = if results.diamondsSaved == false then '  <font size="16" color="#8A93A6">(not saved in Studio)</font>' else ""
-	-- Бонус за друга в команде (этап 6, блок H2)
+	-- Бонус за друга в команде (этап 6, блок H2; этап 9, S1: +1 💎 за забег от 3 ночей)
 	local bonus = if typeof(results.friendsBonus) == "table" then tonumber(results.friendsBonus[myKey]) or 0 else 0
 	if bonus > 0 then
-		notSaved = ('   <font size="18" color="#%s">Friends bonus +%d%%</font>'):format(
+		notSaved = ('   <font size="18" color="#%s">Friends bonus +%d 💎</font>'):format(
 			Colors.Turquoise:ToHex(),
-			math.floor(Config.Diamonds.FriendsBonus * 100 + 0.5)
+			bonus
 		) .. notSaved
 	end
 	if resultsGameOver and runDiamonds then

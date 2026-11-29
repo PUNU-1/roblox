@@ -1,12 +1,12 @@
 -- Надписи прогресса (этап 6, блок H1, решение 85). Общий модуль: хаб (HubHUD) и музей (Progress.client).
 -- Слушает Remote ProgressEvent (решает и считает всё сервер, ProgressService):
---  • LevelUp — крупно по центру «LEVEL UP!», «LV 12», новое звание и «+60» с алмазом, пиксельное конфетти, звук;
---  • Quest — полоска «QUEST DONE! +20» с алмазом и текстом задания;
+--  • LevelUp — крупно по центру «LEVEL UP!», «LV 12», новое звание и «+3» с алмазом, пиксельное конфетти, звук;
+--  • Quest — полоска «QUEST DONE! +2» с алмазом и текстом задания;
 --  • Badge — полоска «ACHIEVEMENT!» с медалью;
---  • Newbie — полоска «WELCOME, GUARD! +40» и «1 FREE RUN WITH ANY CLASS»;
---  • TrialOver — полоска «LIKED TECHNICIAN?» и «GET IT IN THE LOBBY CLASS SHOP - 150»;
+--  • Newbie — полоска «WELCOME, GUARD! +5» и «1 FREE RUN WITH ANY CLASS»;
+--  • TrialOver — полоска «LIKED TECHNICIAN?» и «GET IT FOREVER IN THE LOBBY CLASS SHOP - 30»;
 --  • Card — полоска «NEW IN COLLECTION!» и имя карточки (этап 6, блок H2);
---  • Collection — полоска «COLLECTION COMPLETE! +100» (этап 6, блок H2).
+--  • Collection — полоска «COLLECTION COMPLETE! +10» (этап 6, блок H2).
 -- Полоски идут по очереди, по 3.5 сек.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
