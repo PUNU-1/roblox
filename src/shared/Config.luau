@@ -448,7 +448,7 @@ local Config = {
 		KeyLabel = "M",
 		ButtonGap = 6, -- отступ кнопки настроек в музее от SHOP / STATS
 		WindowWidth = 560,
-		WindowHeight = 410,
+		WindowHeight = 466, -- 6 строк (включая INVITE FRIENDS, этап 9 S6)
 	},
 
 	Lobby = { -- круг START SHIFT в комнате охраны (блок B1): встал в круг — ты в команде
@@ -734,6 +734,17 @@ local Config = {
 	CodeSettings = {
 		MaxLength = 20, -- макс. длина строки от клиента
 		Cooldown = 2, -- не чаще 1 раза в 2 сек на игрока
+	},
+
+	-- Приглашение друзей (этап 9, S6, решение 109): кнопка INVITE (хаб и музей), LaunchData = UserId пригласившего.
+	-- Новичок зашёл впервые по приглашению → ему +2 💎 к подарку новичка, пригласившему +2 💎 (макс. 10 наград).
+	Invite = {
+		InviterDiamonds = 2,
+		InviteeDiamonds = 2,
+		MaxRewards = 10,
+		MaxUserIdDigits = 15,
+		Key = Enum.KeyCode.J, -- клавиша приглашения в музее
+		KeyLabel = "J",
 	},
 
 	-- Опыт, уровни и звания (этап 6, блок H1, решение 85). Хранятся в профиле (ProfileStore, PlayerProfile_v1),
