@@ -1,13 +1,13 @@
--- Хаб (этап 9, S2): площадь перед музеем на закате и 4 фургона охраны.
+-- Хаб (этап 9, S2–S3): площадь перед музеем на закате, 4 фургона охраны, 3 доски рекордов, награды в мире, 3 ларька с NPC, тир и полоса.
 -- Строится кодом помощниками MapBuilder.newKit и моделями MapDecor (без лишних деталей — для телефонов).
 --
 --   Вид сверху (север вверху, −Z):
---   +--- фасад дома --- [   МУЗЕЙ: колонны, ступени, вывеска   ] --- фасад дома ---+
+--   +--- фасад дома --- [   МУЗЕЙ: колонны, ступени, вывеска   ] --- фасад + ТИР --+
 --   |  полиц. маш.  [Фургон 1] [Фургон 2]  переход  [Фургон 3] [Фургон 4]  полиц.  |
 --   +---------------------- бордюр / дорога / бордюр -------------------------------+
 --   | полоса      газон+дерево   (   Ф О Н Т А Н   )   газон+дерево   CLASS SHOP    |
---   | препятствий              скамейки   дорожки                     павильон      |
---   |             [Доска рекордов]  [появление]  [Доска рекордов]     ТИР           |
+--   | (ящики и    [Подарки]      дорожки   [Задания]   [LIKE!]        павильон      |
+--   |  бордюры)   [Доски рекордов] [появление] [Аресты]  [CLASSES] [SKINS] [STORE]  |
 --   +--- фасад дома ---------------- арка / дома -------------------- фасад дома ---+
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,14 +49,12 @@ local PLAZA_PAVE = hex("C9BFA9")
 local ASPHALT = hex("2D323D")
 local GRASS = hex("446E44")
 local STEEL = hex("5A6E8C")
-local STEEL_LIGHT = hex("6F84A3")
 local STEEL_DARK = hex("2B2F3A")
 local CHROME = hex("D9DEE7")
 local WOOD = hex("5A3A22")
 local WOOD_DARK = hex("3A2A1E")
 local RED = hex("C8343A")
 local CYAN = hex("3BC6C1")
-local LAVA = hex("8A2A22")
 local WINDOW_WARM = hex("FFE1A8")
 
 ---------------------------------------------------------------- модели-заглушки (R4)
@@ -278,7 +276,7 @@ local function buildPlazaGround(kit: Kit)
 	end
 
 	-- Деревья у крыльев музея и южных углов
-	for _, spot in { { -44, -31 }, { 44, -31 }, { -32, 41 }, { 32, 41 } } do
+	for _, spot in { { -34, -31 }, { 34, -31 }, { -32, 41 }, { 22, 43 } } do
 		k.place(Models.PlanterTree, CFrame.new(spot[1], 0, spot[2]), MapDecor.PlanterTreeStub)
 	end
 
@@ -679,40 +677,58 @@ local function buildGuides(kit: Kit)
 	end
 end
 
----------------------------------------------------------------- доски рекордов, памятка, CLASS SHOP
+---------------------------------------------------------------- доски рекордов, памятка, награды в мире, ларьки, CLASS SHOP
 
 local function buildHallOfFame(kit: Kit, map: Folder)
 	local k = kit.kit
 	local colors = k.colors
-	local width, height = 12, 8.4
-	local y = 7.4
-	for _, spec in { { x = -16, name = MapSchema.LeaderboardAllTime }, { x = 16, name = MapSchema.LeaderboardWeekly } } do
-		local center = Vector3.new(spec.x, y, SPAWN.Z)
-		local look = CFrame.lookAt(center, center + Vector3.new(-math.sign(spec.x), 0, 0))
+	local width, height = 10.5, 7.8
+	local y = 6.8
+	for _, spec in {
+		{ x = -17.5, z = 31.5, name = MapSchema.LeaderboardAllTime, header = "HALL OF FAME", glow = GOLD_BRIGHT },
+		{ x = -13.5, z = 43.2, name = MapSchema.LeaderboardWeekly, header = "WEEKLY RECORDS", glow = CYAN },
+		{ x = 17.5, z = 31.5, name = MapSchema.LeaderboardArrests, header = "TOP GUARDS", glow = GOLD_BRIGHT },
+	} do
+		local center = Vector3.new(spec.x, y, spec.z)
+		local look = CFrame.lookAt(center, Vector3.new(0, y, SPAWN.Z))
 		k.decor("BoardFrame", Vector3.new(width + 0.8, height + 0.8, 0.3), look * CFrame.new(0, 0, 0.05), colors.Gold, Enum.Material.Metal)
 		k.decor("BoardBack", Vector3.new(width + 0.8, height + 0.8, 0.2), look * CFrame.new(0, 0, 0.3), NAVY_DARK)
+		-- Светящиеся неоновые полосы по краю большой доски, чтобы доски выделялись у точки появления
+		for _, sy in { -1, 1 } do
+			k.decor("BoardNeonH", Vector3.new(width + 0.9, 0.16, 0.18), look * CFrame.new(0, sy * (height / 2 + 0.36), -0.05), spec.glow, Enum.Material.Neon).CastShadow = false
+		end
+		for _, sx in { -1, 1 } do
+			k.decor("BoardNeonV", Vector3.new(0.16, height + 0.8, 0.18), look * CFrame.new(sx * (width / 2 + 0.36), 0, -0.05), spec.glow, Enum.Material.Neon).CastShadow = false
+		end
 		local board = kit.part(map, spec.name, Vector3.new(width, height, 0.2), look * CFrame.new(0, 0, -0.15), NAVY_DARK)
 		board.CanCollide = false
 		board.CastShadow = false
-		for _, dx in { -width / 2 + 1.2, width / 2 - 1.2 } do
+		local light = Instance.new("PointLight")
+		light.Range = 16
+		light.Brightness = 0.85
+		light.Color = spec.glow
+		light.Parent = board
+		for _, dx in { -width / 2 + 1.1, width / 2 - 1.1 } do
 			k.solid("BoardLeg", Vector3.new(0.5, y, 0.5), look * CFrame.new(dx, -y / 2, 0.55), STEEL_DARK, Enum.Material.Metal)
 		end
 		k.decor("BoardFoot", Vector3.new(width - 1, 0.3, 1.6), look * CFrame.new(0, -y + 0.15, 0.55), STEEL_DARK, Enum.Material.Metal)
-		k.sign((look * CFrame.new(0, height / 2 + 1.3, -0.1)).Position, look.LookVector, 10, 1.4, "HALL OF FAME")
+		k.sign((look * CFrame.new(0, height / 2 + 1.25, -0.1)).Position, look.LookVector, 9.6, 1.35, spec.header)
 	end
-	local trophy = k.place(Models.Trophy, CFrame.lookAt(Vector3.new(-10.5, 0, 41.5), Vector3.new(0, 0, 34)), TROPHY_STUB)
+	local trophy = k.place(Models.Trophy, CFrame.lookAt(Vector3.new(-8.5, 0, 41.5), Vector3.new(0, 0, SPAWN.Z)), TROPHY_STUB)
 	labelOnPart(kit, trophy, "PlaqueFace", "BEST SHIFT\nTROPHY", GOLD, Enum.Font.FredokaOne, 0.3)
 	labelOnPart(kit, trophy, "PlinthTag", "#1 GUARD TEAM", NAVY_DARK, Enum.Font.GothamBold, 0.5)
 end
 
 local function buildNoticeBoard(kit: Kit)
 	local k = kit.kit
-	local pos = Vector3.new(10.5, 0.4, 41.5)
+	local pos = Vector3.new(11.5, 0.4, 42.5)
+	local look = CFrame.lookAt(pos + Vector3.new(0, 2.0, 0), Vector3.new(0, 2.4, SPAWN.Z))
+	local base = CFrame.lookAt(pos, Vector3.new(0, pos.Y, SPAWN.Z))
 	-- На стойках рядом со спавном (лицом к появляющимся игрокам)
 	for _, dx in { -2.4, 2.4 } do
-		k.solid("NoticePost", Vector3.new(0.35, 3.6, 0.35), CFrame.new(pos.X + dx, 1.8, pos.Z), WOOD_DARK, Enum.Material.Wood)
+		k.solid("NoticePost", Vector3.new(0.35, 3.6, 0.35), base * CFrame.new(dx, 1.4, 0), WOOD_DARK, Enum.Material.Wood)
 	end
-	local notice = k.place(Models.NoticeBoard, CFrame.lookAt(pos + Vector3.new(0, 2.0, 0), pos + Vector3.new(0, 2.0, -5)), NOTICE_STUB, false)
+	local notice = k.place(Models.NoticeBoard, look, NOTICE_STUB, false)
 	local paper = notice:FindFirstChild("Paper", true)
 	if paper and paper:IsA("BasePart") then
 		local gui = k.surfaceGui(paper, Enum.NormalId.Front, 60, 1)
@@ -740,6 +756,266 @@ local function buildNoticeBoard(kit: Kit)
 	labelOnPart(kit, notice, "NoteHeader", "SHIFT BOARD", NAVY_DARK, Enum.Font.FredokaOne, 0.8)
 	labelOnPart(kit, notice, "NoteYellow", "CHECK\nCAMERAS!", NAVY, Enum.Font.GothamBold, 0.9)
 	labelOnPart(kit, notice, "NotePink", "TEAM UP\nIN VANS!", hex("8C2A2A"), Enum.Font.GothamBold, 0.9)
+end
+
+local function makeWorldPrompt(parent: Instance, name: string, action: string, object: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.KeyboardKeyCode = Config.Keys.Action
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Hub.WorldPromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = parent
+	return prompt
+end
+
+local function buildWorldRewards(kit: Kit, map: Folder)
+	local k = kit.kit
+	local world = Instance.new("Folder")
+	world.Name = MapSchema.HubWorld
+	world.Parent = map
+
+	-- 1. Сундук ежедневного подарка (подошёл -> открылось окно GIFTS)
+	local chestModel = Instance.new("Model")
+	chestModel.Name = MapSchema.GiftChest
+	local chestCF = CFrame.lookAt(Vector3.new(-9.5, 0, 30.5), Vector3.new(0, 0, SPAWN.Z))
+	local chestPad = partIn(chestModel, "Pad", Vector3.new(5.4, 0.08, 5.4), chestCF * CFrame.new(0, 0.04, 0), CYAN, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
+	partIn(chestModel, "Pedestal", Vector3.new(3.0, 0.7, 2.5), chestCF * CFrame.new(0, 0.35, 0), NAVY)
+	partIn(chestModel, "PedestalTrim", Vector3.new(3.2, 0.14, 2.7), chestCF * CFrame.new(0, 0.72, 0), GOLD, Enum.Material.Metal, { collide = false })
+	partIn(chestModel, "ChestBody", Vector3.new(2.4, 1.15, 1.7), chestCF * CFrame.new(0, 1.35, 0), WOOD, Enum.Material.Wood)
+	partIn(chestModel, "ChestLid", Vector3.new(2.46, 0.6, 1.76), chestCF * CFrame.new(0, 2.22, 0), WOOD_DARK, Enum.Material.Wood)
+	partIn(chestModel, "ChestSeam", Vector3.new(2.48, 0.12, 1.78), chestCF * CFrame.new(0, 1.9, 0), CYAN, Enum.Material.Neon, { collide = false, shadow = false })
+	for _, sx in { -0.8, 0.8 } do
+		partIn(chestModel, "ChestBand", Vector3.new(0.22, 1.78, 1.8), chestCF * CFrame.new(sx, 1.66, 0), GOLD_BRIGHT, Enum.Material.Metal, { collide = false })
+	end
+	partIn(chestModel, "ChestLock", Vector3.new(0.45, 0.55, 0.16), chestCF * CFrame.new(0, 1.82, -0.92), GOLD_BRIGHT, Enum.Material.Neon, { collide = false })
+	local chestLight = Instance.new("PointLight")
+	chestLight.Range = 12
+	chestLight.Brightness = 0.9
+	chestLight.Color = CYAN
+	chestLight.Parent = chestPad
+	makeWorldPrompt(chestPad, "GiftPrompt", "Open gifts", "Daily Gift Chest")
+	chestModel.PrimaryPart = chestPad
+	chestModel.Parent = world
+	k.sign((chestCF * CFrame.new(0, 3.6, 0)).Position, chestCF.LookVector, 4.6, 1.15, "DAILY GIFTS", GOLD_BRIGHT, NAVY_DARK)
+
+	-- 2. Доска ежедневных заданий (подошёл -> открылось окно QUESTS)
+	local questModel = Instance.new("Model")
+	questModel.Name = MapSchema.QuestBoard
+	local questCF = CFrame.lookAt(Vector3.new(9.5, 0, 30.5), Vector3.new(0, 0, SPAWN.Z))
+	local questPad = partIn(questModel, "Pad", Vector3.new(5.4, 0.08, 5.4), questCF * CFrame.new(0, 0.04, 0), GOLD_BRIGHT, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
+	for _, sx in { -1.9, 1.9 } do
+		partIn(questModel, "QuestPost", Vector3.new(0.32, 3.4, 0.32), questCF * CFrame.new(sx, 1.7, 0.4), WOOD_DARK, Enum.Material.Wood)
+	end
+	partIn(questModel, "QuestFrame", Vector3.new(4.5, 3.0, 0.26), questCF * CFrame.new(0, 2.5, 0.4), GOLD, Enum.Material.Metal)
+	partIn(questModel, "QuestCork", Vector3.new(4.1, 2.6, 0.16), questCF * CFrame.new(0, 2.5, 0.26), NAVY_DARK)
+	for _, card in {
+		{ x = -1.2, y = 2.65, rot = 4, color = hex("FFFBF0"), title = "QUEST 1\nARREST\n+1-3 💎" },
+		{ x = 0, y = 2.55, rot = -3, color = hex("FFE38A"), title = "QUEST 2\nSURVIVE\n+1-3 💎" },
+		{ x = 1.2, y = 2.65, rot = 5, color = hex("CFE8F5"), title = "QUEST 3\nTEAM\n+1-3 💎" },
+	} do
+		local slip = partIn(questModel, "QuestSlip", Vector3.new(1.05, 1.5, 0.06), questCF * CFrame.new(card.x, card.y, 0.14) * CFrame.Angles(0, 0, math.rad(card.rot)), card.color, nil, { collide = false, shadow = false })
+		k.textOn(slip, Enum.NormalId.Front, card.title, NAVY_DARK, 0.2)
+	end
+	local questLight = Instance.new("PointLight")
+	questLight.Range = 12
+	questLight.Brightness = 0.9
+	questLight.Color = GOLD_BRIGHT
+	questLight.Parent = questPad
+	makeWorldPrompt(questPad, "QuestPrompt", "Open quests", "Daily Quests")
+	questModel.PrimaryPart = questPad
+	questModel.Parent = world
+	k.sign((questCF * CFrame.new(0, 4.7, 0.35)).Position, questCF.LookVector, 4.8, 1.15, "DAILY QUESTS", GOLD_BRIGHT, NAVY_DARK)
+
+	-- 3. Стойка LIKE THE GAME! (строго без награды — правила Roblox)
+	local likeModel = Instance.new("Model")
+	likeModel.Name = MapSchema.LikeStand
+	local likeCF = CFrame.lookAt(Vector3.new(27, 0, 34), Vector3.new(0, 0, SPAWN.Z))
+	partIn(likeModel, "LikeBase", Vector3.new(3.6, 0.5, 2.2), likeCF * CFrame.new(0, 0.25, 0), NAVY)
+	partIn(likeModel, "LikePost", Vector3.new(0.45, 2.6, 0.45), likeCF * CFrame.new(0, 1.8, 0.2), GOLD, Enum.Material.Metal)
+	partIn(likeModel, "LikeFrame", Vector3.new(5.2, 3.2, 0.28), likeCF * CFrame.new(0, 3.5, 0), GOLD, Enum.Material.Metal)
+	local likeFace = partIn(likeModel, "LikeFace", Vector3.new(4.8, 2.8, 0.14), likeCF * CFrame.new(0, 3.5, -0.14), NAVY_DARK, nil, { collide = false, shadow = false })
+	local likeGui = k.surfaceGui(likeFace, Enum.NormalId.Front, 50, 0)
+	local likeRoot = Instance.new("Frame")
+	likeRoot.Size = UDim2.fromScale(1, 1)
+	likeRoot.BackgroundTransparency = 1
+	likeRoot.Parent = likeGui
+	for _, line in {
+		{ text = "LIKE THE GAME!", y = 0.08, h = 0.26, color = GOLD_BRIGHT, font = Enum.Font.FredokaOne },
+		{ text = "Enjoying Night Guard?\nLeave a Thumbs Up & Favorite\nto support new updates!", y = 0.36, h = 0.42, color = MARBLE, font = Enum.Font.GothamBold },
+		{ text = "THANK YOU FOR PLAYING!", y = 0.8, h = 0.14, color = hex("3FB56B"), font = Enum.Font.FredokaOne },
+	} do
+		local lbl = Instance.new("TextLabel")
+		lbl.BackgroundTransparency = 1
+		lbl.Position = UDim2.fromScale(0.05, line.y)
+		lbl.Size = UDim2.fromScale(0.9, line.h)
+		lbl.Font = line.font
+		lbl.TextScaled = true
+		lbl.TextWrapped = true
+		lbl.TextColor3 = line.color
+		lbl.Text = line.text
+		lbl.Parent = likeRoot
+	end
+	likeModel.Parent = world
+end
+
+type StallSpec = {
+	kind: string,
+	title: string,
+	sub: string,
+	soon: boolean,
+	accent: Color3,
+	shirt: Color3,
+	skin: Color3,
+	x: number,
+}
+
+-- Продавец у ларька (R15 через ModelLibrary.createRig, запасная фигурка — если офлайн в Studio).
+local function buildVendorNpc(parent: Instance, spec: StallSpec, cframe: CFrame): Model
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeadColor = spec.skin
+	desc.TorsoColor = spec.shirt
+	desc.LeftArmColor = spec.shirt
+	desc.RightArmColor = spec.shirt
+	desc.LeftLegColor = NAVY_DARK
+	desc.RightLegColor = NAVY_DARK
+	local rig = ModelLibrary.createRig(desc)
+	desc:Destroy()
+
+	if rig then
+		rig.Name = "VendorNpc"
+		local humanoid = rig:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			local animator = humanoid:FindFirstChildOfClass("Animator")
+			if animator then
+				animator:Destroy()
+			end
+		end
+		for _, item in rig:GetDescendants() do
+			if item:IsA("BasePart") then
+				item.CanCollide = false
+				item.CanTouch = false
+				item.CanQuery = false
+				if item.Name == "HumanoidRootPart" then
+					item.Anchored = true
+				end
+			end
+		end
+		rig:PivotTo(cframe)
+		-- Козырёк продавца и бейдж
+		local head = rig:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			local cap = partIn(rig, "VendorCap", Vector3.new(1.3, 0.35, 1.35), head.CFrame * CFrame.new(0, 0.55, -0.05), spec.accent, Enum.Material.Fabric, { collide = false, query = false })
+			cap.Anchored = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = head
+			weld.Part1 = cap
+			weld.Parent = cap
+		end
+		rig.Parent = parent
+		return rig
+	end
+
+	-- Запасная фигурка (если Roblox API недоступен)
+	local model = Instance.new("Model")
+	model.Name = "VendorNpc"
+	local root = partIn(model, "HumanoidRootPart", Vector3.new(1.8, 2, 1), cframe * CFrame.new(0, 3, 0), spec.shirt, nil, { collide = false, query = false, transparency = 1 })
+	local torso = partIn(model, "UpperTorso", Vector3.new(1.8, 1.8, 0.9), cframe * CFrame.new(0, 3.1, 0), spec.shirt, nil, { collide = false, query = false })
+	torso.Anchored = false
+	local wTorso = Instance.new("WeldConstraint")
+	wTorso.Part0 = root
+	wTorso.Part1 = torso
+	wTorso.Parent = torso
+	local head = partIn(model, "Head", Vector3.new(1.15, 1.15, 1.15), cframe * CFrame.new(0, 4.65, 0), spec.skin, nil, { collide = false, query = false })
+	head.Anchored = false
+	local wHead = Instance.new("WeldConstraint")
+	wHead.Part0 = torso
+	wHead.Part1 = head
+	wHead.Parent = head
+	local cap = partIn(model, "VendorCap", Vector3.new(1.25, 0.32, 1.3), cframe * CFrame.new(0, 5.3, -0.05), spec.accent, nil, { collide = false, query = false })
+	cap.Anchored = false
+	local wCap = Instance.new("WeldConstraint")
+	wCap.Part0 = head
+	wCap.Part1 = cap
+	wCap.Parent = cap
+	local rArm = partIn(model, "RightUpperArm", Vector3.new(0.7, 1.7, 0.7), cframe * CFrame.new(1.3, 3.1, 0), spec.shirt, nil, { collide = false, query = false })
+	rArm.Anchored = false
+	local shoulder = Instance.new("Motor6D")
+	shoulder.Name = "RightShoulder"
+	shoulder.Part0 = torso
+	shoulder.Part1 = rArm
+	shoulder.C0 = CFrame.new(1.25, 0.65, 0)
+	shoulder.C1 = CFrame.new(0, 0.65, 0)
+	shoulder.Parent = rArm
+	local lArm = partIn(model, "LeftUpperArm", Vector3.new(0.7, 1.7, 0.7), cframe * CFrame.new(-1.3, 3.1, 0), spec.shirt, nil, { collide = false, query = false })
+	lArm.Anchored = false
+	local wLArm = Instance.new("WeldConstraint")
+	wLArm.Part0 = torso
+	wLArm.Part1 = lArm
+	wLArm.Parent = lArm
+	for _, lx in { -0.48, 0.48 } do
+		local leg = partIn(model, "Leg", Vector3.new(0.78, 2.0, 0.85), cframe * CFrame.new(lx, 1.0, 0), NAVY_DARK, nil, { collide = false, query = false })
+		leg.Anchored = false
+		local wLeg = Instance.new("WeldConstraint")
+		wLeg.Part0 = root
+		wLeg.Part1 = leg
+		wLeg.Parent = leg
+	end
+	model.PrimaryPart = root
+	model.Parent = parent
+	return model
+end
+
+local function buildVendorStalls(kit: Kit, map: Folder)
+	local k = kit.kit
+	local stallsFolder = Instance.new("Folder")
+	stallsFolder.Name = MapSchema.Stalls
+	stallsFolder.Parent = map
+
+	local specs: { StallSpec } = {
+		{ kind = "Classes", title = "CLASSES", sub = "PICK & UNLOCK", soon = false, accent = GOLD_BRIGHT, shirt = hex("243B6B"), skin = Color3.fromRGB(235, 195, 160), x = 31 },
+		{ kind = "Skins", title = "SKINS", sub = "SOON", soon = true, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 41 },
+		{ kind = "Store", title = "STORE", sub = "SOON", soon = true, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 51 },
+	}
+
+	for _, spec in specs do
+		local stall = Instance.new("Model")
+		stall.Name = MapSchema.StallPrefix .. spec.kind
+		stall:SetAttribute("StallKind", spec.kind)
+		local cf = CFrame.lookAt(Vector3.new(spec.x, 0, 43), Vector3.new(spec.x, 0, 0))
+
+		partIn(stall, "StallDeck", Vector3.new(7.4, 0.25, 4.6), cf * CFrame.new(0, 0.125, 0.4), STONE_DARK, Enum.Material.Concrete)
+		local counter = partIn(stall, "Counter", Vector3.new(7.0, 3.0, 1.5), cf * CFrame.new(0, 1.6, -1.1), WOOD, Enum.Material.Wood)
+		partIn(stall, "CounterTop", Vector3.new(7.3, 0.22, 1.8), cf * CFrame.new(0, 3.2, -1.1), GOLD, Enum.Material.Metal)
+		for _, sx in { -3.2, 3.2 } do
+			partIn(stall, "StallPost", Vector3.new(0.36, 7.6, 0.36), cf * CFrame.new(sx, 3.9, -1.2), STEEL_DARK, Enum.Material.Metal)
+			partIn(stall, "StallPostBack", Vector3.new(0.36, 7.6, 0.36), cf * CFrame.new(sx, 3.9, 2.2), STEEL_DARK, Enum.Material.Metal)
+		end
+		partIn(stall, "Awning", Vector3.new(7.8, 0.45, 4.4), cf * CFrame.new(0, 7.8, 0.45), spec.accent, Enum.Material.Metal)
+		partIn(stall, "AwningTrim", Vector3.new(7.9, 0.22, 0.3), cf * CFrame.new(0, 7.55, -1.7), NAVY_DARK, Enum.Material.Neon, { collide = false, shadow = false })
+		local plaque = partIn(stall, "FrontPlaque", Vector3.new(5.6, 1.5, 0.1), cf * CFrame.new(0, 1.7, -1.9), NAVY_DARK, nil, { collide = false, shadow = false })
+		k.textOn(plaque, Enum.NormalId.Front, if spec.soon then "COMING SOON" else spec.sub, spec.accent, 0)
+
+		if spec.soon then
+			local badge = partIn(stall, "SoonBadge", Vector3.new(2.8, 0.9, 0.16), cf * CFrame.new(0, 6.9, -1.75), spec.accent, Enum.Material.Neon, { collide = false, shadow = false })
+			k.textOn(badge, Enum.NormalId.Front, "SOON", NAVY_DARK, 0)
+		end
+
+		local light = Instance.new("PointLight")
+		light.Range = 14
+		light.Brightness = 0.9
+		light.Color = WINDOW_WARM
+		light.Parent = counter
+
+		makeWorldPrompt(counter, "StallPrompt", if spec.soon then "Info" else "Open classes", spec.title)
+		buildVendorNpc(stall, spec, cf * CFrame.new(0, 0.25, 0.8))
+
+		stall.Parent = stallsFolder
+		k.sign((cf * CFrame.new(0, 8.9, -1.55)).Position, cf.LookVector, 6.8, 1.55, spec.title, GOLD_BRIGHT, NAVY_DARK)
+	end
 end
 
 -- Павильон CLASS SHOP на восточной стороне площади (лицом на −X, к фонтану).
@@ -807,15 +1083,16 @@ local function buildClassShop(kit: Kit, map: Folder)
 	end
 end
 
----------------------------------------------------------------- тир и полоса препятствий (HubGames)
+---------------------------------------------------------------- тир и полоса препятствий (HubGames, перенесено на площадь в S3)
 
-local RANGE = { counterX = 38, minZ = 28, maxZ = 44, targetX = 53, wallX = 56 }
+-- Тир — в северо-восточном углу у полицейской машины (PoliceCar2 на (44, -17.5))
+local RANGE = { counterX = 43.5, minZ = -38, maxZ = -27.5, targetX = 56.5, wallX = 59.0 }
 
 local function buildRange(kit: Kit, folder: Folder)
 	local k = kit.kit
 	local colors = k.colors
 	local midZ = (RANGE.minZ + RANGE.maxZ) / 2
-	local length = RANGE.maxZ - RANGE.minZ - 2
+	local length = RANGE.maxZ - RANGE.minZ - 1.2
 	k.solid("RangeCounter", Vector3.new(1.6, 3, length), CFrame.new(RANGE.counterX, 1.5, midZ), WOOD, Enum.Material.Wood)
 	k.decor("RangeCounterTop", Vector3.new(1.9, 0.2, length + 0.3), CFrame.new(RANGE.counterX, 3.1, midZ), GOLD, Enum.Material.Metal)
 	k.decor("RangeMat", Vector3.new(RANGE.wallX - RANGE.counterX - 1, 0.04, RANGE.maxZ - RANGE.minZ), CFrame.new((RANGE.counterX + 1 + RANGE.wallX) / 2, 0.03, midZ), hex("23262E"), Enum.Material.Rubber)
@@ -832,15 +1109,15 @@ local function buildRange(kit: Kit, folder: Folder)
 	local heights = { 2, 3.2, 2.4, 3.6, 2.8, 2 }
 	local count = Config.Hub.Range.Targets
 	for index = 1, count do
-		local z = RANGE.minZ + 1.5 + (index - 0.5) * (RANGE.maxZ - RANGE.minZ - 3) / count
+		local z = RANGE.minZ + 1.1 + (index - 0.5) * (RANGE.maxZ - RANGE.minZ - 2.2) / count
 		local h = heights[(index - 1) % #heights + 1]
 		k.solid("TargetPost", Vector3.new(0.3, h, 0.3), CFrame.new(RANGE.targetX + 0.6, h / 2, z), STEEL, Enum.Material.Metal)
 		local hinge = CFrame.lookAt(Vector3.new(RANGE.targetX, h, z), Vector3.new(RANGE.targetX - 1, h, z))
 		local target = Instance.new("Model")
 		target.Name = MapSchema.RangeTargetPrefix .. index
-		local rings = { { 2.2, colors.Red, "Face" }, { 1.6, Color3.new(1, 1, 1), "Ring" }, { 1.0, colors.Red, "Ring" }, { 0.5, GOLD_BRIGHT, "Ring" } }
+		local rings = { { 2.0, colors.Red, "Face" }, { 1.45, Color3.new(1, 1, 1), "Ring" }, { 0.9, colors.Red, "Ring" }, { 0.45, GOLD_BRIGHT, "Ring" } }
 		for ringIndex, ring in rings do
-			local part = kit.part(target, ring[3], Vector3.new(0.2 + ringIndex * 0.02, ring[1], ring[1]), hinge * CFrame.new(0, 1.2, -ringIndex * 0.02) * CFrame.Angles(0, math.pi / 2, 0), ring[2])
+			local part = kit.part(target, ring[3], Vector3.new(0.2 + ringIndex * 0.02, ring[1], ring[1]), hinge * CFrame.new(0, 1.1, -ringIndex * 0.02) * CFrame.Angles(0, math.pi / 2, 0), ring[2])
 			part.Shape = Enum.PartType.Cylinder
 			part.CanCollide = false
 			part.CanQuery = ring[3] == "Face"
@@ -850,44 +1127,63 @@ local function buildRange(kit: Kit, folder: Folder)
 		target:SetAttribute("Index", index)
 		target.Parent = folder
 	end
-	k.sign(Vector3.new(RANGE.wallX - 0.25, 11.4, midZ), Vector3.new(-1, 0, 0), 14, 1.8, "SHOOTING RANGE")
-	local board = kit.part(folder, MapSchema.RangeBoard, Vector3.new(0.2, 3.4, 11), CFrame.new(RANGE.wallX - 0.35, 8.2, midZ), NAVY_DARK)
+	k.sign(Vector3.new(RANGE.wallX - 0.25, 11.2, midZ), Vector3.new(-1, 0, 0), 11, 1.7, "SHOOTING RANGE")
+	local board = kit.part(folder, MapSchema.RangeBoard, Vector3.new(0.2, 3.2, 9.6), CFrame.new(RANGE.wallX - 0.35, 8.2, midZ), NAVY_DARK)
 	board.CanCollide = false
 	board.CanQuery = false
 	local label = k.textOn(board, Enum.NormalId.Left, "SHOOTING RANGE\nPress F at the toy pistol • 30 sec", colors.Gold, 0)
 	label.Name = "Text"
 end
 
-local COURSE_X = -48
+-- Полоса препятствий: по ящикам и бордюрам вдоль западной стены домов (X ≈ -53.5)
+local COURSE_X = -53.5
+
+local function buildCrate(kit: Kit, size: Vector3, pos: Vector3)
+	local k = kit.kit
+	k.solid("CourseCrate", size, CFrame.new(pos), WOOD, Enum.Material.Wood)
+	k.decor("CourseCrateTrim", Vector3.new(size.X + 0.12, 0.18, size.Z + 0.12), CFrame.new(pos + Vector3.new(0, size.Y / 2 - 0.1, 0)), WOOD_DARK, Enum.Material.Wood)
+	k.decor("CourseCrateBand", Vector3.new(size.X + 0.14, 0.14, size.Z + 0.14), CFrame.new(pos), STEEL_DARK, Enum.Material.Metal)
+end
 
 local function buildCourse(kit: Kit, folder: Folder)
 	local k = kit.kit
 	local colors = k.colors
-	k.decor("CourseFloor", Vector3.new(8.5, 0.04, 46), CFrame.new(COURSE_X, 0.03, 19), LAVA, Enum.Material.Slate)
-	local start = kit.part(folder, MapSchema.CourseStart, Vector3.new(6, 0.4, 4), CFrame.new(COURSE_X, 0.2, 40), hex("3FB56B"), Enum.Material.Neon)
+	k.decor("CourseFloor", Vector3.new(8.2, 0.04, 48), CFrame.new(COURSE_X, 0.03, 19), hex("2B303A"), Enum.Material.Slate)
+	local start = kit.part(folder, MapSchema.CourseStart, Vector3.new(6, 0.4, 4), CFrame.new(COURSE_X, 0.2, 41), hex("3FB56B"), Enum.Material.Neon)
 	start.CanTouch = true
 	k.textOn(start, Enum.NormalId.Top, "START", colors.Navy, 0)
-	for index, spec in { { 34, 1.5 }, { 29.5, 2.5 }, { 25, 3.4 }, { 20.5, 2.5 } } do
-		local top = spec[2]
-		k.solid("CourseStep", Vector3.new(3.4, top, 3.4), CFrame.new(COURSE_X, top / 2, spec[1]), if index % 2 == 0 then NAVY else STEEL_LIGHT, Enum.Material.Metal)
-		k.decor("CourseStepEdge", Vector3.new(3.5, 0.14, 3.5), CFrame.new(COURSE_X, top + 0.02, spec[1]), GOLD_BRIGHT, Enum.Material.Metal)
+
+	-- Прыжки по деревянным ящикам разной высоты вдоль стены домов
+	for _, spec in {
+		{ z = 34.5, w = 3.4, h = 1.6, d = 3.4 },
+		{ z = 29.8, w = 3.2, h = 2.6, d = 3.2 },
+		{ z = 25.0, w = 3.2, h = 3.5, d = 3.2 },
+		{ z = 20.2, w = 3.4, h = 2.4, d = 3.4 },
+	} do
+		buildCrate(kit, Vector3.new(spec.w, spec.h, spec.d), Vector3.new(COURSE_X, spec.h / 2, spec.z))
 	end
-	k.solid("CourseBeam", Vector3.new(1, 0.6, 10), CFrame.new(COURSE_X, 2.3, 12.5), GOLD, Enum.Material.Metal)
-	for _, z in { 9.5, 15.5 } do
-		k.solid("CourseBeamLeg", Vector3.new(0.4, 2, 0.4), CFrame.new(COURSE_X, 1, z), STEEL_DARK, Enum.Material.Metal)
+
+	-- Бетонный бордюр-балка на опорах
+	k.solid("CourseCurbBeam", Vector3.new(1.15, 0.65, 10.5), CFrame.new(COURSE_X, 2.35, 12.2), STONE, Enum.Material.Concrete)
+	k.decor("CourseCurbEdge", Vector3.new(1.22, 0.12, 10.55), CFrame.new(COURSE_X, 2.7, 12.2), GOLD, Enum.Material.Metal)
+	for _, z in { 9.0, 15.4 } do
+		k.solid("CourseCurbLeg", Vector3.new(0.5, 2.0, 0.5), CFrame.new(COURSE_X, 1.0, z), STONE_DARK, Enum.Material.Concrete)
 	end
-	for _, spec in { { 4.5, 3.0 }, { 1.5, 3.8 }, { -1.0, 2.6 } } do
-		local post = k.solid("CoursePost", Vector3.new(spec[2], 2.2, 2.2), CFrame.new(COURSE_X, spec[2] / 2, spec[1]) * CFrame.Angles(0, 0, math.pi / 2), STEEL_LIGHT, Enum.Material.Metal)
-		post.Shape = Enum.PartType.Cylinder
+
+	-- Бордюрные тумбы и ящики перед финишем
+	for _, spec in { { z = 4.5, h = 2.2 }, { z = 1.5, h = 3.0 }, { z = -1.2, h = 2.0 } } do
+		k.solid("CourseCurbBlock", Vector3.new(2.8, spec.h, 1.8), CFrame.new(COURSE_X, spec.h / 2, spec.z), STONE, Enum.Material.Concrete)
+		k.decor("CourseCurbCap", Vector3.new(2.9, 0.16, 1.9), CFrame.new(COURSE_X, spec.h + 0.05, spec.z), GOLD_BRIGHT, Enum.Material.Metal)
 	end
-	k.solid("CourseFinishBase", Vector3.new(6, 2, 4), CFrame.new(COURSE_X, 1, -3.5), NAVY, Enum.Material.Metal)
-	local finish = kit.part(folder, MapSchema.CourseFinish, Vector3.new(6, 0.2, 4), CFrame.new(COURSE_X, 2.1, -3.5), GOLD_BRIGHT, Enum.Material.Neon)
+
+	k.solid("CourseFinishBase", Vector3.new(6, 2, 4), CFrame.new(COURSE_X, 1, -4.0), NAVY, Enum.Material.Metal)
+	local finish = kit.part(folder, MapSchema.CourseFinish, Vector3.new(6, 0.2, 4), CFrame.new(COURSE_X, 2.1, -4.0), GOLD_BRIGHT, Enum.Material.Neon)
 	finish.CanTouch = true
 	k.textOn(finish, Enum.NormalId.Top, "FINISH", colors.Navy, 0)
-	local board = kit.part(folder, MapSchema.CourseBoard, Vector3.new(0.2, 4, 10), CFrame.new(-55, 8.6, 19), NAVY_DARK)
+	local board = kit.part(folder, MapSchema.CourseBoard, Vector3.new(0.2, 4, 10), CFrame.new(-59.2, 8.6, 19), NAVY_DARK)
 	board.CanCollide = false
 	board.CanQuery = false
-	k.sign(Vector3.new(-55.2, 12, 19), Vector3.new(1, 0, 0), 14, 1.8, "OBSTACLE COURSE")
+	k.sign(Vector3.new(-59.3, 12, 19), Vector3.new(1, 0, 0), 14, 1.8, "OBSTACLE COURSE")
 	local label = k.textOn(board, Enum.NormalId.Right, "OBSTACLE COURSE\nStep on START, run to FINISH", colors.Gold, 0)
 	label.Name = "Text"
 end
@@ -963,6 +1259,8 @@ function HubBuilder.build(): (Instance, { Model })
 
 	buildHallOfFame(kit, map)
 	buildNoticeBoard(kit)
+	buildWorldRewards(kit, map)
+	buildVendorStalls(kit, map)
 	buildClassShop(kit, map)
 	buildGuides(kit)
 
