@@ -829,6 +829,32 @@ local function buildWorldRewards(kit: Kit, map: Folder)
 	questModel.Parent = world
 	k.sign((questCF * CFrame.new(0, 4.7, 0.35)).Position, questCF.LookVector, 4.8, 1.15, "DAILY QUESTS", GOLD_BRIGHT, NAVY_DARK)
 
+	-- 2b. Доска события недели на площади (этап 9, S10: слева у фонтана, лицом к дорожке и спавну)
+	local eventModel = Instance.new("Model")
+	eventModel.Name = MapSchema.WeeklyEventBoard
+	local eventCF = CFrame.lookAt(Vector3.new(-25, 0, 14), Vector3.new(0, 0, 26))
+	local eventPad = partIn(eventModel, "Pad", Vector3.new(6.4, 0.08, 6.4), eventCF * CFrame.new(0, 0.04, -1.6), CYAN, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
+	for _, sx in { -3.1, 3.1 } do
+		partIn(eventModel, "EventPost", Vector3.new(0.42, 6.2, 0.42), eventCF * CFrame.new(sx, 3.1, 0.8), STEEL_DARK, Enum.Material.Metal)
+	end
+	partIn(eventModel, "EventFrame", Vector3.new(7.4, 4.6, 0.3), eventCF * CFrame.new(0, 3.6, 0.8), GOLD, Enum.Material.Metal)
+	local eventFace = partIn(eventModel, "BoardFace", Vector3.new(6.8, 4.0, 0.16), eventCF * CFrame.new(0, 3.6, 0.62), NAVY_DARK, nil, { collide = false, shadow = false })
+	for _, sy in { -1, 1 } do
+		partIn(eventModel, "EventNeonH", Vector3.new(7.5, 0.14, 0.16), eventCF * CFrame.new(0, 3.6 + sy * 2.28, 0.58), CYAN, Enum.Material.Neon, { collide = false, shadow = false })
+	end
+	for _, sx in { -1, 1 } do
+		partIn(eventModel, "EventNeonV", Vector3.new(0.14, 4.6, 0.16), eventCF * CFrame.new(sx * 3.68, 3.6, 0.58), CYAN, Enum.Material.Neon, { collide = false, shadow = false })
+	end
+	local eventLight = Instance.new("PointLight")
+	eventLight.Range = 16
+	eventLight.Brightness = 0.9
+	eventLight.Color = CYAN
+	eventLight.Parent = eventFace
+	makeWorldPrompt(eventPad, "WeeklyPrompt", "View weekly event", "Weekly Event")
+	eventModel.PrimaryPart = eventPad
+	eventModel.Parent = world
+	k.sign((eventCF * CFrame.new(0, 6.7, 0.75)).Position, eventCF.LookVector, 7.2, 1.25, "WEEKLY EVENT", GOLD_BRIGHT, NAVY_DARK)
+
 	-- 3. Стойка LIKE THE GAME! (строго без награды — правила Roblox)
 	local likeModel = Instance.new("Model")
 	likeModel.Name = MapSchema.LikeStand

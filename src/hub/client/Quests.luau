@@ -67,8 +67,8 @@ local function addTab(name: string, refresh: (page: Frame) -> ()): Frame
 		text = name,
 		textSize = 12,
 		color = Colors.NavyLight,
-		position = UDim2.fromOffset((index - 1) * 186, 0),
-		size = UDim2.fromOffset(176, TAB_H),
+		position = UDim2.fromOffset((index - 1) * 182, 0),
+		size = UDim2.fromOffset(174, TAB_H),
 		zIndex = 4,
 		parent = content,
 		onActivated = function()
@@ -232,6 +232,183 @@ local function refreshQuests()
 end
 tabs[1].refresh = refreshQuests
 
+---------------------------------------------------------------- вкладка WEEKLY (этап 9, S10)
+
+local function formatWeekLeft(seconds: number): string
+	local total = math.max(0, math.ceil(seconds))
+	local days = total // 86400
+	local hours = (total % 86400) // 3600
+	if days > 0 then
+		return ("%dD %02dH"):format(days, hours)
+	end
+	return timeLeft(seconds)
+end
+
+local weeklyPage = addTab("WEEKLY", function() end)
+local weeklyHint = Theme.pixelLabel({
+	Name = "Hint",
+	Size = UDim2.new(1, 0, 0, 14),
+	TextColor3 = Colors.Marble,
+	ZIndex = 3,
+	Parent = weeklyPage,
+}, 8, 1)
+
+local eventCard = Theme.new("Frame", {
+	Name = "EventCard",
+	Position = UDim2.fromOffset(8, 28),
+	Size = UDim2.new(1, -16, 0, 118),
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+	Parent = weeklyPage,
+})
+local eventInset = PixelWindow.box(eventCard, Colors.NavyLight, Colors.Gold)
+local eventBadge = Theme.pixelLabel({
+	Position = UDim2.fromOffset(eventInset + 12, eventInset + 10),
+	Size = UDim2.new(1, -2 * eventInset - 24, 0, 14),
+	Text = "THIS WEEK'S EVENT",
+	TextColor3 = Colors.Marble,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 5,
+	Parent = eventCard,
+}, 8, 1)
+local eventTitle = Theme.pixelLabel({
+	Position = UDim2.fromOffset(eventInset + 12, eventInset + 30),
+	Size = UDim2.new(1, -2 * eventInset - 24, 0, 26),
+	Text = "",
+	TextColor3 = Colors.Gold,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 5,
+	Parent = eventCard,
+}, 20, 2)
+local eventRule = Theme.pixelLabel({
+	Position = UDim2.fromOffset(eventInset + 12, eventInset + 64),
+	Size = UDim2.new(1, -2 * eventInset - 24, 0, 22),
+	Text = "",
+	TextColor3 = Colors.White,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 5,
+	Parent = eventCard,
+}, 12, 1)
+
+local weeklyRowFrame = Theme.new("Frame", {
+	Name = "WeeklyQuest",
+	Position = UDim2.fromOffset(8, 162),
+	Size = UDim2.new(1, -16, 0, 96),
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+	Parent = weeklyPage,
+})
+local wInset = PixelWindow.box(weeklyRowFrame, Colors.NavyLight, Colors.Gray)
+local wIcon = PixelIcon.new("Quests", true, 5)
+wIcon.AnchorPoint = Vector2.new(0, 0.5)
+wIcon.Position = UDim2.new(0, wInset + 8, 0.5, 0)
+wIcon.Size = PixelIcon.size("Quests", 3)
+wIcon.Parent = weeklyRowFrame
+local wCheck = PixelIcon.new("Check", true, 6)
+wCheck.AnchorPoint = Vector2.new(0, 0.5)
+wCheck.Position = UDim2.new(0, wInset + 8, 0.5, 0)
+wCheck.Size = PixelIcon.size("Check", 3)
+wCheck.Visible = false
+wCheck.Parent = weeklyRowFrame
+local wLeft = wInset + 8 + 48 + 14
+local wText = Theme.pixelLabel({
+	Position = UDim2.fromOffset(wLeft, wInset + 10),
+	Size = UDim2.new(1, -wLeft - 150, 0, 18),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextWrapped = true,
+	ZIndex = 5,
+	Parent = weeklyRowFrame,
+}, 12, 2)
+local wTrack = Theme.new("Frame", {
+	Position = UDim2.fromOffset(wLeft, wInset + 42),
+	Size = UDim2.new(1, -wLeft - 150, 0, 18),
+	BackgroundColor3 = Colors.Dark,
+	BorderSizePixel = 0,
+	ZIndex = 5,
+	Parent = weeklyRowFrame,
+})
+local wFill = Theme.new("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Colors.Gold,
+	BorderSizePixel = 0,
+	ZIndex = 6,
+	Parent = wTrack,
+})
+local wCount = Theme.pixelLabel({ Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = wTrack }, 8, 1)
+local wReward = Theme.pixelLabel({
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -wInset - 48, 0.5, 0),
+	Size = UDim2.fromOffset(90, 20),
+	TextColor3 = Colors.Diamond,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	ZIndex = 5,
+	Parent = weeklyRowFrame,
+}, 16, 2)
+local wGem = PixelIcon.new("Diamond", true, 5)
+wGem.AnchorPoint = Vector2.new(1, 0.5)
+wGem.Position = UDim2.new(1, -wInset - 10, 0.5, 0)
+wGem.Size = PixelIcon.size("Diamond", 2)
+wGem.Parent = weeklyRowFrame
+
+local weeklyNote = Theme.pixelLabel({
+	Name = "Note",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -4),
+	Size = UDim2.new(1, -20, 0, 12),
+	TextColor3 = Colors.Marble,
+	TextWrapped = true,
+	ZIndex = 3,
+	Parent = weeklyPage,
+}, 8, 1)
+
+local function refreshWeekly()
+	local status = localPlayer:GetAttribute(PlayerAttr.ProfileStatus)
+	local ready = status == ProfileStatus.Ready or status == ProfileStatus.Offline
+	local now = Workspace:GetServerTimeNow()
+	local week = GameState.weekNumber(now)
+	local serverEvent = GameState.get(GameState.Attr.WeeklyEvent)
+	local eventId = if typeof(serverEvent) == "string" and GameState.weeklyEventInfo(serverEvent)
+		then serverEvent
+		else GameState.weeklyEventIdForWeek(week)
+	local info = GameState.weeklyEventInfo(eventId)
+	local left = GameState.weekEndsAt(week) - now
+	weeklyHint.Text = "ENDS IN " .. formatWeekLeft(left) .. " - RESETS MONDAY 00:00 UTC"
+	if info then
+		eventBadge.Text = "THIS WEEK'S EVENT"
+		eventTitle.Text = tostring(info.Title)
+		eventTitle.TextColor3 = if typeof(info.Color) == "Color3" then info.Color else Colors.Gold
+		eventRule.Text = tostring(info.Rule)
+	end
+	local wq = Progress.decodeWeekly(localPlayer:GetAttribute(PlayerAttr.WeeklyQuest))
+	local fresh = ready and wq ~= nil and wq.w == week and wq.e == eventId
+	if fresh and wq then
+		local qInfo = GameState.weeklyEventInfo(wq.e)
+		wText.Text = if qInfo then tostring(qInfo.QuestText) else string.upper(wq.k)
+		wText.TextColor3 = if wq.d then Colors.Green else Colors.White
+		wIcon.Visible = not wq.d
+		wCheck.Visible = wq.d
+		wFill.Size = UDim2.fromScale(math.clamp(wq.p / math.max(1, wq.g), 0, 1), 1)
+		wFill.BackgroundColor3 = if wq.d then Colors.Green else Colors.Gold
+		wCount.Text = if wq.d then "DONE!" else ("%d/%d"):format(wq.p, wq.g)
+		wReward.Text = "+" .. wq.r
+		wReward.TextTransparency = if wq.d then 0.5 else 0
+	elseif info then
+		wText.Text = tostring(info.QuestText)
+		wText.TextColor3 = Colors.White
+		wIcon.Visible = true
+		wCheck.Visible = false
+		local goal = math.max(1, tonumber(info.QuestGoal) or 1)
+		wFill.Size = UDim2.fromScale(0, 1)
+		wFill.BackgroundColor3 = Colors.Gold
+		wCount.Text = if not ready then "..." else ("0/%d"):format(goal)
+		wReward.Text = "+" .. tostring(tonumber(info.QuestReward) or 5)
+		wReward.TextTransparency = 0
+	end
+	weeklyNote.Text = if status == ProfileStatus.Offline then "NOT SAVED IN STUDIO" else "WEEKLY REWARD IS GRANTED ONCE PER WEEK"
+end
+tabs[#tabs].refresh = refreshWeekly
+
 ---------------------------------------------------------------- вкладка BADGES
 
 -- 9 достижений сеткой 3 × 3: медаль (серая, пока не получено), название, условие и «3/5» или DONE.
@@ -382,9 +559,10 @@ local function refreshCurrent()
 	end
 end
 
-for _, name in { PlayerAttr.Quests, PlayerAttr.Stats, PlayerAttr.ProfileStatus, PlayerAttr.FriendRecords } do
+for _, name in { PlayerAttr.Quests, PlayerAttr.WeeklyQuest, PlayerAttr.Stats, PlayerAttr.ProfileStatus, PlayerAttr.FriendRecords } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(refreshCurrent)
 end
+GameState.folder():GetAttributeChangedSignal(GameState.Attr.WeeklyEvent):Connect(refreshCurrent)
 
 -- Пока окно открыто — отсчёт до новых заданий
 local accumulator = 0

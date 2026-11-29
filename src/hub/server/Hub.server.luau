@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local TeleportTicket = require(Shared:WaitForChild("TeleportTicket"))
 
@@ -72,6 +73,89 @@ local map, pads = HubBuilder.build()
 PadService.init(pads)
 LeaderboardService.init(map) -- доска рекордов: топ-10 команд за всё время и за неделю
 HubGames.init(map) -- тир и полоса препятствий (этап 8, блок P), без наград
+
+-- Доска события недели на площади (этап 9, S10): сервер считает неделю UTC по os.time() и обновляет текст
+local function formatWeekLeft(seconds: number): string
+	local total = math.max(0, math.floor(seconds))
+	local days = total // 86400
+	local hours = (total % 86400) // 3600
+	local mins = (total % 3600) // 60
+	if days > 0 then
+		return ("ENDS IN %dD %02dH"):format(days, hours)
+	end
+	return ("ENDS IN %dH %02dM"):format(hours, mins)
+end
+
+local function setupWeeklyBoard()
+	local world = map:FindFirstChild(MapSchema.HubWorld)
+	local board = world and world:FindFirstChild(MapSchema.WeeklyEventBoard)
+	local face = board and board:FindFirstChild("BoardFace")
+	if not (board and face and face:IsA("BasePart")) then
+		return
+	end
+	local old = face:FindFirstChild("WeeklyBoard")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "WeeklyBoard"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = face
+
+	local root = Instance.new("Frame")
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = Color3.fromHex("141B2E")
+	root.BorderSizePixel = 0
+	root.Parent = gui
+
+	local function makeText(y: number, h: number, color: Color3, font: Enum.Font): TextLabel
+		local lbl = Instance.new("TextLabel")
+		lbl.BackgroundTransparency = 1
+		lbl.Position = UDim2.fromScale(0.06, y)
+		lbl.Size = UDim2.fromScale(0.88, h)
+		lbl.Font = font
+		lbl.TextScaled = true
+		lbl.TextWrapped = true
+		lbl.TextColor3 = color
+		lbl.Parent = root
+		return lbl
+	end
+
+	local titleLbl = makeText(0.08, 0.24, Color3.fromHex("FFD34D"), Enum.Font.FredokaOne)
+	local ruleLbl = makeText(0.35, 0.22, Color3.fromHex("E8DCC4"), Enum.Font.GothamBold)
+	local questLbl = makeText(0.60, 0.18, Color3.fromHex("6FE3FF"), Enum.Font.GothamBold)
+	local timerLbl = makeText(0.81, 0.12, Color3.fromHex("8A93A6"), Enum.Font.GothamBold)
+
+	local function refresh()
+		local nowTime = os.time()
+		local week = GameState.weekNumber(nowTime)
+		local eventId = GameState.weeklyEventIdForWeek(week)
+		GameState.set(GameState.Attr.WeeklyEvent, eventId)
+		local info = GameState.weeklyEventInfo(eventId)
+		if info then
+			titleLbl.Text = tostring(info.Title)
+			titleLbl.TextColor3 = if typeof(info.Color) == "Color3" then info.Color else Color3.fromHex("FFD34D")
+			ruleLbl.Text = tostring(info.Rule)
+			questLbl.Text = ("QUEST: %s (+%d DIAMONDS)"):format(tostring(info.QuestText), tonumber(info.QuestReward) or 5)
+		end
+		timerLbl.Text = formatWeekLeft(GameState.weekEndsAt(week) - nowTime)
+	end
+
+	refresh()
+	task.spawn(function()
+		while board.Parent do
+			task.wait(Config.WeeklyEvents.RefreshSeconds)
+			refresh()
+		end
+	end)
+	return true
+end
+
+GameState.set(GameState.Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
+setupWeeklyBoard()
 
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
 

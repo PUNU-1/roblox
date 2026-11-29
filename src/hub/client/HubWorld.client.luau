@@ -75,7 +75,10 @@ local worldFolder = map:WaitForChild(MapSchema.HubWorld, 15)
 if worldFolder then
 	registerReward(worldFolder, MapSchema.GiftChest, "GiftPrompt", Gifts.open)
 	registerReward(worldFolder, MapSchema.QuestBoard, "QuestPrompt", function()
-		Quests.open(nil)
+		Quests.open(1)
+	end)
+	registerReward(worldFolder, MapSchema.WeeklyEventBoard, "WeeklyPrompt", function()
+		Quests.open(2)
 	end)
 end
 
