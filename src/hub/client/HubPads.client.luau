@@ -1,6 +1,5 @@
--- Круги-команды хаба (блок 6): цвет каждого круга и табличка над ним — номер, «Team N/5», имена
--- (у создателя ★), FRIENDS ONLY и отсчёт. Кто в команде, решает сервер (PadService): атрибуты круга
--- (GameState.PadAttr) и атрибут игрока Pad. Здесь только показываем.
+-- Фургоны команд хаба (этап 9, S2): цвет подсветки фургона, табличка «VAN N / 2/5 / отсчёт 15 сек»,
+-- и мигалки двух полицейских машин на площади (учитывая SettingLowGraphics).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,7 +24,9 @@ local map = Workspace:WaitForChild(MapSchema.Root)
 local folder = map:WaitForChild(MapSchema.TeamPads)
 
 type PadView = {
-	part: BasePart,
+	model: Model,
+	padGlow: BasePart?,
+	lightbar: BasePart?,
 	glow: PointLight?,
 	color: Color3?,
 	title: TextLabel,
@@ -37,20 +38,29 @@ type PadView = {
 
 local views: { PadView } = {}
 
-local function buildView(part: BasePart, index: number): PadView
-	-- Мягкое мерцание круга (только у этого игрока)
-	TweenService:Create(part, TweenInfo.new(Settings.PulseSeconds / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-		Transparency = Settings.PulseTransparency,
-	}):Play()
+local function buildView(model: Model, index: number): PadView
+	local roofInst = model:WaitForChild("Roof", 10)
+	local adornee: Instance = if roofInst and roofInst:IsA("BasePart") then roofInst else model
+	local padGlowInst = model:FindFirstChild("PadGlow")
+	local padGlow = if padGlowInst and padGlowInst:IsA("BasePart") then padGlowInst else nil
+	local lightbarInst = model:FindFirstChild("Lightbar")
+	local lightbar = if lightbarInst and lightbarInst:IsA("BasePart") then lightbarInst else nil
+	local glow = if lightbar then lightbar:FindFirstChildOfClass("PointLight") else nil
+
+	if padGlow then
+		TweenService:Create(padGlow, TweenInfo.new(Settings.PulseSeconds / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Transparency = Settings.PulseTransparency,
+		}):Play()
+	end
 
 	local billboard = Theme.new("BillboardGui", {
 		Name = "TeamLabel",
-		Adornee = part,
-		Size = UDim2.fromScale(11, 7), -- в стадах: табличка уменьшается вместе с расстоянием
+		Adornee = adornee,
+		Size = UDim2.fromScale(12, 7.5),
 		StudsOffset = Vector3.new(0, Settings.LabelHeight, 0),
 		LightInfluence = 0,
 		MaxDistance = Settings.LabelMaxDistance,
-		Parent = part,
+		Parent = model,
 	})
 	local panel = Theme.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -61,13 +71,12 @@ local function buildView(part: BasePart, index: number): PadView
 	Theme.padding(8).Parent = panel
 
 	local title = Theme.label({
-		Text = ("TEAM %d"):format(index),
+		Text = ("VAN %d"):format(index),
 		TextColor3 = Colors.Gold,
 		Size = UDim2.fromScale(1, 0.2),
 		MaxTextSize = 60,
 		Parent = panel,
 	})
-	-- Ярлык FRIENDS ONLY (виден, когда создатель включил)
 	local friends = Theme.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.21),
@@ -99,8 +108,10 @@ local function buildView(part: BasePart, index: number): PadView
 		Parent = panel,
 	})
 	return {
-		part = part,
-		glow = part:FindFirstChildOfClass("PointLight"),
+		model = model,
+		padGlow = padGlow,
+		lightbar = lightbar,
+		glow = glow,
 		color = nil,
 		title = title,
 		friends = friends,
@@ -115,23 +126,25 @@ local function setColor(view: PadView, color: Color3)
 		return
 	end
 	view.color = color
-	view.part.Color = color
-	local glow = view.glow
-	if glow then
-		glow.Color = color
+	if view.padGlow then
+		view.padGlow.Color = color
+	end
+	if view.lightbar then
+		view.lightbar.Color = color
+	end
+	if view.glow then
+		view.glow.Color = color
 	end
 end
 
 local function refresh(view: PadView)
-	local part = view.part
-	local ids = GameState.padTeam(part)
-	local state = part:GetAttribute(PadAttr.State)
-	local friendsOnly = part:GetAttribute(PadAttr.FriendsOnly) == true
+	local model = view.model
+	local ids = GameState.padTeam(model)
+	local state = model:GetAttribute(PadAttr.State)
+	local friendsOnly = model:GetAttribute(PadAttr.FriendsOnly) == true
 	local mine = table.find(ids, localPlayer.UserId) ~= nil
 	local full = #ids >= Config.Players.Max
 
-	-- Цвет: твой круг — зелёный, улетает — жёлтый, не работает — серый,
-	-- полный или «только друзья» (а ты не в команде) — красный или фиолетовый
 	if state == PadState.Launching then
 		setColor(view, Settings.LaunchColor)
 	elseif state == PadState.Blocked then
@@ -147,7 +160,7 @@ local function refresh(view: PadView)
 	end
 
 	view.friends.Visible = friendsOnly and #ids > 0
-	view.team.Text = ("Team %d/%d"):format(#ids, Config.Players.Max)
+	view.team.Text = ("%d/%d"):format(#ids, Config.Players.Max)
 	local names = {}
 	for index, id in ids do
 		local player = Players:GetPlayerByUserId(id)
@@ -157,8 +170,8 @@ local function refresh(view: PadView)
 	view.names.Text = table.concat(names, "\n")
 
 	local status = view.status
-	local message = part:GetAttribute(PadAttr.Message)
-	local endsAt = tonumber(part:GetAttribute(PadAttr.EndsAt)) or 0
+	local message = model:GetAttribute(PadAttr.Message)
+	local endsAt = tonumber(model:GetAttribute(PadAttr.EndsAt)) or 0
 	local left = math.max(0, endsAt - Workspace:GetServerTimeNow())
 	if (state == PadState.Launching or state == PadState.Blocked) and typeof(message) == "string" and message ~= "" then
 		status.Text = message
@@ -177,14 +190,14 @@ local function refresh(view: PadView)
 		status.Text = "Starting..."
 		status.TextColor3 = Colors.Gold
 	else
-		status.Text = "Stand here to start a team"
+		status.Text = "Enter van to start a team"
 		status.TextColor3 = Colors.White
 	end
 end
 
 for index = 1, Settings.Pads do
-	local part = folder:WaitForChild(MapSchema.TeamPadPrefix .. index) :: BasePart
-	table.insert(views, buildView(part, index))
+	local model = folder:WaitForChild(MapSchema.TeamPadPrefix .. index) :: Model
+	table.insert(views, buildView(model, index))
 end
 
 local accumulator = 0
@@ -202,9 +215,54 @@ for _, view in views do
 	refresh(view)
 end
 
--- Свой круг виден в атрибуте Pad — сразу перерисовать цвет, не ждать 0,1 сек
 localPlayer:GetAttributeChangedSignal(PlayerAttr.Pad):Connect(function()
 	for _, view in views do
 		refresh(view)
+	end
+end)
+
+---------------------------------------------------------------- мигалки полицейских машин
+
+type Flasher = { part: BasePart, light: PointLight?, isRed: boolean }
+local flashers: { Flasher } = {}
+
+local function collectFlashers()
+	table.clear(flashers)
+	local policeFolder = map:FindFirstChild(MapSchema.PoliceCars)
+	if not policeFolder then
+		return
+	end
+	for _, car in policeFolder:GetChildren() do
+		for _, spec in { { "FlashRed", true }, { "FlashBlue", false } } do
+			local lamp = car:FindFirstChild(spec[1])
+			if lamp and lamp:IsA("BasePart") then
+				table.insert(flashers, {
+					part = lamp,
+					light = lamp:FindFirstChildOfClass("PointLight"),
+					isRed = spec[2] :: boolean,
+				})
+			end
+		end
+	end
+end
+
+collectFlashers()
+task.spawn(function()
+	local flashCfg = Settings.PoliceFlash
+	local phase = true
+	while true do
+		task.wait(flashCfg.Interval)
+		if #flashers == 0 then
+			collectFlashers()
+		end
+		local low = localPlayer:GetAttribute(PlayerAttr.SettingLowGraphics) == true
+		phase = not phase
+		for _, item in flashers do
+			local lit = if low then true else (item.isRed == phase)
+			item.part.Transparency = if low then 0.25 else (if lit then 0 else 0.55)
+			if item.light then
+				item.light.Brightness = if low then flashCfg.LowBrightness else (if lit then flashCfg.Brightness else 0)
+			end
+		end
 	end
 end)

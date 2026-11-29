@@ -1,12 +1,11 @@
--- Круги-команды хаба (блок 6): 5 одинаковых светящихся кругов на полу, на каждом своя команда 1–5 человек.
--- Встал в круг — вошёл в команду, вышел — вышел. Кто встал первым — создатель: идёт отсчёт 30 сек,
--- создатель может нажать START раньше и включить Friends only (новых пускают, только если они его друзья;
--- кто уже в команде — остаётся). Создатель ушёл — создателем становится следующий, Friends only выключается.
--- Кто в круге, сервер проверяет раз в Config.Hub.CheckSeconds по расстоянию (как круг START SHIFT в музее).
--- Клиентам — атрибуты круга (GameState.PadAttr) и атрибут игрока Pad. Отсчёт кончился — телепорт команды.
+-- Фургоны команд хаба (этап 9, S2): 4 фургона охраны, в каждом до 5 мест (Seat).
+-- Посадка — по подсказке Enter van (ProximityPrompt), выход — прыжком с сиденья.
+-- Логика команды прежняя: первый вошедший — создатель (START NOW и Friends only), отсчёт 15 сек,
+-- в конце отсчёта двери закрываются, фургон отъезжает (TweenService), затем команда телепортируется в музей.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,19 +24,33 @@ local STUDIO_TEXT = Teleporter.StudioText
 
 local PadService = {}
 
+type SavedJump = { useJumpPower: boolean, jumpPower: number, jumpHeight: number }
+
 type Pad = {
 	index: number,
-	part: BasePart,
+	model: Model,
+	basePivot: CFrame,
+	seats: { Seat },
+	prompt: ProximityPrompt?,
+	exitPoint: BasePart?,
+	doorLeft: BasePart?,
+	doorRight: BasePart?,
+	doorLeftOpenCF: CFrame?,
+	doorRightOpenCF: CFrame?,
+	hingeLeftCF: CFrame?,
+	hingeRightCF: CFrame?,
 	members: { Player }, -- по порядку входа: первый — создатель
+	seatOf: { [Player]: Seat },
+	joinedAt: { [Player]: number },
+	savedJump: { [Player]: SavedJump },
 	friendsOnly: boolean,
 	endsAt: number, -- когда кончится отсчёт; 0 — отсчёта нет
 	state: string, -- GameState.PadState
-	stateUntil: number, -- Blocked — до какого времени висит надпись; Launching — когда сдаться и открыть круг
+	stateUntil: number, -- Blocked — до какого времени висит надпись; Launching — когда сдаться и открыть фургон
 	launchToken: number,
 	message: string,
 }
 
--- Отправить команду (её задаёт Hub.server: телепорт в музей). Возвращает удалось ли и текст ошибки.
 export type Launcher = (team: { Player }) -> (boolean, string?)
 
 local pads: { Pad } = {}
@@ -46,30 +59,25 @@ local launcher: Launcher = function(_team: { Player })
 end
 local friendCache: { [string]: boolean } = {}
 local friendPending: { [string]: boolean } = {}
+local friendWaiters: { [Player]: boolean } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function isInside(player: Player, center: Vector3): boolean
+local function isAlive(player: Player): (boolean, Humanoid?, BasePart?)
 	local character = player.Character
 	if not character then
-		return false
+		return false, nil, nil
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
-	if not (humanoid and humanoid.Health > 0 and root and root:IsA("BasePart")) then
-		return false
+	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		return true, humanoid, root
 	end
-	local offset = root.Position - center
-	if math.abs(offset.Y) > Settings.PadHeight then
-		return false
-	end
-	return Vector2.new(offset.X, offset.Z).Magnitude <= Settings.PadRadius
+	return false, nil, nil
 end
 
--- Друг ли игрок создателю (Friends only). Ответ Roblox приходит не сразу: пока ждём — «нет».
--- Ошибку сети тоже считаем «нет»: лучше не пустить чужого, чем пустить.
 local function isFriend(creator: Player, player: Player): boolean
 	local key = ("%d:%d"):format(creator.UserId, player.UserId)
 	local cached = friendCache[key]
@@ -107,35 +115,22 @@ local function setPlayerPad(player: Player, index: number)
 	end
 end
 
-local function setAttr(part: BasePart, name: string, value: any)
-	if part:GetAttribute(name) ~= value then
-		part:SetAttribute(name, value)
+local function setAttr(inst: Instance, name: string, value: any)
+	if inst:GetAttribute(name) ~= value then
+		inst:SetAttribute(name, value)
 	end
 end
 
--- Состояние круга — клиентам (табличка, цвет, панель создателя).
 local function publish(pad: Pad)
 	local ids = {}
 	for _, player in pad.members do
 		table.insert(ids, tostring(player.UserId))
 	end
-	setAttr(pad.part, PadAttr.Team, table.concat(ids, ","))
-	setAttr(pad.part, PadAttr.FriendsOnly, pad.friendsOnly)
-	setAttr(pad.part, PadAttr.EndsAt, pad.endsAt)
-	setAttr(pad.part, PadAttr.State, pad.state)
-	setAttr(pad.part, PadAttr.Message, pad.message)
-end
-
-local function setMembers(pad: Pad, list: { Player })
-	for _, player in pad.members do
-		if player.Parent and not table.find(list, player) then
-			setPlayerPad(player, 0)
-		end
-	end
-	pad.members = list
-	for _, player in list do
-		setPlayerPad(player, pad.index)
-	end
+	setAttr(pad.model, PadAttr.Team, table.concat(ids, ","))
+	setAttr(pad.model, PadAttr.FriendsOnly, pad.friendsOnly)
+	setAttr(pad.model, PadAttr.EndsAt, pad.endsAt)
+	setAttr(pad.model, PadAttr.State, pad.state)
+	setAttr(pad.model, PadAttr.Message, pad.message)
 end
 
 local function banner(team: { Player }, text: string, kind: string)
@@ -147,12 +142,105 @@ local function banner(team: { Player }, text: string, kind: string)
 	end
 end
 
--- Надпись вместо отсчёта (телепорт не работает в Studio или не удался); потом круг снова ждёт.
+local function restoreJump(pad: Pad, player: Player)
+	local saved = pad.savedJump[player]
+	pad.savedJump[player] = nil
+	if not saved then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.UseJumpPower = saved.useJumpPower
+		humanoid.JumpPower = saved.jumpPower
+		humanoid.JumpHeight = saved.jumpHeight
+	end
+end
+
+local function lockJump(pad: Pad, player: Player)
+	if pad.savedJump[player] then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		pad.savedJump[player] = {
+			useJumpPower = humanoid.UseJumpPower,
+			jumpPower = humanoid.JumpPower,
+			jumpHeight = humanoid.JumpHeight,
+		}
+		humanoid.JumpPower = 0
+		humanoid.JumpHeight = 0
+	end
+end
+
+local function setPromptEnabled(pad: Pad, enabled: boolean)
+	if pad.prompt then
+		pad.prompt.Enabled = enabled
+	end
+end
+
+local function resetVanTransform(pad: Pad)
+	pad.model:PivotTo(pad.basePivot)
+	if pad.doorLeft and pad.doorLeftOpenCF then
+		pad.doorLeft.CFrame = pad.doorLeftOpenCF
+	end
+	if pad.doorRight and pad.doorRightOpenCF then
+		pad.doorRight.CFrame = pad.doorRightOpenCF
+	end
+end
+
+local function removeMember(pad: Pad, player: Player)
+	local index = table.find(pad.members, player)
+	if not index then
+		return
+	end
+	table.remove(pad.members, index)
+	pad.seatOf[player] = nil
+	pad.joinedAt[player] = nil
+	restoreJump(pad, player)
+	if player.Parent then
+		setPlayerPad(player, 0)
+	end
+	if index == 1 then
+		pad.friendsOnly = false
+	end
+	if #pad.members == 0 then
+		pad.endsAt = 0
+	end
+end
+
+local function movePlayerToExit(pad: Pad, player: Player, slotIndex: number?)
+	local exitPart = pad.exitPoint
+	if not exitPart then
+		return
+	end
+	local ok, humanoid, root = isAlive(player)
+	if not ok or not humanoid or not root or humanoid.SeatPart ~= nil then
+		return
+	end
+	local center = pad.model:GetPivot().Position
+	local flatDist = Vector2.new(root.Position.X - center.X, root.Position.Z - center.Z).Magnitude
+	if flatDist <= Settings.Van.ExitRadius then
+		local lateral = ((slotIndex or 3) - 3) * 1.4
+		local targetCF = exitPart.CFrame * CFrame.new(lateral, 0, 0)
+		local character = player.Character
+		if character then
+			character:PivotTo(targetCF)
+		end
+	end
+end
+
 local function block(pad: Pad, message: string, seconds: number)
 	pad.state = PadState.Blocked
 	pad.message = message
 	pad.stateUntil = now() + seconds
 	pad.endsAt = 0
+	resetVanTransform(pad)
+	for _, player in pad.members do
+		restoreJump(pad, player)
+	end
+	setPromptEnabled(pad, false)
 	publish(pad)
 	banner(pad.members, message, "danger")
 end
@@ -163,38 +251,171 @@ local function reopen(pad: Pad)
 	pad.message = ""
 	pad.stateUntil = 0
 	pad.endsAt = 0
+	resetVanTransform(pad)
+	for _, player in pad.members do
+		restoreJump(pad, player)
+	end
+	setPromptEnabled(pad, true)
 end
 
--- Отсчёт кончился: команда улетает. Пока летит, в круг никто не входит и класс не меняется.
+local function animateDoorsClose(pad: Pad)
+	local hingeL, hingeR = pad.hingeLeftCF, pad.hingeRightCF
+	local doorL, doorR = pad.doorLeft, pad.doorRight
+	if not (hingeL and hingeR and doorL and doorR) then
+		return
+	end
+	local openAngle = math.rad(Settings.Van.DoorOpenAngle)
+	local angleVal = Instance.new("NumberValue")
+	angleVal.Value = openAngle
+	local conn = angleVal.Changed:Connect(function(a: number)
+		doorL.CFrame = hingeL * CFrame.Angles(0, -a, 0) * CFrame.new(1.7, 0, 0)
+		doorR.CFrame = hingeR * CFrame.Angles(0, a, 0) * CFrame.new(-1.7, 0, 0)
+	end)
+	local tween = TweenService:Create(angleVal, TweenInfo.new(Settings.Van.DoorSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Value = 0,
+	})
+	tween:Play()
+	tween.Completed:Wait()
+	conn:Disconnect()
+	angleVal:Destroy()
+end
+
+local function animateVanDrive(pad: Pad)
+	local cfVal = Instance.new("CFrameValue")
+	cfVal.Value = pad.basePivot
+	local conn = cfVal.Changed:Connect(function(cf: CFrame)
+		pad.model:PivotTo(cf)
+	end)
+	local target = pad.basePivot * CFrame.new(0, 0, -Settings.Van.DriveDistance)
+	local tween = TweenService:Create(cfVal, TweenInfo.new(Settings.Van.DriveSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Value = target,
+	})
+	tween:Play()
+	tween.Completed:Wait()
+	conn:Disconnect()
+	cfVal:Destroy()
+end
+
+-- Отсчёт кончился: двери закрываются, фургон отъезжает, затем команда телепортируется.
 local function launch(pad: Pad)
 	pad.launchToken += 1
 	local token = pad.launchToken
 	pad.state = PadState.Launching
-	pad.message = "Teleporting to the museum..."
+	pad.message = "Departing for the museum..."
 	pad.stateUntil = now() + Settings.LaunchTimeout
+	setPromptEnabled(pad, false)
+	for _, player in pad.members do
+		lockJump(pad, player)
+	end
 	publish(pad)
+
 	local team = table.clone(pad.members)
 	task.spawn(function()
+		animateDoorsClose(pad)
+		if pad.state ~= PadState.Launching or pad.launchToken ~= token then
+			return
+		end
+		animateVanDrive(pad)
+		if pad.state ~= PadState.Launching or pad.launchToken ~= token then
+			return
+		end
+		pad.message = "Teleporting to the museum..."
+		publish(pad)
 		local ok, message = launcher(team)
 		if not ok and pad.state == PadState.Launching and pad.launchToken == token then
 			local text = message or "Teleport failed — try again"
-			local lasting = text == STUDIO_TEXT or text == Teleporter.MuseumNotFoundText -- само не пройдёт
+			local lasting = text == STUDIO_TEXT or text == Teleporter.MuseumNotFoundText
 			block(pad, text, if lasting then Settings.BlockedSeconds else Settings.FailedSeconds)
 		end
 	end)
 end
 
+local function findFreeSeat(pad: Pad): Seat?
+	for _, seat in pad.seats do
+		if seat.Occupant == nil then
+			return seat
+		end
+	end
+	return nil
+end
+
+local function trySeatPlayer(pad: Pad, player: Player)
+	if pad.state ~= PadState.Open or PadService.isLaunching(player) then
+		return
+	end
+	if table.find(pad.members, player) or padOfPlayer(player) ~= nil then
+		return
+	end
+	local alive, humanoid, root = isAlive(player)
+	if not (alive and humanoid and root) then
+		return
+	end
+	local dist = (root.Position - pad.model:GetPivot().Position).Magnitude
+	if dist > Settings.Van.MaxTriggerDistance then
+		return
+	end
+	if #pad.members >= Config.Players.Max then
+		banner({ player }, ("Van %d is full!"):format(pad.index), "danger")
+		return
+	end
+	local creator = pad.members[1]
+	if pad.friendsOnly and creator and creator ~= player then
+		local key = ("%d:%d"):format(creator.UserId, player.UserId)
+		if friendCache[key] == nil then
+			if friendWaiters[player] then
+				return
+			end
+			friendWaiters[player] = true
+			task.spawn(function()
+				local ok, result = pcall(creator.IsFriendsWithAsync, creator, player.UserId)
+				friendWaiters[player] = nil
+				if ok and creator.Parent and player.Parent then
+					friendCache[key] = result == true
+				end
+				if ok and result == true and player.Parent then
+					trySeatPlayer(pad, player)
+				elseif player.Parent then
+					banner({ player }, ("Friends of %s only"):format(creator.DisplayName), "danger")
+				end
+			end)
+			return
+		elseif not isFriend(creator, player) then
+			banner({ player }, ("Friends of %s only"):format(creator.DisplayName), "danger")
+			return
+		end
+	end
+
+	local seat = findFreeSeat(pad)
+	if not seat then
+		banner({ player }, ("Van %d is full!"):format(pad.index), "danger")
+		return
+	end
+
+	table.insert(pad.members, player)
+	pad.seatOf[player] = seat
+	pad.joinedAt[player] = now()
+	setPlayerPad(player, pad.index)
+	seat:Sit(humanoid)
+	if pad.endsAt == 0 then
+		pad.endsAt = now() + Settings.CountdownSeconds
+	end
+	publish(pad)
+end
+
 local function update(pad: Pad)
 	local time = now()
 	if pad.state == PadState.Launching then
-		-- Улетевшие уходят с сервера сами; не улетели за LaunchTimeout — круг снова открыт
-		local still = {}
+		local still: { Player } = {}
 		for _, player in pad.members do
 			if player.Parent then
 				table.insert(still, player)
+			else
+				pad.seatOf[player] = nil
+				pad.joinedAt[player] = nil
+				pad.savedJump[player] = nil
 			end
 		end
-		setMembers(pad, still)
+		pad.members = still
 		if #still == 0 or time >= pad.stateUntil then
 			reopen(pad)
 		end
@@ -205,34 +426,33 @@ local function update(pad: Pad)
 		reopen(pad)
 	end
 
-	local center = pad.part.Position
-	local list: { Player } = {}
-	-- Кто уже в команде и всё ещё в круге — остаётся на своём месте
-	for _, player in pad.members do
-		if player.Parent and isInside(player, center) then
-			table.insert(list, player)
-		end
-	end
-	-- Создатель сменился (или круг опустел) — Friends only выключается: друзья были не его
-	if list[1] ~= pad.members[1] then
-		pad.friendsOnly = false
-	end
-	-- Новые — пока есть места и (если Friends only) они друзья создателя
-	for _, player in Players:GetPlayers() do
-		if #list >= Config.Players.Max then
-			break
-		end
-		if not table.find(list, player) and isInside(player, center) then
-			local other = padOfPlayer(player)
-			local creator = list[1]
-			if (other == nil or other == pad) and (not pad.friendsOnly or creator == nil or isFriend(creator, player)) then
-				table.insert(list, player)
+	local kept: { Player } = {}
+	local creatorLeft = false
+	for index, player in pad.members do
+		local seat = pad.seatOf[player]
+		local alive, humanoid = isAlive(player)
+		local grace = (time - (pad.joinedAt[player] or 0)) < 0.6
+		local seated = alive and humanoid ~= nil and seat ~= nil and (seat.Occupant == humanoid or grace)
+		if player.Parent and seated then
+			table.insert(kept, player)
+		else
+			if index == 1 then
+				creatorLeft = true
+			end
+			pad.seatOf[player] = nil
+			pad.joinedAt[player] = nil
+			restoreJump(pad, player)
+			if player.Parent then
+				setPlayerPad(player, 0)
 			end
 		end
 	end
-	setMembers(pad, list)
+	pad.members = kept
+	if creatorLeft or #kept == 0 then
+		pad.friendsOnly = false
+	end
 
-	if #list == 0 then
+	if #kept == 0 then
 		pad.endsAt = 0
 	elseif pad.state == PadState.Open then
 		if pad.endsAt == 0 then
@@ -246,7 +466,6 @@ local function update(pad: Pad)
 	publish(pad)
 end
 
--- Игрок в команде, которая сейчас улетает (класс уже упакован в данные телепорта).
 function PadService.isLaunching(player: Player): boolean
 	local pad = padOfPlayer(player)
 	return pad ~= nil and pad.state == PadState.Launching
@@ -257,18 +476,13 @@ function PadService.cancelLaunch(player: Player)
 	if not pad or pad.state ~= PadState.Launching then
 		return
 	end
-	local index = table.find(pad.members, player)
-	if index then
-		table.remove(pad.members, index)
-	end
-	setPlayerPad(player, 0)
+	removeMember(pad, player)
 	if #pad.members == 0 then
 		reopen(pad)
 	end
 	publish(pad)
 end
 
--- Hub.server: чем отправлять команду (телепорт в музей).
 function PadService.setLauncher(fn: Launcher)
 	launcher = fn
 end
@@ -276,11 +490,11 @@ end
 local function onPadAction(player: Player, action: any, value: any)
 	local pad = padOfPlayer(player)
 	if not pad or pad.members[1] ~= player or typeof(action) ~= "string" then
-		return -- только создатель своего круга
+		return
 	end
 	if action == "Start" then
-		if pad.state == PadState.Open and isInside(player, pad.part.Position) then
-			pad.endsAt = now() -- старт сейчас, отсчёт до конца не ждём
+		if pad.state == PadState.Open then
+			pad.endsAt = now()
 			update(pad)
 		end
 	elseif action == "FriendsOnly" then
@@ -291,12 +505,45 @@ local function onPadAction(player: Player, action: any, value: any)
 	end
 end
 
-function PadService.init(parts: { BasePart })
-	for index, part in parts do
+function PadService.init(models: { Model })
+	local openAngle = math.rad(Settings.Van.DoorOpenAngle)
+	for index, model in models do
+		local seats: { Seat } = {}
+		local seatsFolder = model:FindFirstChild("Seats")
+		if seatsFolder then
+			for i = 1, Config.Players.Max do
+				local s = seatsFolder:FindFirstChild("Seat" .. i)
+				if s and s:IsA("Seat") then
+					table.insert(seats, s)
+				end
+			end
+		end
+		local promptPoint = model:FindFirstChild("PromptPoint")
+		local prompt = if promptPoint then promptPoint:FindFirstChildOfClass("ProximityPrompt") else nil
+		local exitInst = model:FindFirstChild("ExitPoint")
+		local exitPoint = if exitInst and exitInst:IsA("BasePart") then exitInst else nil
+		local doorLInst = model:FindFirstChild("DoorLeft")
+		local doorRInst = model:FindFirstChild("DoorRight")
+		local doorLeft = if doorLInst and doorLInst:IsA("BasePart") then doorLInst else nil
+		local doorRight = if doorRInst and doorRInst:IsA("BasePart") then doorRInst else nil
+
 		local pad: Pad = {
 			index = index,
-			part = part,
+			model = model,
+			basePivot = model:GetPivot(),
+			seats = seats,
+			prompt = prompt,
+			exitPoint = exitPoint,
+			doorLeft = doorLeft,
+			doorRight = doorRight,
+			doorLeftOpenCF = if doorLeft then doorLeft.CFrame else nil,
+			doorRightOpenCF = if doorRight then doorRight.CFrame else nil,
+			hingeLeftCF = if doorLeft then doorLeft.CFrame * CFrame.new(-1.7, 0, 0) * CFrame.Angles(0, openAngle, 0) else nil,
+			hingeRightCF = if doorRight then doorRight.CFrame * CFrame.new(1.7, 0, 0) * CFrame.Angles(0, -openAngle, 0) else nil,
 			members = {},
+			seatOf = {},
+			joinedAt = {},
+			savedJump = {},
 			friendsOnly = false,
 			endsAt = 0,
 			state = PadState.Open,
@@ -306,6 +553,32 @@ function PadService.init(parts: { BasePart })
 		}
 		table.insert(pads, pad)
 		publish(pad)
+
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				trySeatPlayer(pad, player)
+			end)
+		end
+
+		for seatIndex, seat in seats do
+			seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+				if seat.Occupant ~= nil or pad.state == PadState.Launching then
+					return
+				end
+				for _, player in table.clone(pad.members) do
+					if pad.seatOf[player] == seat then
+						removeMember(pad, player)
+						publish(pad)
+						task.defer(function()
+							if player.Parent and pad.state ~= PadState.Launching then
+								movePlayerToExit(pad, player, seatIndex)
+							end
+						end)
+						break
+					end
+				end
+			end)
+		end
 	end
 
 	Remotes.get(Remotes.Names.PadAction).OnServerEvent:Connect(onPadAction)
@@ -316,18 +589,12 @@ function PadService.init(parts: { BasePart })
 		setPlayerPad(player, 0)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		friendWaiters[player] = nil
 		local pad = padOfPlayer(player)
 		if pad then
-			local index = table.find(pad.members, player)
-			if index then
-				table.remove(pad.members, index) -- ушёл с сервера (или улетел) — место свободно сразу
-				if index == 1 then
-					pad.friendsOnly = false
-				end
-			end
+			removeMember(pad, player)
 			publish(pad)
 		end
-		-- Ответы «друг ли» с этим игроком больше не нужны
 		local id = tostring(player.UserId)
 		for key in friendCache do
 			local a, b = string.match(key, "^(-?%d+):(-?%d+)$")
