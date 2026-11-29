@@ -432,6 +432,7 @@ GameState.PlayerAttr = {
 	-- этап 6, блок H1: прогресс игрока (пишет ProfileStore; сохраняется навсегда, shared/Progress)
 	Xp = "Xp", -- number, весь опыт
 	Level = "Level", -- number, уровень (по опыту)
+	Prestige = "Prestige", -- number, звезда престижа (0 — нет, 1..10 — P1..P10; этап 9, S9)
 	Quests = "Quests", -- string, JSON: день и 3 задания дня с прогрессом (Progress.decodeQuests)
 	Stats = "Stats", -- string, JSON: счётчики, виды арестованных воров, достижения (Progress.decodeStats)
 	FreeTries = "FreeTries", -- number, сколько осталось бесплатных забегов некупленным классом (подарок новичку)

@@ -52,6 +52,8 @@ local NAMES: { [string]: string } = {
 	SetFlashlight = "SetFlashlight", -- (on: boolean) включить или выключить фонарик ночью
 	-- этап 7, M1: голосование за сложность в круге START SHIFT (решение 92)
 	VoteDifficulty = "VoteDifficulty", -- (level: string) Easy | Normal | Hardcore
+	-- этап 9, S9: престиж в хабе (решение 112)
+	RequestPrestige = "RequestPrestige", -- () сбросить уровень/опыт на 30+ уровне ради звезды P1..P10
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
@@ -66,12 +68,14 @@ local NAMES: { [string]: string } = {
 	CodeResult = "CodeResult", -- (ok: boolean, reward: number, message: string) ответ на RedeemCode
 	SkinResult = "SkinResult", -- (ok: boolean, action: string, category: string, skinId: string, message: string) ответ на BuySkin / EquipSkin
 	StoreResult = "StoreResult", -- (ok: boolean, kind: string, id: string, message: string) ответ на RequestRobuxPurchase / ProcessReceipt
+	PrestigeResult = "PrestigeResult", -- (ok: boolean, prestige: number, diamonds: number, message: string) ответ на RequestPrestige
 	HitConfirm = "HitConfirm", -- (kind: string) стрелку: попал ("hit"), в голову ("head"), грабитель упал ("ko"), шокер ("stun")
 	-- этап 6, блок H1: прогресс (хаб и музей). kind: "LevelUp" (level, rank: string — "" если звание прежнее, diamonds),
 	-- "Quest" (text, reward), "Badge" (title), "Newbie" (diamonds, freeTries), "TrialOver" (className, price);
 	-- этап 6, блок H2: "Card" (title, group: "Thief" | "Exhibit") — новая карточка коллекции,
 	-- "Collection" (name: "thieves" | "exhibits", diamonds) — собрана вся коллекция;
-	-- этап 9, S6: "InviteReward" (diamonds) — приглашённый друг впервые зашёл по ссылке
+	-- этап 9, S6: "InviteReward" (diamonds) — приглашённый друг впервые зашёл по ссылке;
+	-- этап 9, S9: "Prestige" (prestige, diamonds) — получена новая звезда престижа
 	ProgressEvent = "ProgressEvent",
 	ChestResult = "ChestResult", -- (diamonds: number, gold: boolean, xp: number?) ответ на OpenChest: награда сундука (этап 6, блок H2; этап 9, S1)
 }

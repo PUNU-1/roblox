@@ -812,6 +812,29 @@ local Config = {
 		NewbieFreeTries = 1,
 	},
 
+	-- Престиж (этап 9, S9, решение 112): сброс уровня и опыта до 1 на уровне 30 ради звезды P1..P10,
+	-- постоянного бонуса к опыту (+10% за звезду, макс +50%), +5 💎 за каждую звезду и цветной рамки на плашке.
+	Prestige = {
+		Level = 30, -- минимальный уровень для престижа
+		Max = 10, -- шаги P1..P10
+		XpBonusPerStar = 0.10, -- +10% опыта навсегда за каждую звезду
+		XpBonusMax = 0.50, -- максимум +50% опыта
+		DiamondsPerStar = 5, -- +5 💎 один раз за каждую звезду
+		Cooldown = 2, -- сек между запросами престижа
+		StepColors = { -- своя цветная рамка для каждого шага P1..P10
+			Color3.fromHex("CD8A4A"), -- P1 Bronze
+			Color3.fromHex("C9CED6"), -- P2 Silver
+			Color3.fromHex("FFD34D"), -- P3 Gold
+			Color3.fromHex("3FB56B"), -- P4 Emerald
+			Color3.fromHex("3BC6C1"), -- P5 Cyan
+			Color3.fromHex("4F8BFF"), -- P6 Sapphire
+			Color3.fromHex("B07CFF"), -- P7 Amethyst
+			Color3.fromHex("E84A5F"), -- P8 Crimson
+			Color3.fromHex("FF6EC7"), -- P9 Rose
+			Color3.fromHex("7DF9FF"), -- P10 Diamond
+		},
+	},
+
 	-- Ежедневные задания (этап 6, блок H1): 3 в день, день — по UTC, как у подарков. Выбираются случайно из списка
 	-- (одинаково на всех серверах: зерно — игрок и день), сложность — индекс в Goals, награда — тот же индекс в Rewards.
 	-- Прогресс считает сервер и сразу сохраняет в профиль. %d — цель, %s — класс.
