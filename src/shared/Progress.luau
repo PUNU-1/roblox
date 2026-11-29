@@ -31,6 +31,7 @@ export type Quest = {
 export type Data = {
 	xp: number,
 	levelPaid: number,
+	prestige: number, -- звезда престижа (0..Config.Prestige.Max; этап 9, S9)
 	questDay: number,
 	quests: { Quest },
 	stats: { [string]: number },
@@ -108,6 +109,49 @@ local function rankStartingAt(level: number): { Name: string, Level: number, Col
 	return nil
 end
 
+---------------------------------------------------------------- престиж (этап 9, S9)
+
+local PrestigeCfg = Config.Prestige
+
+-- Постоянный бонус к опыту: +10% за звезду, не больше +50%.
+function Progress.prestigeBonus(prestige: number): number
+	local stars = math.clamp(math.floor(tonumber(prestige) or 0), 0, PrestigeCfg.Max)
+	return math.min(PrestigeCfg.XpBonusMax, stars * PrestigeCfg.XpBonusPerStar)
+end
+
+-- Множитель опыта с учётом звёзд престижа (1.0 .. 1.5).
+function Progress.prestigeMultiplier(prestige: number): number
+	return 1 + Progress.prestigeBonus(prestige)
+end
+
+-- Масштабирует полученный опыт с учётом престижа (округление вверх от 1, без уменьшения базового опыта).
+function Progress.scaleXp(xp: number, prestige: number): number
+	local base = math.max(0, math.floor(tonumber(xp) or 0))
+	if base <= 0 then
+		return 0
+	end
+	return math.max(base, math.round(base * Progress.prestigeMultiplier(prestige)))
+end
+
+-- Цвет рамки для шага престижа P1..P10.
+function Progress.prestigeColor(prestige: number): Color3
+	local stars = math.clamp(math.floor(tonumber(prestige) or 0), 1, #PrestigeCfg.StepColors)
+	return PrestigeCfg.StepColors[stars] or Color3.fromHex("FFD34D")
+end
+
+-- Короткая подпись шага престижа: "P1".."P10", либо "" при 0.
+function Progress.prestigeLabel(prestige: number): string
+	local stars = math.clamp(math.floor(tonumber(prestige) or 0), 0, PrestigeCfg.Max)
+	return if stars > 0 then ("P%d"):format(stars) else ""
+end
+
+-- Можно ли сейчас сделать престиж (уровень >= 30 и ещё не P10).
+function Progress.canPrestige(xp: number, prestige: number): boolean
+	local level = Progress.levelOf(xp)
+	local stars = math.clamp(math.floor(tonumber(prestige) or 0), 0, PrestigeCfg.Max)
+	return level >= PrestigeCfg.Level and stars < PrestigeCfg.Max
+end
+
 ---------------------------------------------------------------- коллекция (этап 6, блок H2)
 
 -- Карточки экспонатов по порядку: 18 экспонатов постаментов, последней — Мона Лиза.
@@ -156,6 +200,7 @@ function Progress.newData(): Data
 	return {
 		xp = 0,
 		levelPaid = 1,
+		prestige = 0,
 		questDay = 0,
 		quests = {},
 		stats = {},
@@ -195,6 +240,7 @@ function Progress.clean(raw: any): Data
 	local level = Progress.levelOf(data.xp)
 	-- Старый профиль без levelPaid: за уже набранные уровни алмазы не выдаём задним числом
 	data.levelPaid = if raw.levelPaid == nil then level else math.clamp(count(raw.levelPaid), 1, Settings.MaxLevel)
+	data.prestige = math.clamp(count(raw.prestige), 0, PrestigeCfg.Max)
 	data.questDay = count(raw.questDay)
 	if typeof(raw.quests) == "table" then
 		for _, q in raw.quests do
@@ -280,6 +326,7 @@ function Progress.pack(data: Data): { [string]: any }
 	return {
 		xp = data.xp,
 		levelPaid = data.levelPaid,
+		prestige = data.prestige,
 		questDay = data.questDay,
 		quests = quests,
 		stats = stats,
@@ -400,9 +447,9 @@ end
 -- Один и тот же код — в памяти сервера (показать сразу) и внутри UpdateAsync (сохранить по сохранённому).
 function Progress.apply(data: Data, delta: Delta, today: number, userId: number, owned: { string }): Events
 	local events: Events = { levels = {}, ranks = {}, quests = {}, badges = {}, cards = {}, collections = {}, diamonds = 0 }
-	-- Опыт и уровни
+	-- Опыт и уровни (с учётом постоянного бонуса престижа, этап 9 S9)
 	if delta.xp > 0 then
-		data.xp += delta.xp
+		data.xp += Progress.scaleXp(delta.xp, data.prestige)
 	end
 	local level = Progress.levelOf(data.xp)
 	if level > data.levelPaid then
