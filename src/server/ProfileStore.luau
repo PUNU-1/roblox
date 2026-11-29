@@ -626,7 +626,7 @@ end
 type CodeInfo = { Diamonds: number, Expires: string? }
 
 local function findCode(code: string): (string?, CodeInfo?)
-	local codes = Config.Codes :: { [string]: CodeInfo }
+	local codes = (Config.Codes :: any) :: { [string]: CodeInfo }
 	if codes[code] then
 		return code, codes[code]
 	end
