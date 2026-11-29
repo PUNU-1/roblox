@@ -3,9 +3,13 @@
 -- игрока остаются. Поверх формы — костюм класса:
 --   Patrol      — светоотражающие полосы на груди, спине, руках и ногах, детализированные кроссовки;
 --   Operator    — гарнитура с амбушюрами и микрофоном (или на шее) и планшет с камерой на поясе;
+--   Medic       — белая повязка с красным крестом на рукаве и медицинский подсумок на поясе;
 --   Technician  — жёлтая каска с очками на лбу (или на поясе) и пояс с инструментами;
+--   Scout       — лёгкая куртка и кепка задом наперёд (или на поясе);
 --   DogHandler  — жилет K-9 с нашивками, свистком, поводком и сумочкой для лакомств;
---   Assault     — тяжёлый стально-синий тактический жилет с наплечниками, подсумками и наколенниками.
+--   Assault     — тяжёлый стально-синий тактический жилет с наплечниками, подсумками и наколенниками;
+--   Detective   — плащ и шляпа (или на поясе);
+--   Keeper      — жилет хранителя и связка ключей на поясе.
 -- Общая для музея (RoleService, ThiefKinds) и хаба (Hub.server). Все детали — Weld с явным C0 к костям тела.
 
 local Players = game:GetService("Players")
@@ -441,12 +445,167 @@ local function assault(character: Model, _headBusy: boolean)
 	end
 end
 
+local function medic(character: Model, _headBusy: boolean)
+	-- Белая повязка с красным крестом на левом (и правом) плече
+	for _, arm in { "LeftUpperArm", "RightUpperArm" } do
+		local a = sizeOf(character, arm)
+		local outX = if arm == "LeftUpperArm" then -a.X * 0.5 - 0.04 else a.X * 0.5 + 0.04
+		local stub: Stub = {
+			{ name = "Armband", size = Vector3.new(a.X * 1.08, a.Y * 0.34, a.Z * 1.08), offset = CFrame.new(0, a.Y * 0.06, 0), color = C.White, material = Enum.Material.Fabric },
+			{ name = "ArmbandEdgeTop", size = Vector3.new(a.X * 1.1, 0.04, a.Z * 1.1), offset = CFrame.new(0, a.Y * 0.23, 0), color = hex("3FB56B") },
+			{ name = "ArmbandEdgeBot", size = Vector3.new(a.X * 1.1, 0.04, a.Z * 1.1), offset = CFrame.new(0, -a.Y * 0.11, 0), color = hex("3FB56B") },
+			{ name = "CrossV", size = Vector3.new(0.05, a.Y * 0.24, a.Z * 0.18), offset = CFrame.new(outX, a.Y * 0.06, 0), color = C.Red },
+			{ name = "CrossH", size = Vector3.new(0.05, a.Y * 0.09, a.Z * 0.48), offset = CFrame.new(outX, a.Y * 0.06, 0), color = C.Red },
+		}
+		wear(character, arm, "guard_medic_armband_01", stub)
+	end
+	-- Белая медицинская сумка на поясе с красным крестом
+	local l = sizeOf(character, "LowerTorso")
+	local px = l.X * 0.32
+	local pf = -l.Z * 0.5 - 0.14
+	wear(character, "LowerTorso", "guard_medic_pouch_01", {
+		{ name = "Pouch", size = Vector3.new(0.56, 0.46, 0.26), offset = CFrame.new(px, -0.18, pf), color = C.White, material = Enum.Material.Fabric },
+		{ name = "Flap", size = Vector3.new(0.58, 0.12, 0.28), offset = CFrame.new(px, 0.06, pf), color = hex("E5E7EB"), material = Enum.Material.Fabric },
+		{ name = "CrossV", size = Vector3.new(0.1, 0.26, 0.04), offset = CFrame.new(px, -0.2, pf - 0.14), color = C.Red },
+		{ name = "CrossH", size = Vector3.new(0.26, 0.1, 0.04), offset = CFrame.new(px, -0.2, pf - 0.14), color = C.Red },
+	})
+end
+
+local function scoutCapStub(h: Vector3): Stub
+	local capGreen = hex("387A4E")
+	local capTrim = hex("A6E22E")
+	return {
+		{ name = "Crown", size = Vector3.new(h.X * 1.12, h.Y * 0.58, h.Z * 1.14), offset = CFrame.new(0, h.Y * 0.32, 0), color = capGreen, material = Enum.Material.Fabric, sphere = true },
+		-- Козырёк смотрит назад (+Z): кепка задом наперёд
+		{ name = "Visor", size = Vector3.new(h.X * 0.96, 0.08, h.Z * 0.62), offset = CFrame.new(0, h.Y * 0.14, h.Z * 0.68) * CFrame.Angles(-0.1, 0, 0), color = capTrim },
+		{ name = "Strap", size = Vector3.new(h.X * 0.52, 0.1, 0.08), offset = CFrame.new(0, h.Y * 0.16, -h.Z * 0.54), color = C.Black, material = Enum.Material.Fabric },
+		{ name = "Patch", size = Vector3.new(h.X * 0.34, h.Y * 0.16, 0.04), offset = CFrame.new(0, h.Y * 0.35, -h.Z * 0.55), color = capTrim },
+	}
+end
+
+local function scout(character: Model, headBusy: boolean)
+	local h = sizeOf(character, "Head")
+	local l = sizeOf(character, "LowerTorso")
+	if not headBusy then
+		wear(character, "Head", "guard_scout_cap_01", scoutCapStub(h))
+	else
+		wear(character, "LowerTorso", "guard_scout_cap_clip_01", scoutCapStub(h * 0.72),
+			CFrame.new(l.X * 0.32, -l.Y * 0.25, l.Z * 0.52) * CFrame.Angles(math.pi / 2, 0, 0))
+	end
+	-- Лёгкая спортивная куртка-ветровка с молнией и лаймовыми полосами
+	local t = sizeOf(character, "UpperTorso")
+	local jacket = hex("2E5B4F")
+	local trim = hex("A6E22E")
+	local front = -t.Z * 0.5 - 0.09
+	local back = t.Z * 0.5 + 0.09
+	wear(character, "UpperTorso", "guard_scout_jacket_01", {
+		{ name = "FrontL", size = Vector3.new(t.X * 0.46, t.Y * 0.94, 0.12), offset = CFrame.new(-t.X * 0.27, -t.Y * 0.02, front), color = jacket, material = Enum.Material.Fabric },
+		{ name = "FrontR", size = Vector3.new(t.X * 0.46, t.Y * 0.94, 0.12), offset = CFrame.new(t.X * 0.27, -t.Y * 0.02, front), color = jacket, material = Enum.Material.Fabric },
+		{ name = "Back", size = Vector3.new(t.X * 1.02, t.Y * 0.94, 0.12), offset = CFrame.new(0, -t.Y * 0.02, back), color = jacket, material = Enum.Material.Fabric },
+		{ name = "SideL", size = Vector3.new(0.1, t.Y * 0.92, t.Z * 1.18), offset = CFrame.new(-t.X * 0.5 - 0.04, -t.Y * 0.02, 0), color = jacket, material = Enum.Material.Fabric },
+		{ name = "SideR", size = Vector3.new(0.1, t.Y * 0.92, t.Z * 1.18), offset = CFrame.new(t.X * 0.5 + 0.04, -t.Y * 0.02, 0), color = jacket, material = Enum.Material.Fabric },
+		{ name = "Zipper", size = Vector3.new(0.08, t.Y * 0.9, 0.05), offset = CFrame.new(0, -t.Y * 0.02, front - 0.05), color = C.Silver, material = Enum.Material.Metal },
+		{ name = "Collar", size = Vector3.new(t.X * 0.64, 0.22, t.Z * 1.14), offset = CFrame.new(0, t.Y * 0.48, 0), color = trim, material = Enum.Material.Fabric },
+		{ name = "StripeBack", size = Vector3.new(t.X * 0.96, t.Y * 0.12, 0.04), offset = CFrame.new(0, t.Y * 0.18, back + 0.06), color = trim },
+		{ name = "Hem", size = Vector3.new(t.X * 1.06, 0.12, t.Z * 1.2), offset = CFrame.new(0, -t.Y * 0.48, 0), color = C.NavyDark, material = Enum.Material.Fabric },
+	})
+	for _, arm in { "LeftUpperArm", "RightUpperArm" } do
+		local a = sizeOf(character, arm)
+		wear(character, arm, "guard_scout_sleeve_01", {
+			{ name = "Sleeve", size = Vector3.new(a.X * 1.06, a.Y * 0.9, a.Z * 1.06), offset = CFrame.new(0, 0, 0), color = jacket, material = Enum.Material.Fabric },
+			{ name = "Stripe", size = Vector3.new(a.X * 1.09, a.Y * 0.12, a.Z * 1.09), offset = CFrame.new(0, -a.Y * 0.28, 0), color = trim },
+		})
+	end
+end
+
+local function detectiveHatStub(h: Vector3): Stub
+	local felt = hex("5C4838")
+	local band = hex("231B16")
+	return {
+		{ name = "Brim", size = Vector3.new(h.X * 1.56, 0.08, h.Z * 1.58), offset = CFrame.new(0, h.Y * 0.28, 0), color = felt, material = Enum.Material.Fabric },
+		{ name = "Crown", size = Vector3.new(h.X * 1.08, h.Y * 0.56, h.Z * 1.12), offset = CFrame.new(0, h.Y * 0.54, 0), color = felt, material = Enum.Material.Fabric },
+		{ name = "Crease", size = Vector3.new(h.X * 0.28, 0.08, h.Z * 0.9), offset = CFrame.new(0, h.Y * 0.82, 0), color = band },
+		{ name = "Ribbon", size = Vector3.new(h.X * 1.11, 0.14, h.Z * 1.15), offset = CFrame.new(0, h.Y * 0.36, 0), color = band, material = Enum.Material.Fabric },
+	}
+end
+
+local function detective(character: Model, headBusy: boolean)
+	local h = sizeOf(character, "Head")
+	local l = sizeOf(character, "LowerTorso")
+	if not headBusy then
+		wear(character, "Head", "guard_detective_hat_01", detectiveHatStub(h))
+	else
+		wear(character, "LowerTorso", "guard_detective_hat_clip_01", detectiveHatStub(h * 0.68),
+			CFrame.new(-l.X * 0.3, -l.Y * 0.25, l.Z * 0.54) * CFrame.Angles(math.pi / 2, 0, 0))
+	end
+	-- Классический плащ детектива: отвороты, высокий воротник, пояс и полы
+	local t = sizeOf(character, "UpperTorso")
+	local coat = hex("B38D63")
+	local coatDark = hex("8C6B47")
+	local front = -t.Z * 0.5 - 0.1
+	local back = t.Z * 0.5 + 0.1
+	wear(character, "UpperTorso", "guard_detective_coat_01", {
+		{ name = "LapelL", size = Vector3.new(t.X * 0.36, t.Y * 0.94, 0.12), offset = CFrame.new(-t.X * 0.32, -t.Y * 0.02, front), color = coat, material = Enum.Material.Fabric },
+		{ name = "LapelR", size = Vector3.new(t.X * 0.36, t.Y * 0.94, 0.12), offset = CFrame.new(t.X * 0.32, -t.Y * 0.02, front), color = coat, material = Enum.Material.Fabric },
+		{ name = "Back", size = Vector3.new(t.X * 1.04, t.Y * 0.96, 0.14), offset = CFrame.new(0, -t.Y * 0.02, back), color = coat, material = Enum.Material.Fabric },
+		{ name = "SideL", size = Vector3.new(0.12, t.Y * 0.94, t.Z * 1.22), offset = CFrame.new(-t.X * 0.5 - 0.05, -t.Y * 0.02, 0), color = coat, material = Enum.Material.Fabric },
+		{ name = "SideR", size = Vector3.new(0.12, t.Y * 0.94, t.Z * 1.22), offset = CFrame.new(t.X * 0.5 + 0.05, -t.Y * 0.02, 0), color = coat, material = Enum.Material.Fabric },
+		{ name = "CollarL", size = Vector3.new(0.14, 0.32, t.Z * 0.96), offset = CFrame.new(-t.X * 0.34, t.Y * 0.56, 0.05) * CFrame.Angles(0, 0, -0.2), color = coatDark, material = Enum.Material.Fabric },
+		{ name = "CollarR", size = Vector3.new(0.14, 0.32, t.Z * 0.96), offset = CFrame.new(t.X * 0.34, t.Y * 0.56, 0.05) * CFrame.Angles(0, 0, 0.2), color = coatDark, material = Enum.Material.Fabric },
+		{ name = "CollarBack", size = Vector3.new(t.X * 0.72, 0.34, 0.12), offset = CFrame.new(0, t.Y * 0.56, back * 0.85), color = coatDark, material = Enum.Material.Fabric },
+		{ name = "CoatBelt", size = Vector3.new(t.X * 1.1, 0.16, t.Z * 1.28), offset = CFrame.new(0, -t.Y * 0.36, 0), color = coatDark, material = Enum.Material.Fabric },
+		{ name = "CoatBuckle", size = Vector3.new(0.22, 0.2, 0.06), offset = CFrame.new(0, -t.Y * 0.36, front - 0.07), color = C.Gold, material = Enum.Material.Metal },
+	})
+	-- Нижние полы плаща
+	wear(character, "LowerTorso", "guard_detective_skirt_01", {
+		{ name = "BackTail", size = Vector3.new(l.X * 1.08, 1.35, 0.14), offset = CFrame.new(0, -0.58, l.Z * 0.5 + 0.1), color = coat, material = Enum.Material.Fabric },
+		{ name = "LeftTail", size = Vector3.new(0.12, 1.25, l.Z * 1.12), offset = CFrame.new(-l.X * 0.5 - 0.06, -0.54, 0.04), color = coat, material = Enum.Material.Fabric },
+		{ name = "RightTail", size = Vector3.new(0.12, 1.25, l.Z * 1.12), offset = CFrame.new(l.X * 0.5 + 0.06, -0.54, 0.04), color = coat, material = Enum.Material.Fabric },
+	})
+end
+
+local function keeper(character: Model, _headBusy: boolean)
+	-- Жилет хранителя музея: строгий жилет с латунными пуговицами и карманами
+	local t = sizeOf(character, "UpperTorso")
+	local vest = hex("332E3C")
+	local trim = C.Gold
+	local front = -t.Z * 0.5 - 0.1
+	local back = t.Z * 0.5 + 0.1
+	wear(character, "UpperTorso", "guard_keeper_vest_01", {
+		{ name = "FrontL", size = Vector3.new(t.X * 0.44, t.Y * 0.88, 0.12), offset = CFrame.new(-t.X * 0.24, -t.Y * 0.05, front), color = vest, material = Enum.Material.Fabric },
+		{ name = "FrontR", size = Vector3.new(t.X * 0.44, t.Y * 0.88, 0.12), offset = CFrame.new(t.X * 0.24, -t.Y * 0.05, front), color = vest, material = Enum.Material.Fabric },
+		{ name = "Back", size = Vector3.new(t.X * 0.96, t.Y * 0.9, 0.12), offset = CFrame.new(0, -t.Y * 0.04, back), color = vest, material = Enum.Material.Fabric },
+		{ name = "SideL", size = Vector3.new(0.1, t.Y * 0.52, t.Z * 1.2), offset = CFrame.new(-t.X * 0.5 - 0.04, -t.Y * 0.2, 0), color = vest, material = Enum.Material.Fabric },
+		{ name = "SideR", size = Vector3.new(0.1, t.Y * 0.52, t.Z * 1.2), offset = CFrame.new(t.X * 0.5 + 0.04, -t.Y * 0.2, 0), color = vest, material = Enum.Material.Fabric },
+		{ name = "TrimL", size = Vector3.new(0.06, t.Y * 0.88, 0.13), offset = CFrame.new(-t.X * 0.04, -t.Y * 0.05, front - 0.01), color = trim, material = Enum.Material.Metal },
+		{ name = "TrimR", size = Vector3.new(0.06, t.Y * 0.88, 0.13), offset = CFrame.new(t.X * 0.04, -t.Y * 0.05, front - 0.01), color = trim, material = Enum.Material.Metal },
+		{ name = "Btn1", size = Vector3.new(0.09, 0.09, 0.05), offset = CFrame.new(0, t.Y * 0.1, front - 0.06), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Ball },
+		{ name = "Btn2", size = Vector3.new(0.09, 0.09, 0.05), offset = CFrame.new(0, -t.Y * 0.1, front - 0.06), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Ball },
+		{ name = "Btn3", size = Vector3.new(0.09, 0.09, 0.05), offset = CFrame.new(0, -t.Y * 0.3, front - 0.06), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Ball },
+		{ name = "PocketWatch", size = Vector3.new(0.18, 0.18, 0.06), offset = CFrame.new(-t.X * 0.28, -t.Y * 0.26, front - 0.07), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+	})
+	-- Связка ключей на поясе сбоку
+	local l = sizeOf(character, "LowerTorso")
+	local kx = l.X * 0.5 + 0.14
+	wear(character, "LowerTorso", "guard_keeper_keys_01", {
+		{ name = "Ring", size = Vector3.new(0.06, 0.28, 0.28), offset = CFrame.new(kx, -0.02, -0.08), color = C.Silver, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+		{ name = "Key1", size = Vector3.new(0.05, 0.42, 0.11), offset = CFrame.new(kx + 0.02, -0.32, -0.14) * CFrame.Angles(0.14, 0, 0.06), color = trim, material = Enum.Material.Metal },
+		{ name = "Key2", size = Vector3.new(0.05, 0.46, 0.11), offset = CFrame.new(kx + 0.03, -0.34, -0.04) * CFrame.Angles(-0.08, 0, 0.1), color = C.Silver, material = Enum.Material.Metal },
+		{ name = "Key3", size = Vector3.new(0.05, 0.38, 0.11), offset = CFrame.new(kx + 0.01, -0.3, 0.06) * CFrame.Angles(-0.2, 0, -0.05), color = trim, material = Enum.Material.Metal },
+		{ name = "KeyBow", size = Vector3.new(0.06, 0.16, 0.16), offset = CFrame.new(kx + 0.02, -0.14, -0.12), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+	})
+end
+
 local CLASS_KITS: { [string]: (Model, boolean) -> () } = {
 	[GameState.Role.Patrol] = patrol,
 	[GameState.Role.Operator] = operator,
+	[GameState.Role.Medic] = medic,
 	[GameState.Role.Technician] = technician,
+	[GameState.Role.Scout] = scout,
 	[GameState.Role.DogHandler] = dogHandler,
 	[GameState.Role.Assault] = assault,
+	[GameState.Role.Detective] = detective,
+	[GameState.Role.Keeper] = keeper,
 }
 
 ---------------------------------------------------------------- переодевание

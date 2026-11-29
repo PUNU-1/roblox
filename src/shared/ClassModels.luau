@@ -24,6 +24,10 @@ ClassModels.Names = {
 	Sensor = "prop_sensor_01",
 	IconPatrol = "icon_class_patrol_01",
 	IconOperator = "icon_class_operator_01",
+	IconMedic = "icon_class_medic_01",
+	IconScout = "icon_class_scout_01",
+	IconDetective = "icon_class_detective_01",
+	IconKeeper = "icon_class_keeper_01",
 }
 
 local function hex(value: string): Color3
@@ -362,10 +366,63 @@ local OPERATOR: { Spec } = {
 	{ name = "CamLed", size = Vector3.new(0.1, 0.1, 0.1), offset = at(0.85, 2.85, -0.25) * CFrame.Angles(-0.2, -0.35, 0) * at(0.25, 0.18, -0.6), color = hex("FF3B3B"), shape = BALL, neon = true },
 }
 
--- Картинка карточки класса: Patrol — кроссовок, Operator — телефон с камерой.
+-- Медицинская сумка и повязка с красным крестом.
+local MEDIC: { Spec } = {
+	{ name = "Bag", size = Vector3.new(2.0, 1.5, 0.9), offset = at(0, 0.9, 0), color = hex("F7F7F2") },
+	{ name = "BagTop", size = Vector3.new(2.04, 0.32, 0.94), offset = at(0, 1.58, 0), color = hex("3FB56B") },
+	{ name = "HandleL", size = Vector3.new(0.14, 0.36, 0.14), offset = at(-0.42, 1.9, 0), color = hex("2E3545") },
+	{ name = "HandleR", size = Vector3.new(0.14, 0.36, 0.14), offset = at(0.42, 1.9, 0), color = hex("2E3545") },
+	{ name = "HandleBar", size = Vector3.new(0.98, 0.14, 0.16), offset = at(0, 2.08, 0), color = hex("2E3545") },
+	{ name = "CrossVF", size = Vector3.new(0.28, 0.86, 0.08), offset = at(0, 0.9, -0.47), color = hex("E63946"), neon = true },
+	{ name = "CrossHF", size = Vector3.new(0.86, 0.28, 0.08), offset = at(0, 0.9, -0.47), color = hex("E63946"), neon = true },
+	{ name = "CrossVB", size = Vector3.new(0.28, 0.86, 0.08), offset = at(0, 0.9, 0.47), color = hex("E63946"), neon = true },
+	{ name = "CrossHB", size = Vector3.new(0.86, 0.28, 0.08), offset = at(0, 0.9, 0.47), color = hex("E63946"), neon = true },
+}
+
+-- Кепка задом наперёд и лёгкий кроссовок со стрелками скорости.
+local SCOUT: { Spec } = {
+	{ name = "Sole", size = Vector3.new(0.96, 0.22, 2.2), offset = at(0, 0.11, 0.05), color = hex("F2F2EE") },
+	{ name = "Upper", size = Vector3.new(0.9, 0.78, 1.85), offset = at(0, 0.56, 0.1), color = hex("2E5B4F"), sphere = true },
+	{ name = "Stripe", size = Vector3.new(0.96, 0.16, 1.3), offset = at(0, 0.56, 0.15), color = hex("A6E22E"), neon = true },
+	{ name = "CapCrown", size = Vector3.new(1.3, 0.7, 1.35), offset = at(0, 1.48, 0), color = hex("387A4E"), sphere = true },
+	{ name = "CapVisor", size = Vector3.new(1.1, 0.1, 0.78), offset = at(0, 1.24, 0.82) * CFrame.Angles(-0.12, 0, 0), color = hex("A6E22E") },
+	{ name = "Speed1", size = Vector3.new(0.1, 0.1, 1.7), offset = at(-0.2, 0.85, 1.9), color = hex("A6E22E"), neon = true },
+	{ name = "Speed2", size = Vector3.new(0.1, 0.1, 1.5), offset = at(0.2, 0.45, 1.8), color = hex("A6E22E"), neon = true },
+}
+
+-- Шляпа детектива и лупа.
+local DETECTIVE: { Spec } = {
+	{ name = "Brim", size = Vector3.new(2.2, 0.1, 2.3), offset = at(0, 1.32, 0), color = hex("5C4838") },
+	{ name = "Crown", size = Vector3.new(1.35, 0.78, 1.45), offset = at(0, 1.72, 0), color = hex("5C4838") },
+	{ name = "Ribbon", size = Vector3.new(1.4, 0.18, 1.5), offset = at(0, 1.42, 0), color = hex("231B16") },
+	{ name = "GlassRim", size = Vector3.new(0.14, 1.05, 1.05), offset = at(0.35, 0.65, -0.75) * ALONG_Z, color = hex("D4A93A"), material = M.Metal, shape = CYL },
+	{ name = "GlassLens", size = Vector3.new(0.18, 0.78, 0.78), offset = at(0.35, 0.65, -0.75) * ALONG_Z, color = hex("B07CFF"), material = M.Glass, transparency = 0.25, shape = CYL },
+	{ name = "Handle", size = Vector3.new(0.16, 0.82, 0.16), offset = at(0.75, 0.15, -0.75) * CFrame.Angles(0, 0, -0.65), color = hex("4E3420"), shape = CYL },
+}
+
+-- Сейф с кодовым колесом и золотой ключ.
+local KEEPER: { Spec } = {
+	{ name = "Body", size = Vector3.new(1.8, 1.85, 1.55), offset = at(0, 1.0, 0.1), color = hex("364152"), material = M.Metal },
+	{ name = "Door", size = Vector3.new(1.52, 1.55, 0.14), offset = at(0, 1.0, -0.7), color = hex("4B586E"), material = M.Metal },
+	{ name = "Trim", size = Vector3.new(1.88, 0.14, 1.62), offset = at(0, 1.94, 0.1), color = hex("D4A93A"), material = M.Metal },
+	{ name = "Wheel", size = Vector3.new(0.16, 0.68, 0.68), offset = at(0, 1.05, -0.82) * ALONG_Z, color = hex("D4A93A"), material = M.Metal, shape = CYL },
+	{ name = "Hub", size = Vector3.new(0.22, 0.26, 0.26), offset = at(0, 1.05, -0.84) * ALONG_Z, color = hex("23262E"), material = M.Metal, shape = CYL },
+	{ name = "KeyRing", size = Vector3.new(0.08, 0.42, 0.42), offset = at(0.85, 0.8, -0.65) * ALONG_Z, color = hex("D6DCE4"), material = M.Metal, shape = CYL },
+	{ name = "KeyBlade", size = Vector3.new(0.1, 0.68, 0.18), offset = at(0.85, 0.32, -0.65), color = hex("D4A93A"), material = M.Metal },
+}
+
+-- Картинка карточки класса.
 function ClassModels.icon(role: string): Built
 	if role == "Operator" then
 		return WeaponModels.fromSpecs(ClassModels.Names.IconOperator, OPERATOR)
+	elseif role == "Medic" then
+		return WeaponModels.fromSpecs(ClassModels.Names.IconMedic, MEDIC)
+	elseif role == "Scout" then
+		return WeaponModels.fromSpecs(ClassModels.Names.IconScout, SCOUT)
+	elseif role == "Detective" then
+		return WeaponModels.fromSpecs(ClassModels.Names.IconDetective, DETECTIVE)
+	elseif role == "Keeper" then
+		return WeaponModels.fromSpecs(ClassModels.Names.IconKeeper, KEEPER)
 	end
 	return WeaponModels.fromSpecs(ClassModels.Names.IconPatrol, SNEAKER)
 end
