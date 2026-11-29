@@ -421,6 +421,8 @@ GameState.PlayerAttr = {
 	SkinFlashlight = "SkinFlashlight", -- string, выбранный цвет луча фонарика ("Warm" | "White" | "Blue" | "Green" | "Purple")
 	SkinBadge = "SkinBadge", -- string, выбранный значок на груди ("" | "Star" | "Shield" | "Crown")
 	SkinHandcuffs = "SkinHandcuffs", -- string, выбранные наручники ("Silver" | "Gold" | "Neon")
+	-- этап 7, L1: фонарик (решение 91)
+	FlashlightOn = "FlashlightOn", -- boolean, включён ли фонарик у охранника ночью
 }
 
 -- Профиль игрока (этап 4, блок 1): загружен ли он из DataStore.

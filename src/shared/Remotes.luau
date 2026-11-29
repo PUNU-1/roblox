@@ -48,6 +48,8 @@ local NAMES: { [string]: string } = {
 	EquipSkin = "EquipSkin", -- (category: string, skinId: string) надеть купленный скин (или "" для снятия значка)
 	-- этап 9, S8: покупки за Robux в хабе (STORE)
 	RequestRobuxPurchase = "RequestRobuxPurchase", -- (kind: string, id: string) открыть окно покупки Roblox после проверки сервера
+	-- этап 7, L1: фонарик (решение 91)
+	SetFlashlight = "SetFlashlight", -- (on: boolean) включить или выключить фонарик ночью
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
