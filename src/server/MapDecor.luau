@@ -188,7 +188,7 @@ local function spotLight(room: Room, x: number, z: number, color: Color3)
 	light.Range = 34
 	light.Brightness = 1.2
 	light.Color = color
-	light.Shadows = true
+	light.Shadows = false
 	light:SetAttribute(kit.dayLight, true)
 	light.Parent = disc
 end

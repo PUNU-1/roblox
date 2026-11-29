@@ -567,7 +567,7 @@ local function wallPainting(wallPoint: Vector3, facing: Vector3, width: number, 
 end
 
 -- Люстра: горит только днём (MapBuilder.setDayLights). drop — на сколько висит ниже потолка.
-local function chandelier(x: number, z: number, ceilingY: number, drop: number?)
+local function chandelier(x: number, z: number, ceilingY: number, drop: number?, shadows: boolean?)
 	local settings = Config.Lighting.Chandelier
 	local hangY = ceilingY - (drop or 3.2)
 	decorPart("ChandelierChain", Vector3.new(0.2, ceilingY - hangY, 0.2), CFrame.new(x, (ceilingY + hangY) / 2, z), COLORS.Gold, Enum.Material.Metal)
@@ -579,7 +579,7 @@ local function chandelier(x: number, z: number, ceilingY: number, drop: number?)
 	light.Range = settings.Range
 	light.Brightness = settings.Brightness
 	light.Color = settings.Color
-	light.Shadows = true
+	light.Shadows = shadows == true
 	light:SetAttribute(DAY_LIGHT, true)
 	light.Parent = core
 	-- Этап 5, блок F2: изогнутые рожки к свечам, чашечки, хрустальные подвески, корона сверху
@@ -1143,7 +1143,9 @@ local function makeKit(): MapDecor.Kit
 		decor = decorPart,
 		column = column,
 		plant = plant,
-		chandelier = chandelier,
+		chandelier = function(x: number, z: number, ceilingY: number, drop: number?)
+			chandelier(x, z, ceilingY, drop, false)
+		end,
 		painting = wallPainting,
 		textOn = textOn,
 		surfaceGui = surfaceGui,
@@ -1336,6 +1338,7 @@ local function buildMonaLisaPainting(map: Folder, exhibits: Folder, markers: Fol
 	light.Range = lightSettings.Range
 	light.Brightness = lightSettings.Brightness
 	light.Color = lightSettings.Color
+	light.Shadows = true
 	light.Parent = lamp
 end
 
@@ -1603,10 +1606,22 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		paintingOn(c, side, 38, 6.5, 7, 5)
 		paintingOn(c, side, 46, 17, 12, 7)
 		paintingOn(c, side, 0, 18, 10, 6)
+		-- Высокие декоративные окна на западной и восточной стенах (лунный свет ночью, этап 7 L2)
+		for _, along in { -18, 12.5 } do
+			local point, facing = onWall(c, side, along, 17.5)
+			local look = CFrame.lookAt(point - facing * (WALL_T / 2), point + facing)
+			decorPart("WindowFrame", Vector3.new(5.1, 8.6, 0.24), look * CFrame.new(0, 0, -0.68), COLORS.WhiteMarble, Enum.Material.Marble)
+			local glass = decorPart(MapSchema.CenterWindow, Vector3.new(4.5, 8, 0.14), look * CFrame.new(0, 0, -0.72), COLORS.Window, Enum.Material.Glass)
+			glass.Transparency = 0.25
+			decorPart("WindowBar", Vector3.new(0.2, 8, 0.18), look * CFrame.new(0, 0, -0.76), COLORS.WhiteMarble, Enum.Material.Marble)
+			decorPart("WindowBar", Vector3.new(4.5, 0.2, 0.18), look * CFrame.new(0, 1.2, -0.76), COLORS.WhiteMarble, Enum.Material.Marble)
+			decorPart("WindowBar", Vector3.new(4.5, 0.2, 0.18), look * CFrame.new(0, -1.4, -0.76), COLORS.WhiteMarble, Enum.Material.Marble)
+		end
 	end
-	-- Люстры симметрично: по одной над каждой парой перегородок и над северной и южной дорожками
-	for _, spot in { { -34, 31 }, { 34, 31 }, { -34, -31 }, { 34, -31 }, { 0, 40 }, { 0, -40 } } do
-		chandelier(spot[1], spot[2], CENTER_H, 7)
+	-- Люстры симметрично: по одной над каждой парой перегородок и над северной и южной дорожками.
+	-- Тени (Shadows = true) только у 4 угловых люстр + подсветки Моны Лизы (итого 5 ламп, L2).
+	for index, spot in { { -34, 31 }, { 34, 31 }, { -34, -31 }, { 34, -31 }, { 0, 40 }, { 0, -40 } } do
+		chandelier(spot[1], spot[2], CENTER_H, 7, index <= 4)
 	end
 	-- Края центра (этап 5, блок E): витрины, статуи, скамейки, кадки, лампы, баннеры, большие картины
 	MapDecor.centerEdges(makeKit(), CENTER)
