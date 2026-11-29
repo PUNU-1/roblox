@@ -343,12 +343,14 @@ end
 
 -- Забег кончился (GAME OVER): личный рекорд — больше всего ночей за забег (этап 6, блок H2).
 -- Возвращает userId (строкой) -> рекорд ДО этого забега (для «1 night to beat your record!»).
-function ProgressService.runEnded(players: { Player }, nights: number): { [string]: number }
+-- countsForRecords = false (сложность Easy): bestRun не обновляется.
+function ProgressService.runEnded(players: { Player }, nights: number, countsForRecords: boolean?): { [string]: number }
 	local before: { [string]: number } = {}
+	local saveBest = countsForRecords ~= false
 	for _, player in players do
 		local progress = ProfileStore.progress(player)
 		before[tostring(player.UserId)] = if progress then progress.stats.bestRun or 0 else 0
-		if nights > 0 then
+		if saveBest and nights > 0 then
 			local delta = Progress.newDelta()
 			delta.best.bestRun = nights
 			send(player, delta)

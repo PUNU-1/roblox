@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -126,6 +127,7 @@ local bestNights = 0 -- рекорд сервера
 GameState.set(Attr.BestNights, 0)
 GameState.set(Attr.NightNumber, 0)
 GameState.set(Attr.Danger, false)
+GameState.set(Attr.Difficulty, Config.DifficultyLevels.Default)
 
 local function isDangerNearExit(): boolean
 	local limitSq = Config.Sounds.DangerDistance * Config.Sounds.DangerDistance
@@ -230,6 +232,7 @@ local function runLobby(): { Player }
 	while true do
 		if HubLink.teamPending() then
 			LobbyService.takeTeam() -- круг START SHIFT закрыт, пока ждём команду из хаба
+			LobbyService.resetDifficulty() -- команда из хаба играет на Normal
 			local hubTeam = HubLink.waitForTeam()
 			if #hubTeam > 0 then
 				return hubTeam
@@ -381,20 +384,23 @@ local function runResults(survived: boolean, night: number): { Player }
 	-- Был ли этой ночью налёт (достижение Raid Survivor)
 	local raided = table.find(WaveService.usedPlans(), Config.Raid.Title) ~= nil
 	local results = ScoreService.finish(survived, raided)
+	local countsForRecords = Difficulty.countsForRecords(GameState.get(Attr.Difficulty))
 	local nightsSurvived = if survived then night else night - 1
 	if not survived then
-		bestNights = math.max(bestNights, nightsSurvived)
-		GameState.set(Attr.BestNights, bestNights)
-		-- Рекорд команды — на общую доску рекордов в хабе (блок 6; в Studio не пишется)
-		local ids = {}
-		for _, player in RoleService.participants() do
-			table.insert(ids, player.UserId)
+		if countsForRecords then
+			bestNights = math.max(bestNights, nightsSurvived)
+			GameState.set(Attr.BestNights, bestNights)
+			-- Рекорд команды — на общую доску рекордов в хабе (блок 6; в Studio не пишется)
+			local ids = {}
+			for _, player in RoleService.participants() do
+				table.insert(ids, player.UserId)
+			end
+			RecordStore.submitAsync(ids, nightsSurvived)
 		end
-		RecordStore.submitAsync(ids, nightsSurvived)
 		RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
 	end
-	-- Личный рекорд каждого (этап 6, блок H2): на GAME OVER — «1 night to beat your record!»
-	results.personalBest = if gameOver then ProgressService.runEnded(RoleService.participants(), nightsSurvived) else nil
+	-- Личный рекорд каждого (этап 6, блок H2): на GAME OVER — «1 night to beat your record!» (Easy не считается)
+	results.personalBest = if gameOver then ProgressService.runEnded(RoleService.participants(), nightsSurvived, countsForRecords) else nil
 	results.night = night
 	results.gameOver = not survived
 	results.nightsSurvived = nightsSurvived

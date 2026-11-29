@@ -23,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -1410,7 +1411,7 @@ function RobberService.startRaid(playerCount: number)
 	raidIndex += 1
 	raidToken += 1
 	local token = raidToken
-	local total = math.max(1, playerCount) * Raid.PerPlayer
+	local total = Difficulty.scaleThieves(math.max(1, playerCount) * Raid.PerPlayer, GameState.get(Attr.Difficulty))
 	local grabbers = math.max(1, math.floor(total * Raid.GrabberShare + 0.5))
 	local rifleShare = math.clamp(Settings.RifleShare + Settings.RifleShareGrowth * (raidIndex - 1), 0, 0.8)
 	local secondCount = math.clamp(math.floor(total * Raid.SecondWaveShare + 0.5), 0, total - 1)

@@ -14,6 +14,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
+local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Server = script.Parent
@@ -572,6 +574,7 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 	if big then
 		total += playerCount * Waves.BigNightExtraPerPlayer -- большая ночь: больше воров
 	end
+	total = Difficulty.scaleThieves(total, GameState.get(GameState.Attr.Difficulty))
 	local waves = schedule(splitIntoWaves(total), nightLength)
 	if big then
 		waves = bigWave(waves)

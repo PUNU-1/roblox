@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
@@ -154,8 +155,8 @@ local function unseat(tourist: Tourist)
 	releaseBench(tourist)
 end
 
--- «+$10» (цена билета) всплывает над туристом и тает.
-local function showTicket(tourist: Tourist)
+-- «+$10» (цена билета с учётом сложности) всплывает над туристом и тает.
+local function showTicket(tourist: Tourist, price: number)
 	local head = tourist.model:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then
 		return
@@ -170,7 +171,7 @@ local function showTicket(tourist: Tourist)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Text = "+$" .. tostring(Config.Money.TicketPrice)
+	label.Text = "+$" .. tostring(price)
 	label.TextScaled = true
 	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = reward.Color
@@ -702,8 +703,9 @@ local function spawnTourist(): boolean
 
 	touristsToday += 1
 	GameState.set(GameState.Attr.TouristsToday, touristsToday)
-	ScoreService.addIncome(Config.Money.TicketPrice)
-	showTicket(tourist)
+	local ticketPrice = Difficulty.scaleReward(Config.Money.TicketPrice, GameState.get(GameState.Attr.Difficulty))
+	ScoreService.addIncome(ticketPrice)
+	showTicket(tourist, ticketPrice)
 	Audio.purchase(root, Config.Sounds.TicketVolume)
 	return true
 end

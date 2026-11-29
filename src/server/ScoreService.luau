@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local ProfileStore = require(script.Parent:WaitForChild("ProfileStore"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
@@ -51,6 +52,7 @@ export type Results = {
 	friendsBonus: { [string]: number }, -- userId (строкой) -> сколько алмазов из них — бонус за друга (этап 6, блок H2)
 	chests: { [string]: boolean }?, -- userId (строкой) -> true: у игрока сундук после ночи (этап 6, блок H2, ChestService)
 	personalBest: { [string]: number }?, -- GAME OVER: userId (строкой) -> личный рекорд до этого забега (этап 6, блок H2)
+	difficulty: string?, -- уровень сложности забега (этап 7, M1)
 }
 
 -- Новый забег: всё с нуля, деньги тоже.
@@ -126,7 +128,7 @@ function ScoreService.addCatch(player: Player, kind: any)
 	caughtTotal += 1
 	catchesByUser[player.UserId] = (catchesByUser[player.UserId] or 0) + 1
 	runArrestsByUser[player.UserId] = (runArrestsByUser[player.UserId] or 0) + 1
-	local reward = Config.Money.PerArrest
+	local reward = Difficulty.scaleReward(Config.Money.PerArrest, GameState.get(GameState.Attr.Difficulty))
 	arrestMoneyByUser[player.UserId] = (arrestMoneyByUser[player.UserId] or 0) + reward
 	player:SetAttribute(GameState.PlayerAttr.Money, (tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0) + reward)
 	player:SetAttribute(GameState.PlayerAttr.RunArrests, (tonumber(player:GetAttribute(GameState.PlayerAttr.RunArrests)) or 0) + 1)
@@ -161,6 +163,8 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 			table.insert(team, player)
 		end
 	end
+	local difficulty = GameState.get(GameState.Attr.Difficulty)
+	local diffName = if typeof(difficulty) == "string" and Difficulty.isValid(difficulty) then difficulty else Config.DifficultyLevels.Default
 	for _, userId in participantIds do
 		local key = tostring(userId)
 		earnings[key] = arrestMoneyByUser[userId] or 0
@@ -177,7 +181,8 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 		-- Алмазы — только тем, кто ещё на сервере и на смене
 		local award = 0
 		if player and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
-			award = caught * Config.Diamonds.PerArrest + (if survived then Config.Diamonds.PerNight else 0)
+			local baseAward = caught * Config.Diamonds.PerArrest + (if survived then Config.Diamonds.PerNight else 0)
+			award = Difficulty.scaleReward(baseAward, diffName)
 			if survived and FriendService.hasFriendIn(player, team) then
 				friendNights[userId] = (friendNights[userId] or 0) + 1
 				if friendNights[userId] >= Config.Diamonds.FriendsMinNights and not friendBonusPaid[userId] then
@@ -212,6 +217,7 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 		diamondsRun = runDiamonds,
 		diamondsSaved = not ProfileStore.isOffline(),
 		friendsBonus = friendsBonus,
+		difficulty = diffName,
 	}
 end
 
