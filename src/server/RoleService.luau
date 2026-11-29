@@ -26,6 +26,7 @@ local map: Instance
 local consolePrompt: ProximityPrompt? = nil
 local phoneProps: { [Player]: Instance } = {}
 local connections: { [Player]: { RBXScriptConnection } } = {}
+local lastFlashlightToggle: { [Player]: number } = {}
 
 local PHONE_STUB: { ModelLibrary.StubPart } = {
 	{ name = "Handle", size = Vector3.new(0.6, 1.1, 0.1), offset = CFrame.identity, color = Color3.fromHex("111111") },
@@ -275,6 +276,7 @@ function RoleService.startRound(team: { Player }): { Player }
 		end
 		if player.Parent and not table.find(list, player) then
 			player:SetAttribute(PlayerAttr.InRound, true)
+			player:SetAttribute(PlayerAttr.FlashlightOn, true)
 			table.insert(list, player)
 			placeInHall(player, #list)
 		end
@@ -290,9 +292,17 @@ function RoleService.gatherAtPainting()
 	end
 end
 
+-- Начало ночи (этап 7, L1): у всех на смене фонарик включён.
+function RoleService.beginNight()
+	for _, player in RoleService.participants() do
+		player:SetAttribute(PlayerAttr.FlashlightOn, true)
+	end
+end
+
 -- Опоздавший, которого пустили голосованием, входит в игру (с начала дня).
 function RoleService.addToRound(player: Player)
 	player:SetAttribute(PlayerAttr.InRound, true)
+	player:SetAttribute(PlayerAttr.FlashlightOn, true)
 	player:SetAttribute(PlayerAttr.Money, 0)
 	player:SetAttribute(PlayerAttr.RunSpent, 0)
 	player:SetAttribute(PlayerAttr.RunArrests, 0)
@@ -345,6 +355,7 @@ local function onPlayerAdded(player: Player)
 	player.DevEnableMouseLock = false -- Shift — рывок патруля (блок 5), а не переключатель мыши Roblox
 	player:SetAttribute(PlayerAttr.Role, Config.Classes.Default)
 	player:SetAttribute(PlayerAttr.InRound, false)
+	player:SetAttribute(PlayerAttr.FlashlightOn, true)
 	player:SetAttribute(PlayerAttr.ViewingCameras, false)
 	player:SetAttribute(PlayerAttr.ViewSource, "")
 	player:SetAttribute(PlayerAttr.Money, 0)
@@ -366,6 +377,7 @@ end
 
 local function onPlayerRemoving(player: Player)
 	removePhoneProp(player)
+	lastFlashlightToggle[player] = nil
 	local list = connections[player]
 	if list then
 		for _, connection in list do
@@ -428,6 +440,22 @@ local function setupRemotes()
 				RoleService.setViewing(player, true, "Phone")
 			end
 		end
+	end)
+
+	-- Фонарик вкл/выкл (этап 7, L1, решение 91): только игрок на смене, не чаще 4 раз в секунду
+	Remotes.get(Remotes.Names.SetFlashlight).OnServerEvent:Connect(function(player, on)
+		if typeof(on) ~= "boolean" then
+			return
+		end
+		if not RoleService.isParticipant(player) then
+			return
+		end
+		local now = Workspace:GetServerTimeNow()
+		if now - (lastFlashlightToggle[player] or 0) < Config.Flashlight.ToggleCooldown then
+			return
+		end
+		lastFlashlightToggle[player] = now
+		player:SetAttribute(PlayerAttr.FlashlightOn, on)
 	end)
 end
 

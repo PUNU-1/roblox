@@ -269,6 +269,7 @@ local function runNight(night: number): (boolean, boolean)
 	setPhase(Phase.Night, length)
 	TrapService.beginNight()
 	RoleService.gatherAtPainting() -- ночь начинается: все охранники у Моны Лизы
+	RoleService.beginNight() -- у всех на смене фонарик включён (этап 7, L1)
 	AbilityService.beginNight()
 	local participants = RoleService.participants()
 	ScoreService.beginNight(participants)
