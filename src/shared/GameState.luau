@@ -337,12 +337,15 @@ GameState.Attr = {
 	HubArrival = "HubArrival", -- boolean, музей ждёт команду из хаба (круг START SHIFT не работает)
 	HubArrived = "HubArrived", -- number, сколько из команды уже прилетело
 	HubExpected = "HubExpected", -- number, сколько всего в команде
+	-- этап 7, M1: уровень сложности забега ("Easy" | "Normal" | "Hardcore")
+	Difficulty = "Difficulty",
 }
 
 -- Атрибуты Player
 GameState.PlayerAttr = {
 	Role = "Role", -- string, GameState.Role — класс игрока (блок 5)
 	InTeam = "InTeam", -- boolean, стоит в круге START SHIFT в лобби и попал в команду (не больше 5)
+	DifficultyVote = "DifficultyVote", -- string, за какую сложность проголосовал в круге ("" — не голосовал)
 	InRound = "InRound", -- boolean, игрок участвует в текущей ночи
 	ViewingCameras = "ViewingCameras", -- boolean, открыт телефон или пульт
 	ViewSource = "ViewSource", -- string: "Phone" | "Console"

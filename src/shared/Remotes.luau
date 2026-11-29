@@ -50,6 +50,8 @@ local NAMES: { [string]: string } = {
 	RequestRobuxPurchase = "RequestRobuxPurchase", -- (kind: string, id: string) открыть окно покупки Roblox после проверки сервера
 	-- этап 7, L1: фонарик (решение 91)
 	SetFlashlight = "SetFlashlight", -- (on: boolean) включить или выключить фонарик ночью
+	-- этап 7, M1: голосование за сложность в круге START SHIFT (решение 92)
+	VoteDifficulty = "VoteDifficulty", -- (level: string) Easy | Normal | Hardcore
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)

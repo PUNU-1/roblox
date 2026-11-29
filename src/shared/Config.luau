@@ -977,6 +977,33 @@ local Config = {
 		MaxSpeedMultiplier = 1.3, -- но не быстрее, чем в 1,3 раза
 	},
 
+	DifficultyLevels = { -- уровни сложности забега (этап 7, M1, решение 92)
+		Order = { "Easy", "Normal", "Hardcore" },
+		Default = "Normal",
+		VoteCooldownSeconds = 0.5, -- не чаще 2 раз в секунду
+		Easy = {
+			Title = "EASY",
+			Thieves = 0.75, -- воров ×0,75 (округление вверх, не меньше 1)
+			Reward = 0.75, -- доллары за арест, доход дня и алмазы в итоге ночи ×0,75
+			UnlockBestRun = 0,
+			CountsForRecords = false, -- не считается в bestRun, рекорды друзей и таблицу лидеров
+		},
+		Normal = {
+			Title = "NORMAL",
+			Thieves = 1,
+			Reward = 1,
+			UnlockBestRun = 0,
+			CountsForRecords = true,
+		},
+		Hardcore = {
+			Title = "HARDCORE",
+			Thieves = 1.4, -- воров ×1,4
+			Reward = 1.75, -- награда ×1,75
+			UnlockBestRun = 5, -- нужно пережить 5 ночей за забег (в Studio без API — открыто)
+			CountsForRecords = true,
+		},
+	},
+
 	-- Виды воров по порядку появления (блок 3): новый вид каждые 2 ночи, перед ночью надпись NEW THIEF
 	ThiefOrder = { "Pickpocket", "Breaker", "Brute", "Shadow", "Miner", "Glazier", "Cutter" },
 	ThiefTypes = {
