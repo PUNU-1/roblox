@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
@@ -352,7 +353,7 @@ local function watchThief(instance: Instance)
 		end
 		if not entry.rewardShown and localPlayer and instance:GetAttribute(GameState.ThiefAttr.ArrestedBy) == localPlayer.UserId then
 			entry.rewardShown = true
-			Fx.arrestReward(instance, Config.Money.PerArrest)
+			Fx.arrestReward(instance, Difficulty.scaleReward(Config.Money.PerArrest, GameState.get(GameState.Attr.Difficulty)))
 		end
 	end
 

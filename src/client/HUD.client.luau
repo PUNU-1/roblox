@@ -11,11 +11,13 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ClassCards = require(script.Parent:WaitForChild("UI"):WaitForChild("ClassCards"))
+local DifficultyVote = require(script.Parent:WaitForChild("UI"):WaitForChild("DifficultyVote"))
 local PixelButton = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelButton"))
 local GoalBar = require(script.Parent:WaitForChild("UI"):WaitForChild("GoalBar"))
 local PixelIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelIcon"))
@@ -189,6 +191,32 @@ Theme.padding(6).Parent = moneyFrame
 moneyFrame.Visible = not TOUCH_TOP -- телефон: деньги — в строке сверху по центру
 Theme.pixelize(topLabel, moneyLabel)
 
+-- Плашка сложности на HUD (этап 7, M1): EASY или HARDCORE (у Normal плашки нет)
+local diffBadge = Theme.new("Frame", {
+	Name = "DifficultyBadge",
+	AnchorPoint = if TOUCH_TOP then Vector2.new(1, 0) else Vector2.new(0, 0),
+	Position = if TOUCH_TOP then UDim2.new(1, -12, 0, 10) else UDim2.new(0, 14, 0, 16),
+	Size = UDim2.fromOffset(108, 28),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 2,
+	Parent = gui,
+})
+local diffBox, diffInset = PixelIcon.box(diffBadge, 2, {
+	layers = { PixelIcon.Outline, Colors.Green },
+	bevel = true,
+	shadow = true,
+	zIndex = 2,
+})
+local diffBadgeLabel = Theme.pixelLabel({
+	Name = "Label",
+	Position = UDim2.fromOffset(diffInset, diffInset),
+	Size = UDim2.new(1, -2 * diffInset, 1, -2 * diffInset - 2),
+	Text = "",
+	ZIndex = 3,
+	Parent = diffBadge,
+}, 10)
+
 -- Монетки у счётчика денег при росте Money (этап 7, L3)
 local function spawnMoneyCoins()
 	local host = if TOUCH_TOP then topBar else moneyFrame
@@ -346,6 +374,7 @@ local function chooseClass(role: string)
 end
 
 local classCards = ClassCards.new(gui, touchOnly, chooseClass)
+local difficultyVote = DifficultyVote.new(gui, TOUCH_TOP, showBanner)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not canChooseClass() then
@@ -364,7 +393,7 @@ end)
 
 local PANEL_SOLO_W = 640
 local PANEL_MVP_W = 860
-local PANEL_H = 570
+local PANEL_H = 584
 local CHOICE_H = 114
 local COL_GAP = 16
 
@@ -400,23 +429,33 @@ local resultsPanel = Theme.new("Frame", {
 	Parent = resultsContainer,
 }, { Theme.corner(18), Theme.stroke(Colors.Gold, 3), Theme.padding(16) })
 
-local resultsTitle = Theme.label({ Size = UDim2.new(1, 0, 0, 60), MaxTextSize = 52, ZIndex = 5, Parent = resultsPanel })
+local resultsTitle = Theme.label({ Size = UDim2.new(1, 0, 0, 54), MaxTextSize = 50, ZIndex = 5, Parent = resultsPanel })
 local resultsCaught = Theme.label({
-	Position = UDim2.fromOffset(0, 62),
-	Size = UDim2.new(1, 0, 0, 34),
+	Position = UDim2.fromOffset(0, 56),
+	Size = UDim2.new(1, 0, 0, 28),
 	TextColor3 = Colors.Marble,
-	MaxTextSize = 26,
+	MaxTextSize = 24,
+	ZIndex = 5,
+	Parent = resultsPanel,
+})
+local resultsDifficulty = Theme.label({
+	Name = "DifficultyLine",
+	Position = UDim2.fromOffset(0, 86),
+	Size = UDim2.new(1, 0, 0, 22),
+	Font = Theme.BodyFont,
+	TextColor3 = Colors.Marble,
+	MaxTextSize = 18,
 	ZIndex = 5,
 	Parent = resultsPanel,
 })
 
 local mvpShowcase = MvpShowcase.new(resultsPanel, 6)
 mvpShowcase.frame.AnchorPoint = Vector2.new(1, 0)
-mvpShowcase.frame.Position = UDim2.new(1, 0, 0, 102)
+mvpShowcase.frame.Position = UDim2.new(1, 0, 0, 114)
 
 local resultsLeftCol = Theme.new("Frame", {
 	Name = "LeftColumn",
-	Position = UDim2.fromOffset(0, 102),
+	Position = UDim2.fromOffset(0, 114),
 	Size = UDim2.new(1, 0, 0, 392),
 	BackgroundTransparency = 1,
 	ZIndex = 5,
@@ -586,7 +625,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 local resultsFooter = Theme.label({
-	Position = UDim2.fromOffset(0, 502),
+	Position = UDim2.fromOffset(0, 516),
 	Size = UDim2.new(1, 0, 0, 34),
 	Font = Theme.BodyFont,
 	TextColor3 = Colors.Gray,
@@ -727,9 +766,16 @@ end
 
 -- «Чуть-чуть не хватило» (этап 6, блок H2): до личного рекорда пара ночей — об этом; побил рекорд — праздник;
 -- иначе — ближайшая награда (класс, задание, уровень). Только честные цели, без давления.
-local function nearMissText(survivedNights: number, best: number): string
-	if best > 0 and survivedNights > best then
+local function nearMissText(survivedNights: number, best: number, countsForRecords: boolean): string
+	if countsForRecords and best > 0 and survivedNights > best then
 		return ("NEW PERSONAL RECORD: %d NIGHTS!"):format(survivedNights)
+	end
+	if not countsForRecords then
+		local goal = GoalBar.current()
+		if goal then
+			return goal.near
+		end
+		return "EASY MODE - DOES NOT COUNT FOR RECORDS"
 	end
 	local gap = best + 1 - survivedNights
 	if best > 0 and gap >= 1 and gap <= Config.GameOver.NearRecordNights then
@@ -766,6 +812,15 @@ local function showResults(results: { [string]: any })
 		)
 	end
 	resultsTitle.TextColor3 = if survived then Colors.Gold else Colors.Red
+	local diff = if typeof(results.difficulty) == "string" and Difficulty.isValid(results.difficulty)
+		then results.difficulty
+		else Config.DifficultyLevels.Default
+	local countsForRecords = Difficulty.countsForRecords(diff)
+	resultsDifficulty.Text = "Difficulty: " .. Difficulty.title(diff) .. (if not countsForRecords then "  (no records)" else "")
+	resultsDifficulty.TextColor3 = if diff == "Hardcore"
+		then Colors.Red
+		elseif diff == "Easy" then Colors.Green
+		else Colors.Marble
 	local plans = {}
 	if typeof(results.plans) == "table" then
 		for _, title in results.plans do
@@ -852,7 +907,7 @@ local function showResults(results: { [string]: any })
 	-- Низ панели: на GAME OVER сверху крупная цель, под ней полоска; после ночи — полоска и сундук
 	if resultsGameOver then
 		local bests = if typeof(results.personalBest) == "table" then results.personalBest else {}
-		nearMiss.Text = nearMissText(tonumber(results.nightsSurvived) or 0, tonumber(bests[myKey]) or 0)
+		nearMiss.Text = nearMissText(tonumber(results.nightsSurvived) or 0, tonumber(bests[myKey]) or 0, countsForRecords)
 		nearMiss.Visible = nearMiss.Text ~= ""
 		resultsGoal.frame.Position = UDim2.new(0.5, 0, 0, 46)
 		local survivedNights = tonumber(results.nightsSurvived) or 0
@@ -970,6 +1025,24 @@ RunService.Heartbeat:Connect(function(dt)
 		classCards.refresh(GameState.roleOf(localPlayer))
 	end
 
+	-- Голосование за сложность (этап 7, M1): видно только стоящим в круге START SHIFT
+	local showVote = phase == Phase.Lobby
+		and GameState.get(Attr.HubArrival) ~= true
+		and localPlayer:GetAttribute(PlayerAttr.InTeam) == true
+	difficultyVote.setVisible(showVote)
+	if showVote then
+		difficultyVote.refresh()
+	end
+
+	-- Плашка сложности на HUD: EASY или HARDCORE во время забега (у Normal плашки нет)
+	local diff = GameState.get(Attr.Difficulty)
+	local showDiff = (phase == Phase.Day or phase == Phase.Night) and (diff == "Easy" or diff == "Hardcore")
+	diffBadge.Visible = showDiff
+	if showDiff then
+		diffBadgeLabel.Text = Difficulty.title(diff)
+		PixelIcon.recolor(diffBox, 2, if diff == "Hardcore" then Colors.Red else Colors.Green)
+	end
+
 	if phase == Phase.Results then
 		local left = Theme.formatTime(GameState.secondsLeft())
 		if choiceOpen then
@@ -1001,6 +1074,7 @@ gui.Destroying:Connect(function()
 		settingsGui:Destroy()
 	end
 	mvpShowcase.destroy()
+	difficultyVote.destroy()
 	if viewportConn then
 		viewportConn:Disconnect()
 		viewportConn = nil

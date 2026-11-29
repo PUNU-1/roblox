@@ -1127,6 +1127,29 @@ Icons.Flashlight = {
 	palette = { K = OUTLINE, g = "6B7A90", d = "364152", Y = GOLD, h = "FFF2A8", w = WHITE, y = "FFD23F" },
 }
 
+-- Этап 7, задание M1: замок для закрытого Hardcore
+Icons.Lock = {
+	rows = {
+		"................",
+		".....KKKKKK.....",
+		"....KssssssK....",
+		"...KssKKKKssK...",
+		"...KsK....KsK...",
+		"...KsK....KsK...",
+		"..KKKKKKKKKKKK..",
+		"..KhhhhhhhhhhK..",
+		"..KhoooooooodK..",
+		"..KhoooKKooodK..",
+		"..KhoooKKooodK..",
+		"..KhooooKooodK..",
+		"..KhoooooooddK..",
+		"..KddddddddddK..",
+		"..KKKKKKKKKKKK..",
+		"................",
+	},
+	palette = { K = OUTLINE, s = "AAB4C8", h = GOLD_LIGHT, o = GOLD, d = GOLD_DARK },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon
