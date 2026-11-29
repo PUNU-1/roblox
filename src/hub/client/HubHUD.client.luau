@@ -242,6 +242,10 @@ local CLASS_KEYS = {
 	{ Enum.KeyCode.Three, Enum.KeyCode.KeypadThree },
 	{ Enum.KeyCode.Four, Enum.KeyCode.KeypadFour },
 	{ Enum.KeyCode.Five, Enum.KeyCode.KeypadFive },
+	{ Enum.KeyCode.Six, Enum.KeyCode.KeypadSix },
+	{ Enum.KeyCode.Seven, Enum.KeyCode.KeypadSeven },
+	{ Enum.KeyCode.Eight, Enum.KeyCode.KeypadEight },
+	{ Enum.KeyCode.Nine, Enum.KeyCode.KeypadNine },
 }
 
 -- Сервер сам проверит, можно ли сейчас менять класс; тут только не шлём лишнего

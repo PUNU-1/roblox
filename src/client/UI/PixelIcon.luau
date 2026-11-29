@@ -946,6 +946,95 @@ Icons.Codes = {
 	palette = { K = OUTLINE, h = GOLD_LIGHT, Y = GOLD, d = GOLD_DARK, c = "5EE6E2" },
 }
 
+-- Этап 9, задание S5: иконки 4 новых классов (Medic, Scout, Detective, Keeper)
+Icons.Medic = {
+	rows = {
+		"................",
+		"....KKKKKKKK....",
+		"..KKwwwwwwwwKK..",
+		".KwwwwrrrrwwwwK.",
+		".KwwwwrrrrwwwwK.",
+		"KwwwwwrrrrwwwwwK",
+		"KwrrrrrrrrrrrrwK",
+		"KwrrrrrrrrrrrrwK",
+		"KwrrrrrrrrrrrrwK",
+		"KwrrrrrrrrrrrrwK",
+		"KwwwwwrrrrwwwwwK",
+		".KwwwwrrrrwwwwK.",
+		".KwwwwrrrrwwwwK.",
+		"..KKwwwwwwwwKK..",
+		"....KKKKKKKK....",
+		"................",
+	},
+	palette = { K = OUTLINE, w = WHITE, r = "E0575B" },
+}
+
+Icons.Scout = {
+	rows = {
+		"................",
+		"........KKKKK...",
+		".......KllllK...",
+		"......KllllK....",
+		".....KllllK.....",
+		"....KllllKKKK...",
+		"...KllllllllK...",
+		"..KllllllllK....",
+		"...KKKKlllK.....",
+		"......KlllK.....",
+		".....KlllK......",
+		"....KlllK.......",
+		"...KlllK........",
+		"...KKKK.........",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, l = "A6E22E" },
+}
+
+Icons.Detective = {
+	rows = {
+		"................",
+		"....KKKKKK......",
+		"..KKppppppKK....",
+		".KppwwwwppppK...",
+		".KpwwppppppK....",
+		"KpwppppppppppK..",
+		"KpwppppppppppK..",
+		".KppppppppppK...",
+		".KppppppppppK...",
+		"..KKppppppKKppK.",
+		"....KKKKKK.KppK.",
+		"............KppK",
+		".............KK.",
+		"................",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, p = "B07CFF", w = WHITE },
+}
+
+Icons.Keeper = {
+	rows = {
+		"................",
+		"..KKKKKKKKKKKK..",
+		".KddddddddddddK.",
+		".KdssssssssssdK.",
+		".KdsKKKKKKKssdK.",
+		".KdsKYYYYYKssdK.",
+		".KdsKYdKdYKssdK.",
+		".KdsKYKKKYKssdK.",
+		".KdsKYYYYYKssdK.",
+		".KdsKKKKKKKssdK.",
+		".KdssssssssssdK.",
+		".KddddddddddddK.",
+		"..KKKKKKKKKKKK..",
+		"...KKK....KKK...",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, s = "6B7A90", d = "364152", Y = GOLD },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon

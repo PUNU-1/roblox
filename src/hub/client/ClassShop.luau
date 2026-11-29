@@ -40,9 +40,10 @@ local touchOnly = Theme.touchOnly()
 
 local ClassShop = {}
 
-local PANEL_W, PANEL_H = 920, 590
-local CARD_W, CARD_H, GAP = 164, 404, 12
-local CARD_TOP = 104
+local PANEL_W, PANEL_H = 920, 600
+local CARD_W, CARD_H, GAP, ROW_GAP = 160, 368, 10, 12
+local COLS = 5
+local CARD_TOP = 102
 
 local function title(role: string): string
 	local info = GameState.classInfo(role)
@@ -150,16 +151,38 @@ local confirmRole: string? = nil
 
 local confirmOpen: (role: string) -> ()
 
-local cardsLeft = (PANEL_W - (#Classes.Order * CARD_W + (#Classes.Order - 1) * GAP)) / 2
+local gridCols = math.min(COLS, #Classes.Order)
+local gridRows = math.max(1, math.ceil(#Classes.Order / COLS))
+local gridW = gridCols * CARD_W + (gridCols - 1) * GAP
+local gridH = gridRows * CARD_H + (gridRows - 1) * ROW_GAP
+local scroll = Theme.new("ScrollingFrame", {
+	Name = "CardsScroll",
+	Position = UDim2.fromOffset(22, CARD_TOP),
+	Size = UDim2.fromOffset(PANEL_W - 44, PANEL_H - CARD_TOP - 48),
+	CanvasSize = UDim2.fromOffset(0, gridH + 8),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	ScrollBarImageColor3 = Colors.Gold,
+	ZIndex = 2,
+	Parent = panel,
+})
+
+local cardsLeft = math.floor((scroll.Size.X.Offset - 10 - gridW) / 2)
 for index, role in Classes.Order do
 	local info = (Classes :: any)[role]
 	local color: Color3 = info.Color
+	local row = math.floor((index - 1) / COLS)
+	local col = (index - 1) % COLS
+	local inRow = math.min(COLS, #Classes.Order - row * COLS)
+	local rowW = inRow * CARD_W + (inRow - 1) * GAP
+	local rowLeft = math.floor((scroll.Size.X.Offset - 10 - rowW) / 2)
 	local frame = Theme.new("Frame", {
 		Name = role,
-		Position = UDim2.fromOffset(cardsLeft + (index - 1) * (CARD_W + GAP), CARD_TOP),
+		Position = UDim2.fromOffset(math.max(cardsLeft, rowLeft) + col * (CARD_W + GAP), 4 + row * (CARD_H + ROW_GAP)),
 		Size = UDim2.fromOffset(CARD_W, CARD_H),
 		BackgroundColor3 = Colors.White,
-		Parent = panel,
+		Parent = scroll,
 	}, {
 		Theme.corner(16),
 		Theme.new("UIGradient", {
@@ -188,7 +211,7 @@ for index, role in Classes.Order do
 	local viewport = Theme.new("ViewportFrame", {
 		Name = "Picture",
 		Position = UDim2.fromOffset(4, 4),
-		Size = UDim2.new(1, -8, 0, 156),
+		Size = UDim2.new(1, -8, 0, 140),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(150, 150, 165),
 		LightColor = Color3.fromRGB(255, 246, 230),
@@ -226,16 +249,16 @@ for index, role in Classes.Order do
 
 	Theme.label({
 		Name = "Title",
-		Position = UDim2.fromOffset(8, 162),
-		Size = UDim2.new(1, -16, 0, 30),
+		Position = UDim2.fromOffset(8, 146),
+		Size = UDim2.new(1, -16, 0, 28),
 		Text = string.upper(info.Title),
-		MaxTextSize = 26,
+		MaxTextSize = 24,
 		ZIndex = 2,
 		Parent = frame,
 	})
 	Theme.label({
 		Name = "Ability",
-		Position = UDim2.fromOffset(8, 194),
+		Position = UDim2.fromOffset(8, 174),
 		Size = UDim2.new(1, -16, 0, 16),
 		Font = Theme.BodyFont,
 		Text = ClassCards.abilityLine(info, touchOnly),
@@ -246,21 +269,21 @@ for index, role in Classes.Order do
 	})
 	Theme.label({
 		Name = "Info",
-		Position = UDim2.fromOffset(10, 216),
-		Size = UDim2.new(1, -20, 0, 76),
+		Position = UDim2.fromOffset(10, 194),
+		Size = UDim2.new(1, -20, 0, 68),
 		Font = Theme.BodyFont,
 		Text = ClassCards.infoText(role, touchOnly),
 		TextColor3 = Colors.Marble,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		MaxTextSize = 13,
+		MaxTextSize = 12,
 		ZIndex = 2,
 		Parent = frame,
 	})
 	local price = Theme.label({
 		Name = "Price",
-		Position = UDim2.fromOffset(8, 298),
-		Size = UDim2.new(1, -16, 0, 30),
+		Position = UDim2.fromOffset(8, 266),
+		Size = UDim2.new(1, -16, 0, 28),
 		RichText = true,
 		MaxTextSize = 26,
 		ZIndex = 2,
@@ -539,6 +562,17 @@ end
 function ClassShop.open(role: string?)
 	focusRole = if role and GameState.classInfo(role) then role else nil
 	window.open()
+	if focusRole then
+		for _, card in cards do
+			if card.role == focusRole then
+				local targetY = math.max(0, card.frame.Position.Y.Offset - 8)
+				scroll.CanvasPosition = Vector2.new(0, math.min(targetY, math.max(0, gridH - scroll.Size.Y.Offset + 8)))
+				break
+			end
+		end
+	else
+		scroll.CanvasPosition = Vector2.new(0, 0)
+	end
 	refresh()
 end
 

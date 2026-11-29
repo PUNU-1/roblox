@@ -63,6 +63,38 @@ local function myInfo(): { [string]: any }
 	return GameState.classInfo(GameState.roleOf(localPlayer)) or (Classes :: any)[Classes.Default]
 end
 
+local function isDashAbility(ability: any): boolean
+	return ability == "Dash" or ability == "SprintPlus"
+end
+
+local function isSprintRole(role: string): boolean
+	return role == Role.Patrol or role == Role.Scout
+end
+
+local function cooldownTotal(info: { [string]: any }): number
+	return tonumber(info.SprintCooldown) or tonumber(info.Cooldown) or 1
+end
+
+local function touchIconFor(ability: any): string
+	if ability == "SprintPlus" then
+		return "Scout"
+	elseif ability == "Sensor" then
+		return "Sensor"
+	elseif ability == "Mark" then
+		return "Detective"
+	elseif ability == "Safe" then
+		return "Keeper"
+	end
+	return "Dash"
+end
+
+local function touchLabelFor(info: { [string]: any }): string
+	if info.Ability == "Sensor" then
+		return "SENSOR"
+	end
+	return tostring(info.AbilityTitle or "ABILITY")
+end
+
 local function playSound(id: string, volume: number, speed: number, parent: Instance)
 	if id == "" then
 		return
@@ -286,14 +318,15 @@ local function refreshWidget(dt: number)
 	local t = now()
 	local readyAt = number(localPlayer, PlayerAttr.AbilityReadyAt)
 	local activeUntil = number(localPlayer, PlayerAttr.AbilityUntil)
-	local active = activeUntil > t and role == Role.Patrol
+	local active = activeUntil > t and (isDashAbility(info.Ability) or info.Ability == "Safe")
 	local cooling = readyAt > t and not active
 
 	activeBar.Visible = active
 	if active then
-		activeBar.Size = UDim2.new(math.clamp((activeUntil - t) / Classes.Patrol.SprintSeconds, 0, 1), 0, 0, 6)
+		local activeTotal = math.max(0.1, tonumber(if isDashAbility(info.Ability) then info.SprintSeconds else info.CastSeconds) or 1)
+		activeBar.Size = UDim2.new(math.clamp((activeUntil - t) / activeTotal, 0, 1), 0, 0, 6)
 	end
-	local total = if role == Role.Patrol then Classes.Patrol.SprintCooldown else 1
+	local total = cooldownTotal(info)
 	cooldownShade.Size = UDim2.fromScale(1, if cooling then math.clamp((readyAt - t) / total, 0, 1) else (if active then 1 else 0))
 	cooldownShade.BackgroundTransparency = if active then 0.75 else 0.3
 	cooldownLabel.Visible = cooling and readyAt - t > 0.95
@@ -337,6 +370,130 @@ end
 
 ---------------------------------------------------------------- нажатие
 
+-- Прогресс-бар укрытия экспоната в сейф (Keeper, 2 сек)
+local safePanel = Theme.new("Frame", {
+	Name = "SafeProgress",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0.62, 0),
+	Size = UDim2.fromOffset(220, 34),
+	BackgroundColor3 = Colors.Dark,
+	BackgroundTransparency = 0.2,
+	Visible = false,
+	ZIndex = 4,
+	Parent = gui,
+}, { Theme.corner(10), Theme.stroke(Classes.Keeper.Color, 2) })
+local safeFill = Theme.new("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Classes.Keeper.Color,
+	ZIndex = 4,
+	Parent = safePanel,
+}, { Theme.corner(10) })
+Theme.label({
+	Size = UDim2.fromScale(1, 1),
+	Text = "HIDING IN SAFE...",
+	MaxTextSize = 16,
+	ZIndex = 5,
+	Parent = safePanel,
+})
+
+local function updateSafeBar()
+	local info = myInfo()
+	local t = now()
+	local untilTime = number(localPlayer, PlayerAttr.AbilityUntil)
+	local casting = onShift() and not viewing() and info.Ability == "Safe" and untilTime > t
+	safePanel.Visible = casting
+	if casting then
+		local total = math.max(0.1, tonumber(info.CastSeconds) or 2)
+		safeFill.Size = UDim2.fromScale(math.clamp(1 - (untilTime - t) / total, 0, 1), 1)
+	end
+end
+
+local INACTIVE_THIEF_ANIM: { [string]: boolean } = {
+	[GameState.ThiefAnim.Arrest] = true,
+	[GameState.ThiefAnim.Surrender] = true,
+	[GameState.ThiefAnim.Knockout] = true,
+}
+
+local function hasLookedThief(origin: Vector3, dir: Vector3, range: number, minDot: number): boolean
+	local folder = Workspace:FindFirstChild(MapSchema.Thieves)
+	if not folder then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	local ignore: { Instance } = { folder }
+	for _, name in { MapSchema.Tourists, MapSchema.Dogs, MapSchema.Sensors } do
+		local found = Workspace:FindFirstChild(name)
+		if found then
+			table.insert(ignore, found)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute(GameState.ThiefAttr.Surrendered) ~= true then
+			local state = model:GetAttribute(GameState.NpcAttr.AnimState)
+			local head = model:FindFirstChild("Head")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			local aim = if head and head:IsA("BasePart") then head else (if root and root:IsA("BasePart") then root else nil)
+			if aim and not (typeof(state) == "string" and INACTIVE_THIEF_ANIM[state]) then
+				local offset = aim.Position - origin
+				local dist = offset.Magnitude
+				if dist > 0.1 and dist <= range and dir:Dot(offset.Unit) >= minDot then
+					if Workspace:Raycast(origin, offset, params) == nil then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function checkSafeExhibit(range: number): (boolean, string?)
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local map = Workspace:FindFirstChild(MapSchema.Root)
+	local exhibits = map and map:FindFirstChild(MapSchema.Exhibits)
+	if not (root and root:IsA("BasePart") and exhibits) then
+		return false, "Stand near a bought exhibit"
+	end
+	local t = now()
+	local bestOk = false
+	local bestDist = range
+	local reason: string? = nil
+	for _, child in exhibits:GetChildren() do
+		if child:IsA("PVInstance") then
+			local pos = child:GetPivot().Position
+			local dist = (pos - root.Position).Magnitude
+			if dist <= range then
+				if child.Name == MapSchema.Models.MonaLisa then
+					if not reason then
+						reason = "Can't hide Mona Lisa"
+					end
+				elseif (tonumber(child:GetAttribute(GameState.ExhibitAttr.SafeUntil)) or 0) > t then
+					if not reason then
+						reason = "Already in a safe"
+					end
+				elseif dist <= bestDist then
+					bestOk = true
+					bestDist = dist
+				end
+			end
+		end
+	end
+	if bestOk then
+		return true, nil
+	end
+	return false, reason or "Stand near a bought exhibit"
+end
+
 local lastRequest = 0
 
 local function tryUse()
@@ -353,7 +510,7 @@ local function tryUse()
 		bump(0.9)
 		return
 	end
-	if ability == "Dash" and localPlayer:GetAttribute(PlayerAttr.Crouch) == true then
+	if isDashAbility(ability) and localPlayer:GetAttribute(PlayerAttr.Crouch) == true then
 		showToast(if touchOnly then "Stand up to dash" else "Stand up to dash (C)")
 		bump(0.9)
 		return
@@ -362,6 +519,37 @@ local function tryUse()
 		showToast("No sensors left tonight")
 		bump(0.9)
 		return
+	end
+	if ability == "Mark" then
+		if GameState.phase() ~= GameState.Phase.Night then
+			showToast("Night only")
+			bump(0.9)
+			return
+		end
+		local camera = Workspace.CurrentCamera
+		local character = localPlayer.Character
+		local head = character and character:FindFirstChild("Head")
+		local origin = if head and head:IsA("BasePart") then head.Position elseif camera then camera.CFrame.Position else nil
+		local dir = if camera then camera.CFrame.LookVector else nil
+		if not (origin and dir) or not hasLookedThief(origin, dir, info.MarkRange, info.MinAimDot) then
+			showToast("No thief in sight")
+			bump(0.9)
+			return
+		end
+		lastRequest = t
+		useRemote:FireServer(ability, dir)
+		return
+	end
+	if ability == "Safe" then
+		if number(localPlayer, PlayerAttr.AbilityUntil) > t then
+			return
+		end
+		local ok, reason = checkSafeExhibit(info.Range)
+		if not ok then
+			showToast(reason or "Stand near a bought exhibit")
+			bump(0.9)
+			return
+		end
 	end
 	lastRequest = t
 	useRemote:FireServer(ability)
@@ -396,18 +584,21 @@ local function refreshTouchButton()
 	-- Открыт экран камер (пульт) — на этом месте кнопка CLOSE телефона (CameraController)
 	button.setVisible(boundRole ~= nil and localPlayer:GetAttribute(PlayerAttr.ViewingCameras) ~= true and localPlayer:GetAttribute(PlayerAttr.Spectating) ~= true)
 	local info = myInfo()
-	local title = if info.Ability == "Dash" then "DASH" else "SENSOR"
+	local title = touchLabelFor(info)
 	local t = now()
 	local readyAt = number(localPlayer, PlayerAttr.AbilityReadyAt)
+	local activeUntil = number(localPlayer, PlayerAttr.AbilityUntil)
 	if info.Ability == "Sensor" and number(localPlayer, PlayerAttr.AbilityCharges) <= 0 then
 		title = "USED"
+	elseif info.Ability == "Safe" and activeUntil > t then
+		title = ("%dS"):format(math.ceil(activeUntil - t))
 	elseif readyAt > t then
 		title = ("%dS"):format(math.ceil(readyAt - t))
 	end
 	button.setLabel(title)
 end
 
--- Клавиша умения работает только на смене и только у классов с клавишей (Patrol — Shift, Technician — G)
+-- Клавиша умения работает только на смене и только у классов с клавишей (Shift / G)
 local function refreshBinding()
 	local info = myInfo()
 	local want: string? = if onShift() and info.Keys ~= nil then GameState.roleOf(localPlayer) else nil
@@ -423,7 +614,7 @@ local function refreshBinding()
 	end
 	local button = touchButton
 	if button then
-		button.setIcon(if info.Ability == "Dash" then "Dash" else "Sensor")
+		button.setIcon(touchIconFor(info.Ability))
 	end
 end
 
@@ -469,7 +660,8 @@ local dashFxStarted = false
 
 local function updateDashScreen(dt: number)
 	local t = now()
-	local dashing = GameState.roleOf(localPlayer) == Role.Patrol and number(localPlayer, PlayerAttr.AbilityUntil) > t and onShift()
+	local info = myInfo()
+	local dashing = isDashAbility(info.Ability) and number(localPlayer, PlayerAttr.AbilityUntil) > t and onShift()
 	if dashing and not dashFxStarted then
 		dashFxStarted = true
 		playSound(Config.Sounds.Dash, Config.Sounds.DashVolume, Config.Sounds.DashSpeed, gui)
@@ -479,7 +671,8 @@ local function updateDashScreen(dt: number)
 
 	-- Свой вид шире, пока рывок (камеры и пульт задают свой угол сами — тогда не трогаем)
 	local camera = Workspace.CurrentCamera
-	local target = if dashing and not viewing() then Classes.Patrol.FovKick else 0
+	local maxKick = tonumber(info.FovKick) or Classes.Patrol.FovKick
+	local target = if dashing and not viewing() then maxKick else 0
 	local before = fovKick
 	fovKick += (target - fovKick) * math.min(1, dt * (if target > fovKick then 10 else 4))
 	if camera and not viewing() and (fovKick > 0.01 or before > 0.01) then
@@ -487,7 +680,7 @@ local function updateDashScreen(dt: number)
 	end
 
 	-- Полосы скорости летят от центра к краям
-	local strength = fovKick / Classes.Patrol.FovKick
+	local strength = fovKick / math.max(1, maxKick)
 	speedLines.Visible = strength > 0.02
 	if not speedLines.Visible then
 		return
@@ -522,7 +715,7 @@ local function removeDashFx(player: Player)
 	end
 end
 
-local function addDashFx(player: Player, root: BasePart)
+local function addDashFx(player: Player, root: BasePart, roleColor: Color3)
 	local feet = Instance.new("Attachment")
 	feet.Name = "DashFeet"
 	feet.Position = Vector3.new(0, -root.Size.Y / 2 - 2, 0.4)
@@ -553,7 +746,7 @@ local function addDashFx(player: Player, root: BasePart)
 	trail.Name = "DashTrail"
 	trail.Attachment0 = top
 	trail.Attachment1 = bottom
-	trail.Color = ColorSequence.new(Colors.White, Classes.Patrol.Color)
+	trail.Color = ColorSequence.new(Colors.White, roleColor)
 	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
 	trail.Lifetime = 0.22
 	trail.LightEmission = 0.6
@@ -569,14 +762,16 @@ local function updateOthersDash()
 		if player ~= localPlayer then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local dashing = root ~= nil and root:IsA("BasePart") and GameState.roleOf(player) == Role.Patrol and number(player, PlayerAttr.AbilityUntil) > t
+			local otherRole = GameState.roleOf(player)
+			local dashing = root ~= nil and root:IsA("BasePart") and isSprintRole(otherRole) and number(player, PlayerAttr.AbilityUntil) > t
 			local fx = dashFx[player]
 			if fx and (not dashing or fx.root ~= root or not fx.root.Parent) then
 				removeDashFx(player)
 				fx = nil
 			end
 			if dashing and not fx and root and root:IsA("BasePart") then
-				addDashFx(player, root)
+				local otherInfo = GameState.classInfo(otherRole)
+				addDashFx(player, root, if otherInfo then otherInfo.Color else Classes.Patrol.Color)
 			end
 			local current = dashFx[player]
 			if current then
@@ -927,6 +1122,21 @@ local function refreshRepairPrompt()
 	end
 end
 
+-- Медик (этап 9, S5): удержание кнопки Revive у себя вдвое короче (сервер сам проверяет время Медика).
+local function refreshRevivePrompts()
+	local isMedic = GameState.roleOf(localPlayer) == Role.Medic
+	local hold = if isMedic then Config.Health.ReviveSeconds / Classes.Medic.ReviveSpeedMultiplier else Config.Health.ReviveSeconds
+	for _, player in Players:GetPlayers() do
+		if player ~= localPlayer and player.Character then
+			local root = player.Character:FindFirstChild("HumanoidRootPart")
+			local prompt = root and root:FindFirstChild("RevivePrompt")
+			if prompt and prompt:IsA("ProximityPrompt") and prompt.HoldDuration ~= hold then
+				prompt.HoldDuration = hold
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------- каждый кадр
 
 DogAnimator.start() -- собаки кинологов в мире
@@ -934,6 +1144,7 @@ DogAnimator.start() -- собаки кинологов в мире
 local slowTick = 0
 RunService.RenderStepped:Connect(function(dt)
 	refreshWidget(dt)
+	updateSafeBar()
 	updateDashScreen(dt)
 	updateSensors()
 	slowTick += dt
@@ -943,5 +1154,6 @@ RunService.RenderStepped:Connect(function(dt)
 		refreshTouchButton()
 		updateOthersDash()
 		refreshRepairPrompt()
+		refreshRevivePrompts()
 	end
 end)

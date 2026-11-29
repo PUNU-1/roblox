@@ -183,7 +183,11 @@ local function refreshDowned()
 	local started = number(localPlayer, PlayerAttr.ReviveStartedAt)
 	if by ~= 0 and started > 0 then
 		local reviver = Players:GetPlayerByUserId(by)
-		local fraction = math.clamp((Workspace:GetServerTimeNow() - started) / Settings.ReviveSeconds, 0, 1)
+		local duration = number(localPlayer, PlayerAttr.ReviveDuration)
+		if duration <= 0 then
+			duration = Settings.ReviveSeconds
+		end
+		local fraction = math.clamp((Workspace:GetServerTimeNow() - started) / duration, 0, 1)
 		reviveBack.Visible = true
 		reviveFill.Size = UDim2.fromScale(fraction, 1)
 		reviveLabel.Text = ("%s is reviving you…"):format(if reviver then reviver.DisplayName else "A teammate")

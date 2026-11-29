@@ -32,8 +32,9 @@ export type Cards = {
 	refresh: (role: string) -> (),
 }
 
-local CARD_W, CARD_H, GAP, HEADER = 128, 200, 10, 34
-local LIFT = 10 -- выбранная карточка приподнята на столько пикселей
+local CARD_W, CARD_H, GAP, ROW_GAP, HEADER = 124, 176, 10, 10, 30
+local COLS = 5
+local LIFT = 8 -- выбранная карточка приподнята на столько пикселей
 
 -- Описание умения на карточке (числа — из Config).
 local function infoText(role: string, touchOnly: boolean): string
@@ -46,13 +47,25 @@ local function infoText(role: string, touchOnly: boolean): string
 		text = ("%sdash at speed %d for %d s. Cooldown %d s."):format(key(p.KeyLabel), p.SprintSpeed, p.SprintSeconds, p.SprintCooldown)
 	elseif role == "Operator" then
 		text = key(Classes.Operator.KeyLabel) .. "phone with all cameras and marks. Can't move while looking."
+	elseif role == "Medic" then
+		local m = Classes.Medic
+		text = ("Medkit heals self & allies within %d studs. Revive %dx faster. Carry up to %d medkits."):format(m.HealRadius, m.ReviveSpeedMultiplier, m.MedkitMaxCarry)
 	elseif role == "Technician" then
 		local t = Classes.Technician
 		text = ("%smotion sensor, %d per night: beeps when a thief walks by. Restarts cameras instantly."):format(key(t.KeyLabel), t.SensorsPerNight)
+	elseif role == "Scout" then
+		local s = Classes.Scout
+		text = ("%sdash twice as often (%d s). Speed +10%%, health -20%%."):format(key(s.KeyLabel), s.SprintCooldown)
 	elseif role == "DogHandler" then
 		text = ("Your dog walks with you and barks at thieves within %d studs."):format(Classes.DogHandler.DogSenseRadius)
 	elseif role == "Assault" then
 		text = ("%d health instead of %d. Less weapon recoil."):format(Classes.Assault.AssaultHealth, Config.Health.Max)
+	elseif role == "Detective" then
+		local d = Classes.Detective
+		text = ("%smark thief in sight within %d studs for %d s. Cooldown %d s."):format(key(d.KeyLabel), d.MarkRange, d.MarkSeconds, d.Cooldown)
+	elseif role == "Keeper" then
+		local k = Classes.Keeper
+		text = ("%shide exhibit in safe for %d s (%d s cast). Cooldown %d s. Not Mona Lisa."):format(key(k.KeyLabel), k.SafeSeconds, k.CastSeconds, k.Cooldown)
 	end
 	return (string.gsub(text, "^%l", string.upper))
 end
@@ -79,7 +92,7 @@ local function buildPicture(role: string): (Model, DogAnimator.Rig?)
 		built.model:PivotTo(cframe)
 		built.model.Parent = container
 	end
-	if role == "Patrol" or role == "Operator" then
+	if role == "Patrol" or role == "Operator" or role == "Medic" or role == "Scout" or role == "Detective" or role == "Keeper" then
 		add(ClassModels.icon(role), CFrame.identity)
 	elseif role == "Technician" then
 		add(ClassModels.sensor(), CFrame.identity)
@@ -119,6 +132,8 @@ end
 type Card = {
 	role: string,
 	button: TextButton,
+	baseX: number,
+	baseY: number,
 	stroke: UIStroke,
 	ribbon: Frame,
 	count: TextLabel,
@@ -142,12 +157,15 @@ type Card = {
 -- (окно уменьшается целиком). Без него — внизу экрана, как в лобби музея.
 function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: string) -> (), embedded: boolean?, allowTry: boolean?): Cards
 	local order = Classes.Order
-	local width = #order * CARD_W + (#order - 1) * GAP
+	local cols = math.min(COLS, #order)
+	local rows = math.max(1, math.ceil(#order / COLS))
+	local width = cols * CARD_W + (cols - 1) * GAP
+	local totalHeight = HEADER + LIFT + rows * CARD_H + (rows - 1) * ROW_GAP
 	local panel = Theme.new("Frame", {
 		Name = "ClassCards",
 		AnchorPoint = if embedded then Vector2.new(0.5, 0.5) else Vector2.new(0.5, 1),
 		Position = if embedded then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.fromOffset(width, CARD_H + HEADER + LIFT),
+		Size = UDim2.fromOffset(width, totalHeight),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
@@ -157,7 +175,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		local function rescale()
 			local camera = Workspace.CurrentCamera
 			local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-			scale.Scale = math.clamp(math.min((viewport.X - 24) / width, (viewport.Y * 0.42) / (CARD_H + HEADER + LIFT)), 0.45, 1)
+			scale.Scale = math.clamp(math.min((viewport.X - 24) / width, (viewport.Y * 0.44) / totalHeight), 0.45, 1)
 		end
 		rescale()
 		if Workspace.CurrentCamera then
@@ -168,18 +186,18 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 	if embedded then
 		-- В окне заголовок уже есть — только подсказка, как выбрать
 		Theme.pixelLabel({
-			Size = UDim2.new(1, 0, 0, HEADER - 10),
-			Text = if touchOnly then "TAP A CARD" else "CLICK A CARD OR PRESS 1-5",
+			Size = UDim2.new(1, 0, 0, HEADER - 8),
+			Text = if touchOnly then "TAP A CARD" else "CLICK A CARD OR PRESS 1-9",
 			TextColor3 = Colors.Marble,
 			Parent = panel,
 		}, 12)
 	else
 		local header = Theme.label({
-			Size = UDim2.new(1, 0, 0, HEADER - 6),
+			Size = UDim2.new(1, 0, 0, HEADER - 4),
 			RichText = true,
 			Text = if touchOnly
 				then 'CHOOSE YOUR CLASS   <font color="#E8DCC4" size="16">tap a card</font>'
-				else 'CHOOSE YOUR CLASS   <font color="#E8DCC4" size="16">keys 1–5</font>',
+				else 'CHOOSE YOUR CLASS   <font color="#E8DCC4" size="16">keys 1–9</font>',
 			TextColor3 = Colors.Gold,
 			MaxTextSize = 26,
 			Parent = panel,
@@ -191,9 +209,16 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 	for index, role in order do
 		local info = (Classes :: any)[role]
 		local color: Color3 = info.Color
+		local row = math.floor((index - 1) / COLS)
+		local col = (index - 1) % COLS
+		local inRow = math.min(COLS, #order - row * COLS)
+		local rowWidth = inRow * CARD_W + (inRow - 1) * GAP
+		local rowLeft = math.floor((width - rowWidth) / 2)
+		local baseX = rowLeft + col * (CARD_W + GAP)
+		local baseY = HEADER + row * (CARD_H + ROW_GAP)
 		local button = Theme.new("TextButton", {
 			Name = role,
-			Position = UDim2.fromOffset((index - 1) * (CARD_W + GAP), HEADER + LIFT),
+			Position = UDim2.fromOffset(baseX, baseY + LIFT),
 			Size = UDim2.fromOffset(CARD_W, CARD_H),
 			BackgroundColor3 = Colors.White,
 			AutoButtonColor = false,
@@ -218,8 +243,8 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		Theme.new("Frame", {
 			Name = "Glow",
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 8),
-			Size = UDim2.fromOffset(98, 98),
+			Position = UDim2.new(0.5, 0, 0, 6),
+			Size = UDim2.fromOffset(86, 86),
 			BackgroundColor3 = color,
 			BackgroundTransparency = 0.72,
 			Parent = button,
@@ -228,7 +253,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		local viewport = Theme.new("ViewportFrame", {
 			Name = "Picture",
 			Position = UDim2.fromOffset(4, 2),
-			Size = UDim2.new(1, -8, 0, 110),
+			Size = UDim2.new(1, -8, 0, 92),
 			BackgroundTransparency = 1,
 			Ambient = Color3.fromRGB(150, 150, 165),
 			LightColor = Color3.fromRGB(255, 246, 230),
@@ -272,34 +297,34 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 
 		local title = Theme.label({
 			Name = "Title",
-			Position = UDim2.fromOffset(6, 112),
-			Size = UDim2.new(1, -12, 0, 26),
+			Position = UDim2.fromOffset(6, 94),
+			Size = UDim2.new(1, -12, 0, 22),
 			Text = string.upper(info.Title),
-			MaxTextSize = 22,
+			MaxTextSize = 20,
 			ZIndex = 2,
 			Parent = button,
 		})
 		Theme.label({
 			Name = "Ability",
-			Position = UDim2.fromOffset(6, 138),
-			Size = UDim2.new(1, -12, 0, 15),
+			Position = UDim2.fromOffset(6, 116),
+			Size = UDim2.new(1, -12, 0, 14),
 			Font = Theme.BodyFont,
 			Text = abilityLine(info, touchOnly),
 			TextColor3 = color:Lerp(Colors.White, 0.25),
-			MaxTextSize = 12,
+			MaxTextSize = 11,
 			ZIndex = 2,
 			Parent = button,
 		})
 		Theme.label({
 			Name = "Info",
-			Position = UDim2.fromOffset(7, 155),
+			Position = UDim2.fromOffset(7, 131),
 			Size = UDim2.new(1, -14, 0, 40),
 			Font = Theme.BodyFont,
 			Text = infoText(role, touchOnly),
 			TextColor3 = Colors.Marble,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			MaxTextSize = 11,
+			MaxTextSize = 10,
 			ZIndex = 2,
 			Parent = button,
 		})
@@ -330,27 +355,27 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		local lockIcon = Theme.label({
 			Name = "Icon",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(CARD_W / 2, 52),
-			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.fromOffset(CARD_W / 2, 42),
+			Size = UDim2.fromOffset(40, 40),
 			Text = "🔒",
-			MaxTextSize = 40,
+			MaxTextSize = 36,
 			ZIndex = 6,
 			Parent = lock,
 		})
 		local pricePill = Theme.new("Frame", {
 			Name = "Price",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(CARD_W / 2, 90),
-			Size = UDim2.fromOffset(84, 24),
+			Position = UDim2.fromOffset(CARD_W / 2, 78),
+			Size = UDim2.fromOffset(82, 22),
 			BackgroundColor3 = Colors.Navy,
 			ZIndex = 6,
 			Parent = lock,
-		}, { Theme.corner(12), Theme.stroke(Colors.Diamond, 1.5) })
+		}, { Theme.corner(11), Theme.stroke(Colors.Diamond, 1.5) })
 		Theme.label({
 			Size = UDim2.fromScale(1, 1),
 			Text = ("💎 %d"):format(GameState.classPrice(role)),
 			TextColor3 = Colors.Diamond,
-			MaxTextSize = 16,
+			MaxTextSize = 15,
 			ZIndex = 6,
 			Parent = pricePill,
 		})
@@ -359,8 +384,8 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		local tryPill = Theme.new("Frame", {
 			Name = "TryFree",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(CARD_W / 2, 124),
-			Size = UDim2.fromOffset(CARD_W - 12, 26),
+			Position = UDim2.fromOffset(CARD_W / 2, 110),
+			Size = UDim2.fromOffset(CARD_W - 12, 24),
 			BackgroundColor3 = Colors.Green,
 			BorderSizePixel = 0,
 			Visible = false,
@@ -381,6 +406,8 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 		table.insert(cards, {
 			role = role,
 			button = button,
+			baseX = baseX,
+			baseY = baseY,
 			stroke = stroke,
 			ribbon = ribbon,
 			count = count,
@@ -430,9 +457,8 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 				card.stroke.Color = if selected then Colors.Gold else (Classes :: any)[card.role].Color
 				card.stroke.Thickness = if selected then 3 else 2
 				card.stroke.Transparency = if selected then 0 else 0.35
-				local position = card.button.Position
 				TweenService:Create(card.button, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-					Position = UDim2.fromOffset(position.X.Offset, HEADER + (if selected then 0 else LIFT)),
+					Position = UDim2.fromOffset(card.baseX, card.baseY + (if selected then 0 else LIFT)),
 				}):Play()
 			end
 		end

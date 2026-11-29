@@ -1022,7 +1022,7 @@ end
 local function buildClassShop(kit: Kit, map: Folder)
 	local k = kit.kit
 	local colors = k.colors
-	local minZ, maxZ = -2, 24
+	local minZ, maxZ = -3, 37
 	local centerZ = (minZ + maxZ) / 2
 	local length = maxZ - minZ
 	local frontX, backX = 44, 56
@@ -1074,8 +1074,8 @@ local function buildClassShop(kit: Kit, map: Folder)
 
 		local labelPoint = Vector3.new(backX - 0.42, 7.6, z)
 		local look = CFrame.lookAt(labelPoint, labelPoint + Vector3.new(-1, 0, 0))
-		k.decor("ShopLabelFrame", Vector3.new(4.4, 2.1, 0.08), look * CFrame.new(0, 0, 0.04), colors.Gold, Enum.Material.Metal)
-		local label = kit.part(stand, "Label", Vector3.new(4.2, 1.9, 0.1), look * CFrame.new(0, 0, -0.03), NAVY)
+		k.decor("ShopLabelFrame", Vector3.new(3.9, 1.9, 0.08), look * CFrame.new(0, 0, 0.04), colors.Gold, Enum.Material.Metal)
+		local label = kit.part(stand, "Label", Vector3.new(3.7, 1.7, 0.1), look * CFrame.new(0, 0, -0.03), NAVY)
 		label.CanCollide = false
 		label.CanQuery = false
 		label.CanTouch = false
