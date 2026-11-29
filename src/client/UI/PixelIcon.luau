@@ -1104,6 +1104,29 @@ Icons.Store = {
 	palette = { K = OUTLINE, g = "3FB56B", w = WHITE, d = "F2C14E", h = "BDF4FF", c = "6FE3FF" },
 }
 
+-- Этап 7, задание L1: фонарик с жёлтым лучом
+Icons.Flashlight = {
+	rows = {
+		"................",
+		"................",
+		"............yy..",
+		".......KKKK.....",
+		"......KhhwK..yy.",
+		".KKKKKKhhwK.....",
+		"KddddgKhhwK.yyy.",
+		"KddYdgKwwwK.....",
+		"KgggggKhhwK.yyy.",
+		".KKKKKKhhwK.....",
+		"......KhhwK..yy.",
+		".......KKKK.....",
+		"............yy..",
+		"................",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, g = "6B7A90", d = "364152", Y = GOLD, h = "FFF2A8", w = WHITE, y = "FFD23F" },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon

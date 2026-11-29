@@ -1,23 +1,42 @@
--- Фонарик (решение 57). Ночью в залах темно, у каждого охранника на смене горит фонарик.
+-- Фонарик (решения 57, 91). Ночью в залах темно; у каждого охранника на смене в начале ночи фонарик включён,
+-- и его можно включать и выключать (клавиша V или пункт меню на телефоне), батарейки нет.
 --  • Свой фонарик светит туда, куда смотришь (от первого лица — из камеры), с тенями.
---  • Фонарики других охранников тоже видно: свет из головы вперёд.
--- Это только картинка, на игру не влияет, поэтому живёт на клиенте. Батарейки пока нет.
+--  • Фонарики других охранников тоже видно: свет из головы вперёд, только если у владельца FlashlightOn = true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local SkinModels = require(Shared:WaitForChild("SkinModels"))
+local UI = script.Parent:WaitForChild("UI")
+local Theme = require(UI:WaitForChild("Theme"))
+local MobileMenu = require(UI:WaitForChild("MobileMenu"))
 
 local PlayerAttr = GameState.PlayerAttr
 local Settings = Config.Flashlight
 
 local localPlayer = Players.LocalPlayer
+local setFlashlightRemote = Remotes.get(Remotes.Names.SetFlashlight)
 local LIGHT_NAME = "GuardFlashlight"
+
+-- Щелчок фонарика (работает и если строка в Config.Sounds.FlashlightClick пустая)
+local clickSound: Sound? = nil
+if Config.Sounds.FlashlightClick ~= "" then
+	local sound = Instance.new("Sound")
+	sound.Name = "FlashlightClick"
+	sound.SoundId = Config.Sounds.FlashlightClick
+	sound.Volume = Config.Sounds.FlashlightClickVolume
+	sound.Parent = SoundService
+	Theme.bindEffects(sound)
+	clickSound = sound
+end
 
 -- Свой фонарик: невидимая деталь у камеры, видна только этому игроку
 local holder = Instance.new("Part")
@@ -44,8 +63,16 @@ local function onShift(player: Player): boolean
 	return GameState.phase() == GameState.Phase.Night and player:GetAttribute(PlayerAttr.InRound) == true
 end
 
+local function isFlashlightOn(player: Player): boolean
+	return player:GetAttribute(PlayerAttr.FlashlightOn) == true
+end
+
 local function viewingCameras(): boolean
 	return localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true or localPlayer:GetAttribute(PlayerAttr.Spectating) == true
+end
+
+local function canToggle(): boolean
+	return onShift(localPlayer) and not viewingCameras()
 end
 
 local function beamColor(player: Player): Color3
@@ -78,7 +105,7 @@ end
 
 local function refreshHeadLights()
 	for _, player in Players:GetPlayers() do
-		local on = onShift(player)
+		local on = onShift(player) and isFlashlightOn(player)
 		if player == localPlayer then
 			-- Свой свет из головы нужен, только когда смотришь камеры (иначе светит камера)
 			on = on and viewingCameras()
@@ -98,6 +125,50 @@ local function refreshHeadLights()
 	end
 end
 
+local lastToggleAt = 0
+local function toggleFlashlight()
+	if not canToggle() then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	if now - lastToggleAt < Settings.ToggleCooldown then
+		return
+	end
+	lastToggleAt = now
+	local nextOn = not isFlashlightOn(localPlayer)
+	setFlashlightRemote:FireServer(nextOn)
+	if clickSound then
+		SoundService:PlayLocalSound(clickSound)
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
+		return
+	end
+	if input.KeyCode == Config.Keys.Flashlight then
+		toggleFlashlight()
+	end
+end)
+
+-- Телефон (этап 8, блок Q): переключение фонарика пунктом в «Меню»
+MobileMenu.add({
+	id = "Flashlight",
+	icon = "Flashlight",
+	label = "FLASHLIGHT",
+	order = 10,
+	visible = canToggle,
+	text = function(): string
+		return if isFlashlightOn(localPlayer) then "LIGHT: ON" else "LIGHT: OFF"
+	end,
+	dim = function(): boolean
+		return not isFlashlightOn(localPlayer)
+	end,
+	onActivated = toggleFlashlight,
+})
+
+localPlayer:GetAttributeChangedSignal(PlayerAttr.FlashlightOn):Connect(refreshHeadLights)
+
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
@@ -111,7 +182,7 @@ end)
 -- Свой фонарик каждый кадр идёт за камерой, чуть правее и ниже глаз — как в руке
 RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, function()
 	local camera = Workspace.CurrentCamera
-	local on = onShift(localPlayer) and not viewingCameras()
+	local on = onShift(localPlayer) and isFlashlightOn(localPlayer) and not viewingCameras()
 	ownLight.Enabled = on and camera ~= nil
 	if not on or not camera then
 		return
