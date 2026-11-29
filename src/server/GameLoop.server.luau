@@ -5,6 +5,7 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -153,6 +154,8 @@ local function nightSeconds(night: number): number
 	return math.min(phases.NightMaxSeconds, phases.NightFirstSeconds + (night - 1) * phases.NightGrowSeconds)
 end
 
+local atmosphereTween: Tween? = nil
+
 local function setLighting(settings: { [string]: any })
 	Lighting.ClockTime = settings.ClockTime
 	Lighting.Brightness = settings.Brightness
@@ -174,8 +177,21 @@ local function setLighting(settings: { [string]: any })
 		museumColor.TintColor = settings.TintColor or Color3.new(1, 1, 1)
 	end
 	if settings.AtmosphereDensity ~= nil then
-		museumAtmosphere.Density = settings.AtmosphereDensity
-		museumAtmosphere.Color = settings.AtmosphereColor or Color3.fromRGB(200, 200, 210)
+		if atmosphereTween then
+			atmosphereTween:Cancel()
+			atmosphereTween = nil
+		end
+		local duration = Config.Lighting.AtmosphereTweenSeconds or 2
+		local tween = TweenService:Create(
+			museumAtmosphere,
+			TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{
+				Density = settings.AtmosphereDensity,
+				Color = settings.AtmosphereColor or Color3.fromRGB(200, 200, 210),
+			}
+		)
+		atmosphereTween = tween
+		tween:Play()
 	end
 end
 
