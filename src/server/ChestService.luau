@@ -1,8 +1,7 @@
--- Сундук после ночи (этап 6, блок H2, решение 86): каждому, кто пережил ночь на смене, на экране итога —
--- бесплатный сундук. Нажал — внутри случайно Chest.Low…High алмазов (чем дальше ночь, тем больше), с шансом
--- GoldChance — золотой сундук, награда × GoldMultiplier. ТОЛЬКО БЕСПЛАТНО, никогда за Robux: игроки — дети,
--- платные случайные награды — это азартные игры.
--- Случай считает сервер в момент выдачи (клиент только просит открыть). Не открыл до конца итога — алмазы
+-- Сундук после ночи (этап 6, блок H2, решение 86; этап 9, S1): каждому, кто пережил ночь на смене, на экране итога —
+-- бесплатный сундук. Нажал — внутри опыт (ProgressService), с шансом DiamondChance — ещё 1 💎; с шансом GoldChance —
+-- золотой сундук (опыт × GoldXpMultiplier и 2 💎). ТОЛЬКО БЕСПЛАТНО, никогда за Robux: игроки — дети.
+-- Случай считает сервер в момент выдачи (клиент только просит открыть). Не открыл до конца итога — награды
 -- всё равно начисляются (сундук нельзя «потерять»). Алмазы — ProfileStore.addDiamonds (UpdateAsync в pcall).
 
 local Players = game:GetService("Players")
@@ -13,41 +12,51 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ProfileStore = require(script.Parent:WaitForChild("ProfileStore"))
+local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 
 local Settings = Config.Chest
 
 local ChestService = {}
 
-type Chest = { amount: number, gold: boolean }
+type Chest = { diamonds: number, xp: number, gold: boolean }
 
 local pending: { [Player]: Chest } = {}
 local random = Random.new()
 local resultRemote: RemoteEvent
 local started = false
 
--- Сколько алмазов в сундуке после ночи night и золотой ли он. Только сервер.
+-- Сколько опыта и алмазов в сундуке после ночи night и золотой ли он. Только сервер.
 local function roll(night: number): Chest
 	local n = math.max(1, math.floor(night))
-	local high = math.min(Settings.Max, Settings.HighStart + Settings.HighPerNight * (n - 1))
-	local low = math.min(high, math.max(Settings.Min, Settings.LowStart + Settings.LowPerNight * (n - 1)))
-	local amount = random:NextInteger(low, high)
+	local low = math.min(Settings.XpMax, Settings.XpLow + Settings.XpPerNight * (n - 1))
+	local high = math.min(Settings.XpMax, math.max(low, Settings.XpHigh + Settings.XpPerNight * (n - 1)))
+	local xp = random:NextInteger(low, high)
 	local gold = random:NextNumber() < Settings.GoldChance
+	local diamonds = 0
 	if gold then
-		amount *= Settings.GoldMultiplier
+		xp *= Settings.GoldXpMultiplier
+		diamonds = Settings.GoldDiamonds
+	elseif random:NextNumber() < Settings.DiamondChance then
+		diamonds = Settings.DiamondAmount
 	end
-	return { amount = amount, gold = gold }
+	return { diamonds = diamonds, xp = xp, gold = gold }
 end
 
--- Отдать сундук: алмазы в профиль. shown — игрок нажал (ему ответ для анимации).
+-- Отдать сундук: опыт и алмазы в профиль. shown — игрок нажал (ему ответ для анимации).
 local function give(player: Player, shown: boolean)
 	local chest = pending[player]
 	if not chest then
 		return
 	end
 	pending[player] = nil
-	ProfileStore.addDiamonds(player, chest.amount)
+	if chest.xp > 0 then
+		ProgressService.addXp(player, chest.xp)
+	end
+	if chest.diamonds > 0 then
+		ProfileStore.addDiamonds(player, chest.diamonds)
+	end
 	if shown and player.Parent then
-		resultRemote:FireClient(player, chest.amount, chest.gold)
+		resultRemote:FireClient(player, chest.diamonds, chest.gold, chest.xp)
 	end
 end
 

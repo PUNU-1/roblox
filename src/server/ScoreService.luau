@@ -1,9 +1,9 @@
 -- Счёт ночи: кто сколько поймал, деньги, лучший охранник, данные для экрана итога.
 -- Деньги (решение 68): билеты туристов делятся поровну, арест — $5 сразу тому, кто арестовал,
 -- за пережитую ночь денег нет. Деньги живут только в атрибуте Player.Money и обнуляются в начале забега.
--- Алмазы 💎 (этап 4, блок 1): в итоге каждой ночи +10 за пережитую ночь (тем, кто на смене) и +1 за каждый свой
--- арест (Config.Diamonds). Они не обнуляются — ProfileStore сразу сохраняет их навсегда.
--- Этап 6, блок H2: в команде есть друг по Roblox — алмазы за ночь +25 % (FriendService, дружба проверяется заранее).
+-- Алмазы 💎 (этап 4, блок 1; этап 9, S1): в итоге каждой пережитой ночи +1 (тем, кто на смене, Config.Diamonds).
+-- Они не обнуляются — ProfileStore сразу сохраняет их навсегда.
+-- Этап 9, S1: в команде есть друг по Roblox 3 и больше пережитых ночей — +1 💎 за забег (FriendService).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +25,8 @@ local spawnedTotal = 0
 local incomePool = 0 -- остаток дохода, который ещё не поделился поровну
 local dayTickets = 0
 local diamondsRun: { [number]: number } = {} -- сколько алмазов каждый получил за этот забег
+local friendNights: { [number]: number } = {} -- сколько ночей забега пережил с другом по Roblox
+local friendBonusPaid: { [number]: boolean } = {} -- бонус за друга за этот забег уже выдан
 
 export type Results = {
 	survived: boolean,
@@ -62,6 +64,8 @@ function ScoreService.beginRun(participants: { Player })
 	end
 	incomePool = 0
 	table.clear(diamondsRun)
+	table.clear(friendNights)
+	table.clear(friendBonusPaid)
 	ProgressService.runStarted(participants) -- забеги для достижения Night Owl (этап 6, блок H1)
 end
 
@@ -171,10 +175,14 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 		local award = 0
 		if player and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
 			award = caught * Config.Diamonds.PerArrest + (if survived then Config.Diamonds.PerNight else 0)
-			if award > 0 and FriendService.hasFriendIn(player, team) then
-				local bonus = math.ceil(award * Config.Diamonds.FriendsBonus)
-				award += bonus
-				friendsBonus[key] = bonus
+			if survived and FriendService.hasFriendIn(player, team) then
+				friendNights[userId] = (friendNights[userId] or 0) + 1
+				if friendNights[userId] >= Config.Diamonds.FriendsMinNights and not friendBonusPaid[userId] then
+					friendBonusPaid[userId] = true
+					local bonus = Config.Diamonds.FriendsBonus
+					award += bonus
+					friendsBonus[key] = bonus
+				end
 			end
 			if award > 0 then
 				ProfileStore.addDiamonds(player, award)

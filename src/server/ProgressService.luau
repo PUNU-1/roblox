@@ -319,6 +319,17 @@ function ProgressService.cameraRepaired(player: Player)
 	send(player, delta)
 end
 
+-- Опыт из внешнего источника (сундук после ночи и т.п.).
+function ProgressService.addXp(player: Player, xp: number)
+	local amount = math.max(0, math.floor(xp))
+	if amount <= 0 or not player.Parent then
+		return
+	end
+	local delta = Progress.newDelta()
+	delta.xp = amount
+	send(player, delta)
+end
+
 -- Забег кончился (GAME OVER): личный рекорд — больше всего ночей за забег (этап 6, блок H2).
 -- Возвращает userId (строкой) -> рекорд ДО этого забега (для «1 night to beat your record!»).
 function ProgressService.runEnded(players: { Player }, nights: number): { [string]: number }
