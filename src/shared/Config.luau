@@ -1971,6 +1971,45 @@ local Config = {
 			Gap = 1, -- над верхним краем рамы
 			MaxDistance = 120, -- дальше не видно (камеры ближе)
 		},
+		-- этап 7, L3: эффекты ареста, денег, лазера и попаданий
+		LowGraphicsParticleScale = 0.5, -- при SettingLowGraphics = true частиц в 2 раза меньше
+		ArrestFx = {
+			StarCount = 12,
+			StarSpeed = 10,
+			StarLifetime = 0.55,
+			StarColor = Color3.fromHex("FFD23F"),
+			FlashColor = Color3.fromHex("FFF5C0"),
+			FlashSize = 3.2,
+			FlashSeconds = 0.25,
+		},
+		LaserSparks = {
+			Count = 16,
+			Speed = 14,
+			Lifetime = 0.35,
+			ColorStart = Color3.fromHex("FF6B6B"),
+			ColorEnd = Color3.fromHex("FFE066"),
+			FlashSize = 1.6,
+			FlashSeconds = 0.16,
+		},
+		HitSparks = {
+			BulletCount = 8,
+			WallCount = 7,
+			TaserCount = 10,
+			BulletColorStart = Color3.fromHex("FFF7D6"),
+			BulletColorEnd = Color3.fromHex("FFD23F"),
+			WallColorStart = Color3.fromHex("FFE7A0"),
+			WallColorEnd = Color3.fromHex("FF9A3C"),
+			TaserColorEnd = Color3.fromHex("FFFFFF"),
+		},
+		CoinPop = {
+			MinCount = 3,
+			MaxCount = 5,
+			Seconds = 0.55,
+			SpreadX = 42,
+			RiseY = 26,
+			DropY = 34,
+			Size = 12,
+		},
 	},
 
 	Transitions = { -- красивые экранные переходы (этап 6, блок J2, клиент)

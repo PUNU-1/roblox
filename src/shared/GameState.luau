@@ -178,6 +178,7 @@ GameState.ThiefAttr = {
 	RobberRole = "RobberRole", -- string, "Gunner" | "Grabber"
 	Surrendered = "Surrendered", -- boolean, сдался полиции: руки вверх
 	CarrySmall = "CarrySmall", -- boolean?, несёт маленький экспонат под мышкой (иначе — над головой)
+	ArrestedBy = "ArrestedBy", -- number?, UserId охранника, который арестовал (этап 7, L3: только он видит «+$...»)
 }
 
 -- Залы музея. Главный (центр, коридоры, входные холлы) открыт всегда,
