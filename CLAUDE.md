@@ -452,7 +452,7 @@
 - [x] S5: классы Медик, Разведчик, Детектив, Хранитель
 - [x] S6: пригласить друзей (INVITE) с наградой
 - [x] S7: скины за алмазы
-- [ ] S8: покупки за Robux (без случайных наград)
+- [x] S8: покупки за Robux (без случайных наград)
 - [ ] S9: престиж
 - [ ] S10: событие недели
 - [ ] S11: босс-ночь (каждая 10-я)
@@ -686,3 +686,15 @@ src/
    - `sh scripts/check.sh` (должны пройти музей и хаб с `analyze exit: 0`);
    - `rojo build hub.project.json -o Hub.rbxl` и при необходимости `rojo build default.project.json -o NightMuseum.rbxl`.
 3. Открой собранный `Hub.rbxl` в Roblox Studio и опубликуй место хаба (`File → Publish to Roblox`). После публикации игроки смогут вводить новый код в кнопке `CODES`.
+
+## Как настроить покупки за Robux (STORE)
+
+1. Открой Creator Hub (`create.roblox.com`), выбери игру и перейди в **Monetization → Developer Products → Create a Developer Product**.
+2. Создай нужные товары (без случайных наград) и задай им цены в Robux:
+   - 3 набора алмазов: `10 Diamonds`, `50 Diamonds`, `150 Diamonds`;
+   - 8 мгновенных разблокировок платных классов (по одному товару на класс): `Operator`, `Medic`, `Technician`, `Scout`, `DogHandler`, `Assault`, `Detective`, `Keeper` (`Patrol` бесплатный — товар для него не нужен).
+3. Скопируй **Product ID** каждого созданного товара и впиши в `src/shared/Config.luau` в таблицу `RobuxProducts`:
+   - наборы алмазов: `RobuxProducts.Diamonds.Pack10.ProductId`, `Pack50.ProductId`, `Pack150.ProductId`;
+   - классы сразу: `RobuxProducts.Classes.Operator`, `Medic`, `Technician`, `Scout`, `DogHandler`, `Assault`, `Detective`, `Keeper`.
+   - Любой товар с `ProductId = 0` скрыт. Пока все номера равны `0`, окно `STORE` и ларёк на площади показывают `COMING SOON`.
+4. Проверь сборку `sh scripts/check.sh`, пересобери `Hub.rbxl` и `NightMuseum.rbxl` и опубликуй **оба места** в Roblox Studio (обработчик `MarketplaceService.ProcessReceipt` в `ProfileStore` работает и в хабе, и в музее).
