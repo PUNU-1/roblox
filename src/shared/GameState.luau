@@ -415,6 +415,12 @@ GameState.PlayerAttr = {
 	SettingEffects = "SettingEffects", -- number, громкость эффектов 0..1
 	SettingSensitivity = "SettingSensitivity", -- number, чувствительность камеры 0.3..2.0
 	SettingLowGraphics = "SettingLowGraphics", -- boolean, низкое качество графики
+	-- этап 9, S7: скины за алмазы (пишет ProfileStore; сохраняются навсегда)
+	OwnedSkins = "OwnedSkins", -- string, "Uniform:Navy,Uniform:Black,Badge:Star"
+	SkinUniform = "SkinUniform", -- string, выбранный цвет формы ("Navy" | "Black" | "Red" | "Green" | "Gold")
+	SkinFlashlight = "SkinFlashlight", -- string, выбранный цвет луча фонарика ("Warm" | "White" | "Blue" | "Green" | "Purple")
+	SkinBadge = "SkinBadge", -- string, выбранный значок на груди ("" | "Star" | "Shield" | "Crown")
+	SkinHandcuffs = "SkinHandcuffs", -- string, выбранные наручники ("Silver" | "Gold" | "Neon")
 }
 
 -- Профиль игрока (этап 4, блок 1): загружен ли он из DataStore.
@@ -476,6 +482,85 @@ end
 -- Алмазы игрока (атрибут профиля).
 function GameState.diamondsOf(player: Player): number
 	return tonumber(player:GetAttribute(GameState.PlayerAttr.Diamonds)) or 0
+end
+
+local SKIN_ATTRS: { [string]: string } = {
+	Uniform = GameState.PlayerAttr.SkinUniform,
+	Flashlight = GameState.PlayerAttr.SkinFlashlight,
+	Badge = GameState.PlayerAttr.SkinBadge,
+	Handcuffs = GameState.PlayerAttr.SkinHandcuffs,
+}
+
+function GameState.skinAttrName(category: any): string?
+	if typeof(category) ~= "string" then
+		return nil
+	end
+	return SKIN_ATTRS[category]
+end
+
+function GameState.skinCategoryInfo(category: any): { [string]: any }?
+	if typeof(category) ~= "string" or not SKIN_ATTRS[category] then
+		return nil
+	end
+	local info = (Config.Skins :: any)[category]
+	return if typeof(info) == "table" then info else nil
+end
+
+function GameState.skinInfo(category: any, skinId: any): { [string]: any }?
+	local cat = GameState.skinCategoryInfo(category)
+	if not cat or typeof(skinId) ~= "string" then
+		return nil
+	end
+	local item = cat.Items and cat.Items[skinId]
+	return if typeof(item) == "table" then item else nil
+end
+
+function GameState.skinPrice(category: any, skinId: any): number
+	local info = GameState.skinInfo(category, skinId)
+	return if info then math.max(0, tonumber(info.Price) or 0) else 0
+end
+
+function GameState.ownsSkin(player: Player, category: any, skinId: any): boolean
+	if not GameState.skinInfo(category, skinId) then
+		return false
+	end
+	if GameState.skinPrice(category, skinId) <= 0 then
+		return true
+	end
+	local owned = player:GetAttribute(GameState.PlayerAttr.OwnedSkins)
+	if typeof(owned) ~= "string" then
+		return false
+	end
+	local target = tostring(category) .. ":" .. tostring(skinId)
+	for entry in string.gmatch(owned, "[^,]+") do
+		if entry == target then
+			return true
+		end
+	end
+	return false
+end
+
+function GameState.equippedSkin(player: Player?, category: any): string
+	local cat = GameState.skinCategoryInfo(category)
+	local fallback = if cat and typeof(cat.Default) == "string" then cat.Default else ""
+	if not player then
+		return fallback
+	end
+	local attrName = GameState.skinAttrName(category)
+	if not attrName then
+		return fallback
+	end
+	local value = player:GetAttribute(attrName)
+	if typeof(value) ~= "string" then
+		return fallback
+	end
+	if value == "" and cat and cat.AllowUnequip then
+		return ""
+	end
+	if GameState.skinInfo(category, value) then
+		return value
+	end
+	return fallback
 end
 
 -- Патронов в магазине и в запасе у оружия (Pistol, Rifle, Shotgun).

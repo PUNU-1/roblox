@@ -43,6 +43,9 @@ local NAMES: { [string]: string } = {
 	SaveSettings = "SaveSettings", -- (music: number, effects: number, sensitivity: number, lowGraphics: boolean)
 	-- этап 9, S4: промокоды в хабе
 	RedeemCode = "RedeemCode", -- (code: string) ввести промокод; сервер проверяет длину, частоту, срок и профиль
+	-- этап 9, S7: скины за алмазы в хабе
+	BuySkin = "BuySkin", -- (category: string, skinId: string) купить скин за алмазы; сервер проверяет цену, баланс и профиль
+	EquipSkin = "EquipSkin", -- (category: string, skinId: string) надеть купленный скин (или "" для снятия значка)
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
@@ -55,6 +58,7 @@ local NAMES: { [string]: string } = {
 	ShopReply = "ShopReply", -- (kind: string, category: string, id: string, text: string) ответ на ShopBuy, kind — GameState.ShopReply
 	GiftResult = "GiftResult", -- (ok: boolean, reward: number, day: number, message: string) ответ на ClaimGift
 	CodeResult = "CodeResult", -- (ok: boolean, reward: number, message: string) ответ на RedeemCode
+	SkinResult = "SkinResult", -- (ok: boolean, action: string, category: string, skinId: string, message: string) ответ на BuySkin / EquipSkin
 	HitConfirm = "HitConfirm", -- (kind: string) стрелку: попал ("hit"), в голову ("head"), грабитель упал ("ko"), шокер ("stun")
 	-- этап 6, блок H1: прогресс (хаб и музей). kind: "LevelUp" (level, rank: string — "" если звание прежнее, diamonds),
 	-- "Quest" (text, reward), "Badge" (title), "Newbie" (diamonds, freeTries), "TrialOver" (className, price);

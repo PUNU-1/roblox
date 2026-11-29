@@ -1393,6 +1393,122 @@ local Config = {
 		Legs = Color3.fromHex("2A2F3A"),
 	},
 
+	-- Скины за алмазы (этап 9, S7, решение 110): цвет формы, луч фонарика, значок на груди, наручники.
+	-- Цены 5–30 💎, Gold и Crown — дороже; базовые (Navy, Warm, Silver) бесплатны.
+	Skins = {
+		Cooldown = 0.4, -- защита от спама при покупке / надевании
+		CategoryOrder = { "Uniform", "Flashlight", "Badge", "Handcuffs" },
+		Uniform = {
+			Title = "UNIFORM",
+			Default = "Navy",
+			AllowUnequip = false,
+			Order = { "Navy", "Black", "Red", "Green", "Gold" },
+			Items = {
+				Navy = {
+					Title = "Navy",
+					Price = 0,
+					Torso = Color3.fromHex("1E2A44"),
+					TorsoDark = Color3.fromHex("141C30"),
+					Arms = Color3.fromHex("1E2A44"),
+					Legs = Color3.fromHex("2A2F3A"),
+					Trim = Color3.fromHex("F5C542"),
+				},
+				Black = {
+					Title = "Black",
+					Price = 10,
+					Torso = Color3.fromHex("1C1F26"),
+					TorsoDark = Color3.fromHex("101217"),
+					Arms = Color3.fromHex("1C1F26"),
+					Legs = Color3.fromHex("14161B"),
+					Trim = Color3.fromHex("D6DCE4"),
+				},
+				Red = {
+					Title = "Red",
+					Price = 15,
+					Torso = Color3.fromHex("6E1F28"),
+					TorsoDark = Color3.fromHex("4A1219"),
+					Arms = Color3.fromHex("6E1F28"),
+					Legs = Color3.fromHex("231A1D"),
+					Trim = Color3.fromHex("F5C542"),
+				},
+				Green = {
+					Title = "Green",
+					Price = 15,
+					Torso = Color3.fromHex("1F4E37"),
+					TorsoDark = Color3.fromHex("133324"),
+					Arms = Color3.fromHex("1F4E37"),
+					Legs = Color3.fromHex("1C2922"),
+					Trim = Color3.fromHex("F5C542"),
+				},
+				Gold = {
+					Title = "Gold",
+					Price = 25,
+					Torso = Color3.fromHex("C99A2E"),
+					TorsoDark = Color3.fromHex("8C6717"),
+					Arms = Color3.fromHex("C99A2E"),
+					Legs = Color3.fromHex("262118"),
+					Trim = Color3.fromHex("FFF0A8"),
+				},
+			},
+		},
+		Flashlight = {
+			Title = "FLASHLIGHT",
+			Default = "Warm",
+			AllowUnequip = false,
+			Order = { "Warm", "White", "Blue", "Green", "Purple" },
+			Items = {
+				Warm = { Title = "Warm", Price = 0, Color = Color3.fromRGB(255, 244, 214) },
+				White = { Title = "White", Price = 5, Color = Color3.fromRGB(245, 250, 255) },
+				Blue = { Title = "Blue", Price = 10, Color = Color3.fromRGB(115, 200, 255) },
+				Green = { Title = "Green", Price = 10, Color = Color3.fromRGB(120, 255, 165) },
+				Purple = { Title = "Purple", Price = 15, Color = Color3.fromRGB(195, 130, 255) },
+			},
+		},
+		Badge = {
+			Title = "BADGE",
+			Default = "",
+			AllowUnequip = true, -- можно снять и вернуться к стандартному значку охраны
+			Order = { "Star", "Shield", "Crown" },
+			Items = {
+				Star = { Title = "Star", Price = 10, Color = Color3.fromHex("FFE066"), Accent = Color3.fromHex("3BC6C1") },
+				Shield = { Title = "Shield", Price = 15, Color = Color3.fromHex("4FC3F7"), Accent = Color3.fromHex("F5C542") },
+				Crown = { Title = "Crown", Price = 30, Color = Color3.fromHex("FFD23F"), Accent = Color3.fromHex("E63946") },
+			},
+		},
+		Handcuffs = {
+			Title = "HANDCUFFS",
+			Default = "Silver",
+			AllowUnequip = false,
+			Order = { "Silver", "Gold", "Neon" },
+			Items = {
+				Silver = {
+					Title = "Silver",
+					Price = 0,
+					Color = Color3.fromHex("C9CED6"),
+					Accent = Color3.fromHex("2A2D33"),
+					Material = Enum.Material.Metal,
+					Reflectance = 0.25,
+				},
+				Gold = {
+					Title = "Gold",
+					Price = 25,
+					Color = Color3.fromHex("F5C542"),
+					Accent = Color3.fromHex("7A5B12"),
+					Material = Enum.Material.Metal,
+					Reflectance = 0.4,
+				},
+				Neon = {
+					Title = "Neon",
+					Price = 20,
+					Color = Color3.fromHex("4AF2FF"),
+					Accent = Color3.fromHex("183B4A"),
+					Material = Enum.Material.Neon,
+					Reflectance = 0,
+				},
+			},
+		},
+	},
+
 	-- Звуки. ВСЕ ВРЕМЕННЫЕ: подобрал Claude из открытой библиотеки Roblox (ProSoundEffects, DistrokidOfficial),
 	-- владелец и друг заменят на свои (GEMINI.md, задание 18). Номер вставляется как "rbxassetid://НОМЕР".
 	-- Пустая строка "" — звука нет.
