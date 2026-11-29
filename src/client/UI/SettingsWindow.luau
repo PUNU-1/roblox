@@ -22,6 +22,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local PixelIcon = require(script.Parent:WaitForChild("PixelIcon"))
 local PixelButton = require(script.Parent:WaitForChild("PixelButton"))
 local PixelWindow = require(script.Parent:WaitForChild("PixelWindow"))
+local InvitePrompt = require(script.Parent:WaitForChild("InvitePrompt"))
 
 local SettingsCfg = Config.Settings
 local PlayerAttr = GameState.PlayerAttr
@@ -474,11 +475,45 @@ local tutorialBtn = createToggleRow(5, "TUTORIAL", function()
 	Remotes.get(Remotes.Names.SetTutorial):FireServer(off)
 end)
 
-Theme.pixelLabel({
+local DEFAULT_FOOTER = "SAVED TO YOUR PROFILE  |  LOW GRAPHICS BOOSTS FPS"
+local footerToken = 0
+local footerLabel: TextLabel
+
+local function showInviteFeedback(text: string)
+	footerToken += 1
+	local token = footerToken
+	footerLabel.Text = text
+	footerLabel.TextColor3 = Colors.Red
+	task.delay(3, function()
+		if footerToken == token then
+			footerLabel.Text = DEFAULT_FOOTER
+			footerLabel.TextColor3 = Colors.Gray
+		end
+	end)
+end
+
+local inviteRow = createRow(6, "INVITE FRIENDS")
+PixelButton.text({
+	name = "Invite",
+	text = "INVITE",
+	color = Colors.Green,
+	textSize = 12,
+	cell = 2,
+	anchor = Vector2.new(1, 0.5),
+	position = UDim2.new(1, -14, 0.5, 0),
+	size = UDim2.fromOffset(186, 38),
+	zIndex = 5,
+	parent = inviteRow,
+	onActivated = function()
+		InvitePrompt.open(showInviteFeedback, window.close)
+	end,
+})
+
+footerLabel = Theme.pixelLabel({
 	Name = "Footer",
-	Position = UDim2.fromOffset(10, 8 + 5 * (ROW_H + ROW_GAP)),
+	Position = UDim2.fromOffset(10, 8 + 6 * (ROW_H + ROW_GAP)),
 	Size = UDim2.fromOffset(ROW_W, 24),
-	Text = "SAVED TO YOUR PROFILE  |  LOW GRAPHICS BOOSTS FPS",
+	Text = DEFAULT_FOOTER,
 	TextColor3 = Colors.Gray,
 	ZIndex = 4,
 	Parent = content,

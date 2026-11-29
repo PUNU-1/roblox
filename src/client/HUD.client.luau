@@ -23,6 +23,7 @@ local MvpShowcase = require(script.Parent:WaitForChild("UI"):WaitForChild("MvpSh
 local SettingsWindow = require(script.Parent:WaitForChild("UI"):WaitForChild("SettingsWindow"))
 local MobileMenu = require(script.Parent:WaitForChild("UI"):WaitForChild("MobileMenu"))
 local Mobile = require(script.Parent:WaitForChild("UI"):WaitForChild("Mobile"))
+local InvitePrompt = require(script.Parent:WaitForChild("UI"):WaitForChild("InvitePrompt"))
 
 local Phase = GameState.Phase
 local Attr = GameState.Attr
@@ -33,9 +34,10 @@ local localPlayer = Players.LocalPlayer
 local gui = Theme.screenGui("HUD", 1)
 SettingsWindow.start() -- применяем сохранённые настройки сразу при входе (этап 6, блок J1)
 
----------------------------------------------------------------- кнопка настроек (рядом с SHOP / STATS)
+---------------------------------------------------------------- кнопки настроек и приглашения (рядом с SHOP / STATS)
 
 local settingsGui = Theme.screenGui("SettingsHud", 5)
+local showBanner: (text: string, kind: string?) -> ()
 local function canOpenSettings(): boolean
 	if GameState.phase() == Phase.Results then
 		return false
@@ -66,9 +68,27 @@ local settingsButton = PixelButton.new({
 })
 settingsButton.root.AnchorPoint = Vector2.new(1, 0)
 settingsButton.root.Position = UDim2.new(1, -12, 0, 62)
+
+local inviteButton = PixelButton.new({
+	icon = "Invite",
+	label = "INVITE",
+	key = Config.Invite.KeyLabel,
+	cell = Config.PixelUI.HudCell,
+	name = "InviteButton",
+	parent = settingsGui,
+	onActivated = function()
+		if canOpenSettings() then
+			InvitePrompt.open(showBanner)
+		end
+	end,
+})
+inviteButton.root.AnchorPoint = Vector2.new(1, 0)
+inviteButton.root.Position = UDim2.new(1, -(12 + settingsButton.width() + Config.Settings.ButtonGap), 0, 62)
+
 if Theme.touchOnly() then
-	-- Телефон (этап 8, блок Q): SETTINGS — в «Меню»; видна ли — по settingsButton.root.Visible, кнопка не на экране
+	-- Телефон (этап 8, блок Q): SETTINGS и INVITE — в «Меню»; видны ли — по root.Visible, кнопки не на экране
 	settingsButton.root.Parent = nil
+	inviteButton.root.Parent = nil
 	MobileMenu.add({
 		id = "Settings",
 		icon = "Settings",
@@ -85,18 +105,34 @@ if Theme.touchOnly() then
 			end
 		end,
 	})
+	MobileMenu.add({
+		id = "Invite",
+		icon = "Invite",
+		label = "INVITE",
+		order = 9,
+		visible = function()
+			return inviteButton.root.Visible
+		end,
+		onActivated = function()
+			if canOpenSettings() then
+				InvitePrompt.open(showBanner)
+			end
+		end,
+	})
 end
 
 local function updateSettingsButton()
 	local phase = GameState.phase()
 	local allowed = canOpenSettings()
 	settingsButton.root.Visible = allowed
+	inviteButton.root.Visible = allowed
 	if allowed then
 		local onShift = localPlayer:GetAttribute(PlayerAttr.InRound) == true
 		local statsVisible = phase == Phase.Day or phase == Phase.Night
 		local slot = (if onShift then 1 else 0) + (if statsVisible then 1 else 0)
-		local rightOffset = 12 + slot * (settingsButton.width() + Config.Settings.ButtonGap)
-		settingsButton.root.Position = UDim2.new(1, -rightOffset, 0, 62)
+		local step = settingsButton.width() + Config.Settings.ButtonGap
+		settingsButton.root.Position = UDim2.new(1, -(12 + slot * step), 0, 62)
+		inviteButton.root.Position = UDim2.new(1, -(12 + (slot + 1) * step), 0, 62)
 	elseif SettingsWindow.isOpen() then
 		SettingsWindow.close()
 	end
@@ -117,6 +153,8 @@ local settingsConns: { RBXScriptConnection } = {
 			elseif canOpenSettings() then
 				SettingsWindow.open()
 			end
+		elseif input.KeyCode == Config.Invite.Key and canOpenSettings() then
+			InvitePrompt.open(showBanner)
 		end
 	end),
 }
@@ -167,7 +205,7 @@ local banner = Theme.label({
 Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 3, Parent = banner })
 local bannerToken = 0
 
-local function showBanner(text: string, kind: string?)
+showBanner = function(text: string, kind: string?)
 	bannerToken += 1
 	local token = bannerToken
 	banner.Text = text

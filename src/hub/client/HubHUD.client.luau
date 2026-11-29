@@ -40,6 +40,7 @@ local ProgressFx = require(UI:WaitForChild("ProgressFx"))
 local GoalBar = require(UI:WaitForChild("GoalBar"))
 local SettingsWindow = require(UI:WaitForChild("SettingsWindow"))
 local MobileMenu = require(UI:WaitForChild("MobileMenu"))
+local InvitePrompt = require(UI:WaitForChild("InvitePrompt"))
 
 local PadAttr = GameState.PadAttr
 local PadState = GameState.PadState
@@ -347,6 +348,16 @@ local ITEMS: { MenuItem } = {
 		action = function()
 			closeEmotesPanel()
 			Codes.toggle()
+		end,
+	},
+	{
+		icon = "Invite",
+		label = "INVITE",
+		action = function()
+			if not launching() then
+				closeEmotesPanel()
+				InvitePrompt.open(showBanner)
+			end
 		end,
 	},
 	{

@@ -448,7 +448,7 @@ local Config = {
 		KeyLabel = "M",
 		ButtonGap = 6, -- отступ кнопки настроек в музее от SHOP / STATS
 		WindowWidth = 560,
-		WindowHeight = 466, -- 6 строк (включая INVITE FRIENDS, этап 9 S6)
+		WindowHeight = 472, -- 6 строк (включая INVITE FRIENDS, этап 9 S6)
 	},
 
 	Lobby = { -- круг START SHIFT в комнате охраны (блок B1): встал в круг — ты в команде

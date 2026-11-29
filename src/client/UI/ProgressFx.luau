@@ -293,6 +293,17 @@ function ProgressFx.start()
 				text = ("GET IT FOREVER IN THE LOBBY CLASS SHOP - %d"):format(price),
 				diamonds = nil,
 			})
+		elseif kind == "InviteReward" then
+			local diamonds = if typeof(a) == "number" then a else 0
+			if diamonds > 0 then
+				pushStrip({
+					icon = "Invite",
+					title = ("FRIEND INVITED! +%d"):format(diamonds),
+					titleColor = Colors.Diamond,
+					text = "YOUR FRIEND JOINED THE GAME FOR THE FIRST TIME",
+					diamonds = diamonds,
+				})
+			end
 		end
 	end)
 end

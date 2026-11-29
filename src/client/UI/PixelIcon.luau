@@ -1035,6 +1035,29 @@ Icons.Keeper = {
 	palette = { K = OUTLINE, s = "6B7A90", d = "364152", Y = GOLD },
 }
 
+-- Этап 9, задание S6: кнопка INVITE — человечек с зелёным плюсом
+Icons.Invite = {
+	rows = {
+		"................",
+		"................",
+		"...KKKK.........",
+		"..KssssK...KKK..",
+		"..KssssK...KgK..",
+		"..KssssK.KKKgKKK",
+		"...KKKK..KgggggK",
+		"..KKKKKK.KKKgKKK",
+		".KbbbbbbK..KgK..",
+		"KbbbbbbbbK.KKK..",
+		"KbbbbbbbbK......",
+		"KbbbbbbbbK......",
+		"KKKKKKKKKK......",
+		"................",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, s = "F5C9A0", b = "3BC6C1", g = "3FB56B" },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon
