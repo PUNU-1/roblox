@@ -31,6 +31,7 @@ local PixelWindow = require(UI:WaitForChild("PixelWindow"))
 local ClassShop = require(script.Parent:WaitForChild("ClassShop"))
 local ClassesWindow = require(script.Parent:WaitForChild("ClassesWindow"))
 local SkinsWindow = require(script.Parent:WaitForChild("SkinsWindow"))
+local StoreWindow = require(script.Parent:WaitForChild("StoreWindow"))
 local HowToPlay = require(script.Parent:WaitForChild("HowToPlay"))
 local Gifts = require(script.Parent:WaitForChild("Gifts"))
 local Codes = require(script.Parent:WaitForChild("Codes"))
@@ -339,10 +340,18 @@ local function openSkins()
 	end
 end
 
+local function openStore()
+	if not launching() then
+		closeEmotesPanel()
+		StoreWindow.toggle()
+	end
+end
+
 local ITEMS: { MenuItem } = {
 	{ icon = "Shop", label = "SHOP", key = "B", action = openShop },
 	{ icon = "Classes", label = "CLASSES", key = "C", action = openClasses },
 	{ icon = "Skins", label = "SKINS", action = openSkins },
+	{ icon = "Store", label = "STORE", action = openStore },
 	{
 		icon = "Gift",
 		label = "GIFTS",

@@ -975,10 +975,11 @@ local function buildVendorStalls(kit: Kit, map: Folder)
 	stallsFolder.Name = MapSchema.Stalls
 	stallsFolder.Parent = map
 
+	local storeHasProducts = GameState.hasActiveRobuxProducts()
 	local specs: { StallSpec } = {
 		{ kind = "Classes", title = "CLASSES", sub = "PICK & UNLOCK", soon = false, accent = GOLD_BRIGHT, shirt = hex("243B6B"), skin = Color3.fromRGB(235, 195, 160), x = 31 },
 		{ kind = "Skins", title = "SKINS", sub = "UNIFORMS & GEAR", soon = false, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 41 },
-		{ kind = "Store", title = "STORE", sub = "SOON", soon = true, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 51 },
+		{ kind = "Store", title = "STORE", sub = if storeHasProducts then "ROBUX STORE" else "SOON", soon = not storeHasProducts, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 51 },
 	}
 
 	for _, spec in specs do
@@ -1010,7 +1011,7 @@ local function buildVendorStalls(kit: Kit, map: Folder)
 		light.Color = WINDOW_WARM
 		light.Parent = counter
 
-		local actionLabel = if spec.soon then "Info" elseif spec.kind == "Skins" then "Open skins" else "Open classes"
+		local actionLabel = if spec.kind == "Skins" then "Open skins" elseif spec.kind == "Store" then "Open store" else "Open classes"
 		makeWorldPrompt(counter, "StallPrompt", actionLabel, spec.title)
 		buildVendorNpc(stall, spec, cf * CFrame.new(0, 0.25, 0.8))
 

@@ -1,6 +1,6 @@
 -- Интерактив площади хаба (этап 9, S3):
 --  • Сундук ежедневного подарка и доска ежедневных заданий: подошёл или нажал F — открылись GIFTS / QUESTS.
---  • 3 ларька с продавцами: CLASSES открывает окно классов, SKINS / STORE показывают «COMING SOON!».
+--  • 3 ларька с продавцами: CLASSES открывает окно классов, SKINS открывает скины, STORE открывает магазин Robux.
 --  • Продавцы (VendorNpc) стоят за прилавком и машут рукой (учитывается SettingLowGraphics).
 
 local Players = game:GetService("Players")
@@ -16,11 +16,11 @@ local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Client = script.Parent
 local ClassesWindow = require(Client:WaitForChild("ClassesWindow"))
 local SkinsWindow = require(Client:WaitForChild("SkinsWindow"))
+local StoreWindow = require(Client:WaitForChild("StoreWindow"))
 local Gifts = require(Client:WaitForChild("Gifts"))
 local Quests = require(Client:WaitForChild("Quests"))
 local UI = Client:WaitForChild("UI")
 local PixelWindow = require(UI:WaitForChild("PixelWindow"))
-local Theme = require(UI:WaitForChild("Theme"))
 
 local PlayerAttr = GameState.PlayerAttr
 local PadAttr = GameState.PadAttr
@@ -44,28 +44,6 @@ local function isLaunching(): boolean
 	end
 	local pad = padsFolder:FindFirstChild(MapSchema.TeamPadPrefix .. index)
 	return pad ~= nil and pad:GetAttribute(PadAttr.State) == PadState.Launching
-end
-
----------------------------------------------------------------- окно «Coming soon!» для SKINS / STORE
-
-local soonWindow = PixelWindow.new({ name = "StallSoon", title = "COMING SOON!", width = 480, height = 220 })
-local soonText = Theme.pixelLabel({
-	Name = "Text",
-	Position = UDim2.fromOffset(16, 12),
-	Size = UDim2.new(1, -32, 1, -24),
-	TextColor3 = Theme.Colors.Marble,
-	TextWrapped = true,
-	ZIndex = 3,
-	Parent = soonWindow.content,
-}, 12, 2)
-
-local function openSoon(title: string, message: string)
-	if isLaunching() then
-		return
-	end
-	soonWindow.setTitle(title)
-	soonText.Text = message
-	soonWindow.open()
 end
 
 ---------------------------------------------------------------- сундук подарка и доска заданий (подошёл / F)
@@ -168,7 +146,7 @@ local function wireStall(stall: Instance, index: number)
 			elseif kind == "Skins" then
 				SkinsWindow.open()
 			elseif kind == "Store" then
-				openSoon("STORE - SOON", "Diamond packs and instant class unlocks are coming soon!")
+				StoreWindow.open()
 			end
 		end))
 	end

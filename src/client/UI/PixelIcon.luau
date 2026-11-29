@@ -1081,6 +1081,29 @@ Icons.Skins = {
 	palette = { K = OUTLINE, b = "3BC6C1", h = "8DF2EE", Y = GOLD },
 }
 
+-- Этап 9, задание S8: кнопка STORE — ларёк с зелёным навесом и алмазом на витрине
+Icons.Store = {
+	rows = {
+		"................",
+		"..KKKKKKKKKKKK..",
+		".KggggggggggggK.",
+		".KgwggwggwggwgK.",
+		".KKKKKKKKKKKKKK.",
+		"..KddddddddddK..",
+		"..KdKKKKKKKKdK..",
+		"..KdKhhccchKdK..",
+		"..KdKccccccKdK..",
+		"..KdKddccddKdK..",
+		"..KdKddddddKdK..",
+		"..KdKKKKKKKKdK..",
+		"..KddddddddddK..",
+		".KKKKKKKKKKKKKK.",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, g = "3FB56B", w = WHITE, d = "F2C14E", h = "BDF4FF", c = "6FE3FF" },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon
