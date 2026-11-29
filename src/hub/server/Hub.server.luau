@@ -216,3 +216,64 @@ Remotes.get(Remotes.Names.SetRole).OnServerEvent:Connect(function(player, role)
 	end
 	player:SetAttribute(PlayerAttr.Role, role)
 end)
+
+-- Скины за алмазы (этап 9, S7): покупка и надевание. Сервер проверяет категорию, скин, частоту,
+-- цену и владение в ProfileStore (UpdateAsync). Один запрос на игрока за раз. Ответ — SkinResult.
+local skinResultRemote = Remotes.get(Remotes.Names.SkinResult)
+local skinBusy: { [Player]: boolean } = {}
+local lastSkinAt: { [Player]: number } = {}
+
+local function skinRateOk(player: Player): boolean
+	if skinBusy[player] then
+		return false
+	end
+	local now = os.clock()
+	if lastSkinAt[player] and now - lastSkinAt[player] < Config.Skins.Cooldown then
+		return false
+	end
+	lastSkinAt[player] = now
+	return true
+end
+
+Remotes.get(Remotes.Names.BuySkin).OnServerEvent:Connect(function(player, category, skinId)
+	if typeof(category) ~= "string" or typeof(skinId) ~= "string" or not GameState.skinInfo(category, skinId) then
+		return
+	end
+	if not skinRateOk(player) then
+		return
+	end
+	skinBusy[player] = true
+	local ok, message = ProfileStore.buySkin(player, category, skinId)
+	skinBusy[player] = nil
+	if player.Parent then
+		skinResultRemote:FireClient(player, ok, "Buy", category, skinId, message)
+	end
+end)
+
+Remotes.get(Remotes.Names.EquipSkin).OnServerEvent:Connect(function(player, category, skinId)
+	if typeof(category) ~= "string" or typeof(skinId) ~= "string" then
+		return
+	end
+	local catInfo = GameState.skinCategoryInfo(category)
+	if not catInfo then
+		return
+	end
+	local unequip = skinId == "" and catInfo.AllowUnequip == true
+	if not unequip and not GameState.skinInfo(category, skinId) then
+		return
+	end
+	if not skinRateOk(player) then
+		return
+	end
+	skinBusy[player] = true
+	local ok, message = ProfileStore.equipSkin(player, category, skinId)
+	skinBusy[player] = nil
+	if player.Parent then
+		skinResultRemote:FireClient(player, ok, "Equip", category, skinId, message)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	skinBusy[player] = nil
+	lastSkinAt[player] = nil
+end)

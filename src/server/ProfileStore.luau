@@ -46,11 +46,16 @@ export type PlayerSettings = {
 	lowGraphics: boolean,
 }
 
+type OwnedSkins = { [string]: { [string]: boolean } }
+type EquippedSkins = { [string]: string }
+
 type Profile = {
 	player: Player,
 	userId: number,
 	diamonds: number, -- сколько видит игрок (сохранённое + ещё не записанное)
 	owned: { [string]: boolean },
+	ownedSkins: OwnedSkins, -- купленные скины по категориям (этап 9, S7)
+	equippedSkins: EquippedSkins, -- надетые скины по категориям (этап 9, S7)
 	giftDay: number, -- номер дня UTC, когда последний раз забрал подарок (0 — никогда)
 	giftStreak: number, -- какой это был день серии (1–7)
 	tutorialOff: boolean, -- игрок выключил обучение (этап 5, блок C)
@@ -84,6 +89,8 @@ end
 type Data = {
 	diamonds: number,
 	owned: { [string]: boolean },
+	ownedSkins: OwnedSkins,
+	equippedSkins: EquippedSkins,
 	giftDay: number,
 	giftStreak: number,
 	tutorialOff: boolean,
@@ -125,6 +132,11 @@ end
 local function clean(data: any): Data
 	local diamonds = 0
 	local owned: { [string]: boolean } = {}
+	local ownedSkins: OwnedSkins = {}
+	local equippedSkins: EquippedSkins = {}
+	for _, cat in Config.Skins.CategoryOrder do
+		ownedSkins[cat] = {}
+	end
 	local giftDay, giftStreak = 0, 0
 	local tutorialOff = false
 	local settingsRaw: any = nil
@@ -144,6 +156,18 @@ local function clean(data: any): Data
 			for name, value in data.ownedClasses do
 				if value == true and GameState.classInfo(name) then
 					owned[name] = true
+				end
+			end
+		end
+		if typeof(data.ownedSkins) == "table" then
+			for _, cat in Config.Skins.CategoryOrder do
+				local rawCat = data.ownedSkins[cat]
+				if typeof(rawCat) == "table" then
+					for skinId, value in rawCat do
+						if value == true and GameState.skinInfo(cat, skinId) then
+							ownedSkins[cat][skinId] = true
+						end
+					end
 				end
 			end
 		end
@@ -170,9 +194,28 @@ local function clean(data: any): Data
 			owned[name] = true -- бесплатные классы есть у всех
 		end
 	end
+	for _, cat in Config.Skins.CategoryOrder do
+		local catInfo = GameState.skinCategoryInfo(cat)
+		if catInfo and typeof(catInfo.Order) == "table" then
+			for _, skinId in catInfo.Order do
+				if GameState.skinPrice(cat, skinId) <= 0 then
+					ownedSkins[cat][skinId] = true -- бесплатные скины есть у всех
+				end
+			end
+		end
+		local fallback = if catInfo and typeof(catInfo.Default) == "string" then catInfo.Default else ""
+		local chosen = if typeof(data) == "table" and typeof(data.equippedSkins) == "table" then data.equippedSkins[cat] else nil
+		if typeof(chosen) == "string" and (chosen == "" and catInfo and catInfo.AllowUnequip or (GameState.skinInfo(cat, chosen) ~= nil and ownedSkins[cat][chosen] == true)) then
+			equippedSkins[cat] = chosen
+		else
+			equippedSkins[cat] = fallback
+		end
+	end
 	return {
 		diamonds = diamonds,
 		owned = owned,
+		ownedSkins = ownedSkins,
+		equippedSkins = equippedSkins,
 		giftDay = giftDay,
 		giftStreak = giftStreak,
 		tutorialOff = tutorialOff,
@@ -201,6 +244,21 @@ local function pack(data: Data): { [string]: any }
 	for name in data.owned do
 		classes[name] = true
 	end
+	local skins: { [string]: { [string]: boolean } } = {}
+	for _, cat in Config.Skins.CategoryOrder do
+		local bucket: { [string]: boolean } = {}
+		local src = data.ownedSkins[cat]
+		if src then
+			for skinId in src do
+				bucket[skinId] = true
+			end
+		end
+		skins[cat] = bucket
+	end
+	local equipped: { [string]: string } = {}
+	for _, cat in Config.Skins.CategoryOrder do
+		equipped[cat] = data.equippedSkins[cat] or ""
+	end
 	local codes = {}
 	for codeKey in data.redeemedCodes do
 		codes[codeKey] = true
@@ -212,6 +270,8 @@ local function pack(data: Data): { [string]: any }
 	local packed = Progress.pack(data.progress)
 	packed.diamonds = math.max(0, math.floor(data.diamonds))
 	packed.ownedClasses = classes
+	packed.ownedSkins = skins
+	packed.equippedSkins = equipped
 	packed.giftDay = data.giftDay
 	packed.giftStreak = data.giftStreak
 	packed.tutorialOff = data.tutorialOff
@@ -241,6 +301,23 @@ local function publish(player: Player, profile: Profile)
 	end
 	player:SetAttribute(PlayerAttr.Diamonds, profile.diamonds)
 	player:SetAttribute(PlayerAttr.OwnedClasses, table.concat(names, ","))
+	local skinNames = {}
+	for _, cat in Config.Skins.CategoryOrder do
+		local catInfo = GameState.skinCategoryInfo(cat)
+		local bucket = profile.ownedSkins[cat]
+		if catInfo and typeof(catInfo.Order) == "table" and bucket then
+			for _, skinId in catInfo.Order do
+				if bucket[skinId] then
+					table.insert(skinNames, cat .. ":" .. skinId)
+				end
+			end
+		end
+		local attrName = GameState.skinAttrName(cat)
+		if attrName then
+			player:SetAttribute(attrName, profile.equippedSkins[cat] or "")
+		end
+	end
+	player:SetAttribute(PlayerAttr.OwnedSkins, table.concat(skinNames, ","))
 	player:SetAttribute(PlayerAttr.GiftDay, profile.giftDay)
 	player:SetAttribute(PlayerAttr.GiftStreak, profile.giftStreak)
 	player:SetAttribute(PlayerAttr.TutorialOff, profile.tutorialOff)
@@ -366,6 +443,8 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 	local data = clean(result)
 	profile.diamonds = data.diamonds + profile.pending
 	profile.owned = data.owned
+	profile.ownedSkins = data.ownedSkins
+	profile.equippedSkins = data.equippedSkins
 	profile.giftDay = data.giftDay
 	profile.giftStreak = data.giftStreak
 	profile.tutorialOff = data.tutorialOff
@@ -425,6 +504,8 @@ local function newProfile(player: Player, inviterId: number?): Profile
 		userId = player.UserId,
 		diamonds = data.diamonds,
 		owned = data.owned,
+		ownedSkins = data.ownedSkins,
+		equippedSkins = data.equippedSkins,
 		giftDay = data.giftDay,
 		giftStreak = data.giftStreak,
 		tutorialOff = data.tutorialOff,
@@ -696,6 +777,136 @@ function ProfileStore.buyClass(player: Player, role: any): (boolean, string)
 		return false, ("You need %d more 💎"):format(math.max(1, price - profile.diamonds))
 	end
 	return true, title .. " unlocked!"
+end
+
+function ProfileStore.ownsSkin(player: Player, category: any, skinId: any): boolean
+	if not GameState.skinInfo(category, skinId) then
+		return false
+	end
+	if GameState.skinPrice(category, skinId) <= 0 then
+		return true
+	end
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	local bucket = profile.ownedSkins[category]
+	return bucket ~= nil and bucket[skinId] == true
+end
+
+-- Купить скин за алмазы (этап 9, S7). Цена и «уже куплен» проверяются по сохранённым данным внутри UpdateAsync.
+-- Покупка сразу надевает купленный скин. Возвращает (удалось, текст для игрока).
+function ProfileStore.buySkin(player: Player, category: any, skinId: any): (boolean, string)
+	local catInfo = GameState.skinCategoryInfo(category)
+	local info = GameState.skinInfo(category, skinId)
+	if not catInfo or not info then
+		return false, "Unknown skin"
+	end
+	local title = ("%s %s"):format(tostring(info.Title), string.lower(tostring(catInfo.Title)))
+	local price = GameState.skinPrice(category, skinId)
+	local profile = profiles[player]
+	if not profile then
+		return false, "Try again in a moment"
+	end
+	if price <= 0 or ProfileStore.ownsSkin(player, category, skinId) then
+		return false, title .. " is already yours"
+	end
+	if offline or profile.status == Status.Offline then
+		if profile.diamonds < price then
+			return false, ("You need %d more 💎"):format(price - profile.diamonds)
+		end
+		profile.diamonds -= price
+		profile.ownedSkins[category][skinId] = true
+		profile.equippedSkins[category] = skinId
+		publish(player, profile)
+		return true, title .. " unlocked! (not saved in Studio)"
+	end
+	if profile.status ~= Status.Ready then
+		return false, "Diamonds are loading — try again in a moment"
+	end
+	if profile.diamonds < price then
+		return false, ("You need %d more 💎"):format(price - profile.diamonds)
+	end
+
+	lock(profile)
+	local outcome = "error"
+	local ok = update(profile, function(data: Data)
+		if data.ownedSkins[category][skinId] then
+			outcome = "owned"
+			return
+		elseif data.diamonds < price then
+			outcome = "poor"
+			return
+		end
+		outcome = "bought"
+		data.ownedSkins[category][skinId] = true
+		data.equippedSkins[category] = skinId
+		data.diamonds -= price
+	end)
+	unlock(profile)
+	publish(player, profile)
+
+	if not ok then
+		return false, "The shop is not responding — try again"
+	elseif outcome == "owned" then
+		return false, title .. " is already yours"
+	elseif outcome == "poor" then
+		return false, ("You need %d more 💎"):format(math.max(1, price - profile.diamonds))
+	end
+	return true, title .. " unlocked!"
+end
+
+-- Надеть купленный скин (или "" для снятия значка). Проверяет владение на сервере.
+function ProfileStore.equipSkin(player: Player, category: any, skinId: any): (boolean, string)
+	local catInfo = GameState.skinCategoryInfo(category)
+	if not catInfo or typeof(skinId) ~= "string" then
+		return false, "Unknown skin"
+	end
+	local unequipping = skinId == "" and catInfo.AllowUnequip == true
+	local info = if unequipping then nil else GameState.skinInfo(category, skinId)
+	if not unequipping and not info then
+		return false, "Unknown skin"
+	end
+	local profile = profiles[player]
+	if not profile then
+		return false, "Try again in a moment"
+	end
+	if not unequipping and not ProfileStore.ownsSkin(player, category, skinId) then
+		return false, "Buy this skin first"
+	end
+	if profile.equippedSkins[category] == skinId then
+		return true, if unequipping then "Standard badge equipped" else (tostring((info :: any).Title) .. " already equipped")
+	end
+
+	local label = if unequipping then "Standard badge equipped" else (tostring((info :: any).Title) .. " equipped!")
+	if offline or profile.status == Status.Offline then
+		profile.equippedSkins[category] = skinId
+		publish(player, profile)
+		return true, label
+	end
+	if profile.status ~= Status.Ready then
+		return false, "Skins are loading — try again in a moment"
+	end
+
+	lock(profile)
+	local outcome = "error"
+	local ok = update(profile, function(data: Data)
+		if not unequipping and GameState.skinPrice(category, skinId) > 0 and not data.ownedSkins[category][skinId] then
+			outcome = "notOwned"
+			return
+		end
+		outcome = "equipped"
+		data.equippedSkins[category] = skinId
+	end)
+	unlock(profile)
+	publish(player, profile)
+
+	if not ok then
+		return false, "Skins are not responding — try again"
+	elseif outcome == "notOwned" then
+		return false, "Buy this skin first"
+	end
+	return true, label
 end
 
 -- Забрать ежедневный подарок (этап 5, блок A). День и серия проверяются по сохранённым данным внутри UpdateAsync
