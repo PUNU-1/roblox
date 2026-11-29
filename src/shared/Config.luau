@@ -27,10 +27,10 @@ local Config = {
 		Slots = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four },
 	},
 
-	-- Классы (блок 5): у каждого своё умение. Выбирается в лобби (карточки, клавиши 1–5), до конца забега не меняется.
+	-- Классы (блок 5, этап 9 S5): у каждого своё умение. Выбирается в лобби (карточки, клавиши 1–9), до конца забега не меняется.
 	-- Один класс могут взять сколько угодно игроков. Ability — какое умение (AbilityService), Keys — клавиши умения.
 	Classes = {
-		Order = { "Patrol", "Operator", "Technician", "DogHandler", "Assault" }, -- порядок карточек и клавиш 1–5
+		Order = { "Patrol", "Operator", "Medic", "Technician", "Scout", "DogHandler", "Assault", "Detective", "Keeper" }, -- порядок карточек и клавиш 1–9
 		Default = "Patrol", -- с этим классом все начинают (он бесплатный: Price = 0)
 		-- Price — цена в алмазах 💎 в магазине хаба (решение 74, этап 4, блок 1). 0 — класс бесплатный, есть у всех.
 		AbilitySlack = 0.2, -- умение может прийти на столько секунд раньше конца перезарядки (часы клиента и сервера чуть расходятся)
@@ -55,6 +55,17 @@ local Config = {
 			KeyLabel = "Tab",
 			Color = Color3.fromHex("6FA8FF"),
 		},
+		Medic = {
+			Title = "Medic",
+			Price = 25, -- баланс: алмазов 💎 (этап 9, S5)
+			Ability = "FirstAid", -- аптечка лечит и союзников рядом, подъём быстрее, 3 аптечки
+			AbilityTitle = "FIRST AID",
+			KeyLabel = "",
+			Color = Color3.fromHex("3FB56B"),
+			HealRadius = 8, -- лечит и тебя, и союзников в стольких стадах
+			ReviveSpeedMultiplier = 2, -- подъём друга вдвое быстрее
+			MedkitMaxCarry = 3, -- носит до 3 аптечек
+		},
 		Technician = {
 			Title = "Technician",
 			Price = 30, -- баланс: алмазов 💎
@@ -69,6 +80,21 @@ local Config = {
 			PlaceReach = 2, -- датчик встаёт на столько стадов перед ногами (если там нет стены)
 			PlaceMinGap = 3, -- не ближе этого к другому датчику
 			InstantCameraReset = true, -- рубильник CAMERA RESET срабатывает сразу, без удержания
+		},
+		Scout = {
+			Title = "Scout",
+			Price = 40, -- баланс: алмазов 💎 (этап 9, S5)
+			Ability = "SprintPlus", -- рывок вдвое чаще, скорость +10%, здоровье -20%
+			AbilityTitle = "SPRINT+",
+			KeyLabel = "Shift",
+			Keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL3 },
+			Color = Color3.fromHex("A6E22E"),
+			SpeedBonus = 1.1, -- +10% к базовой скорости
+			SprintSpeed = 26.4, -- 24 * 1.1 (+10% к скорости рывка)
+			SprintSeconds = 3,
+			SprintCooldown = 5, -- вдвое чаще, чем у Patrol (10 / 2)
+			FovKick = 14,
+			ScoutHealth = 80, -- здоровье -20% (от Health.Max = 100)
 		},
 		DogHandler = {
 			Title = "Dog Handler",
@@ -89,6 +115,32 @@ local Config = {
 			Color = Color3.fromHex("E0575B"),
 			AssaultHealth = 125, -- баланс: здоровье Штурмовика (у остальных Health.Max)
 			AssaultRecoil = 0.6, -- баланс: отдача оружия ×0.6
+		},
+		Detective = {
+			Title = "Detective",
+			Price = 100, -- баланс: алмазов 💎 (этап 9, S5)
+			Ability = "Mark", -- отметить вора по взгляду на 5 сек для всей команды (Highlight)
+			AbilityTitle = "MARK",
+			KeyLabel = "G",
+			Keys = { Enum.KeyCode.G, Enum.KeyCode.ButtonY },
+			Color = Color3.fromHex("B07CFF"),
+			MarkRange = 40, -- максимальная дальность взгляда (стадов)
+			MarkSeconds = 5, -- сколько держится метка
+			Cooldown = 20, -- перезарядка
+			MinAimDot = 0.88, -- допуск прицела по взгляду (~28°)
+		},
+		Keeper = {
+			Title = "Keeper",
+			Price = 150, -- баланс: алмазов 💎 (этап 9, S5)
+			Ability = "Safe", -- спрятать экспонат в сейф на 30 сек за 2 сек
+			AbilityTitle = "SAFE",
+			KeyLabel = "G",
+			Keys = { Enum.KeyCode.G, Enum.KeyCode.ButtonY },
+			Color = Color3.fromHex("D4A93A"),
+			CastSeconds = 2, -- время закрытия в сейф
+			SafeSeconds = 30, -- сколько экспонат в сейфе
+			Cooldown = 60, -- перезарядка
+			Range = 9, -- расстояние до экспоната
 		},
 		CheckSeconds = 0.2, -- как часто сервер проверяет датчики и собак
 		-- Датчик движения (вид; поведение — AbilityService)
@@ -1423,6 +1475,12 @@ local Config = {
 		SensorBeepSpeed = 2.6,
 		SensorPlace = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: датчик поставили на пол
 		SensorPlaceVolume = 0.6,
+		DetectiveMark = "", -- этап 9, S5: метка Детектива (пустой — подберёт Claude)
+		DetectiveMarkVolume = 0.6,
+		SafeLock = "", -- этап 9, S5: экспонат убран в сейф Хранителя (пустой — подберёт Claude)
+		SafeLockVolume = 0.7,
+		SafeOpen = "", -- этап 9, S5: сейф открылся (пустой — подберёт Claude)
+		SafeOpenVolume = 0.5,
 		SensorPlaceSpeed = 1.8,
 		-- этап 6, блок J2: переходы день ↔ ночь
 		NightStart = "rbxassetid://9125544264", -- ВРЕМЕННЫЙ: Elevator Alarm Bell ниже тоном — тревожный бой при наступлении ночи

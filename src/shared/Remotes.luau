@@ -12,7 +12,7 @@ local Remotes = {}
 
 local NAMES: { [string]: string } = {
 	-- клиент -> сервер
-	SetRole = "SetRole", -- (role: string) выбор класса в лобби (карточки или клавиши 1–5), блок 5
+	SetRole = "SetRole", -- (role: string) выбор класса в лобби (карточки или клавиши 1–9), блок 5, этап 9 S5
 	RequestCameras = "RequestCameras", -- (open: boolean) открыть/закрыть телефон или пульт
 	MarkThief = "MarkThief", -- (thief: Model) метка оператора на вора
 	QuickPhrase = "QuickPhrase", -- (index: number) готовая фраза
@@ -23,8 +23,8 @@ local NAMES: { [string]: string } = {
 	Reload = "Reload", -- () перезарядить оружие в руках
 	UseMedkit = "UseMedkit", -- () аптечка в руках — лечиться
 	SetStance = "SetStance", -- (crouch: boolean, lean: number) присед и наклон
-	-- блок 5: умения классов (всё проверяет AbilityService)
-	UseAbility = "UseAbility", -- (name: string) "Dash" — рывок патруля, "Sensor" — датчик техника
+	-- блок 5, этап 9 S5: умения классов (всё проверяет AbilityService)
+	UseAbility = "UseAbility", -- (name: string, arg: any?) "Dash" / "SprintPlus" / "Sensor" / "Mark" (lookDir) / "Safe"
 	-- блок 6: хаб и конец забега
 	PadAction = "PadAction", -- (action: string, value: any) хаб, создатель круга: "Start" — старт сейчас, "FriendsOnly" (value: boolean)
 	GameOverChoice = "GameOverChoice", -- (choice: string) музей, конец забега: "PlayAgain" | "Lobby"

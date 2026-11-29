@@ -581,35 +581,40 @@ function Progress.nearestGoal(xp: number, quests: { Quest }, diamonds: number, o
 		end
 	end
 	-- Класс: самый дешёвый некупленный (у него доля больше всех); хватает — «можно купить»
+	local cheapestRole: string? = nil
+	local cheapestPrice = math.huge
 	for _, role in Config.Classes.Order do
 		local info = (Config.Classes :: any)[role]
 		local price = math.max(0, tonumber(info and info.Price) or 0)
-		if price > 0 and not owns(role) then
-			local title = string.upper(tostring(info.Title))
-			if diamonds >= price then
-				return {
-					kind = "Class",
-					icon = "Diamond",
-					text = ("%s IS READY - BUY IT IN THE SHOP!"):format(title),
-					near = ("YOU CAN BUY %s NOW!"):format(title),
-					have = price,
-					need = price,
-					fraction = 1,
-					ready = true,
-				}
-			end
-			consider({
+		if price > 0 and not owns(role) and price < cheapestPrice then
+			cheapestRole, cheapestPrice = role, price
+		end
+	end
+	if cheapestRole then
+		local info = (Config.Classes :: any)[cheapestRole]
+		local title = string.upper(tostring(info.Title))
+		if diamonds >= cheapestPrice then
+			return {
 				kind = "Class",
 				icon = "Diamond",
-				text = ("%d/%d TO %s"):format(diamonds, price, title),
-				near = ("%d MORE TO %s"):format(price - diamonds, title),
-				have = diamonds,
-				need = price,
-				fraction = diamonds / price,
-				ready = false,
-			})
-			break
+				text = ("%s IS READY - BUY IT IN THE SHOP!"):format(title),
+				near = ("YOU CAN BUY %s NOW!"):format(title),
+				have = cheapestPrice,
+				need = cheapestPrice,
+				fraction = 1,
+				ready = true,
+			}
 		end
+		consider({
+			kind = "Class",
+			icon = "Diamond",
+			text = ("%d/%d TO %s"):format(diamonds, cheapestPrice, title),
+			near = ("%d MORE TO %s"):format(cheapestPrice - diamonds, title),
+			have = diamonds,
+			need = cheapestPrice,
+			fraction = diamonds / cheapestPrice,
+			ready = false,
+		})
 	end
 	-- Задание дня: незаконченное, где сделано больше всего
 	for _, q in quests do

@@ -18,13 +18,17 @@ GameState.Phase = {
 	Results = "Results",
 }
 
--- Классы игроков (блок 5): значение атрибута Role. Числа и умения — Config.Classes.
+-- Классы игроков (блок 5, этап 9 S5): значение атрибута Role. Числа и умения — Config.Classes.
 GameState.Role = {
 	Patrol = "Patrol",
 	Operator = "Operator",
+	Medic = "Medic",
 	Technician = "Technician",
+	Scout = "Scout",
 	DogHandler = "DogHandler",
 	Assault = "Assault",
+	Detective = "Detective",
+	Keeper = "Keeper",
 }
 
 -- Описание класса из Config.Classes (Title, Ability, числа). nil — такого класса нет.
@@ -44,12 +48,31 @@ function GameState.roleOf(player: Player): string
 	return Config.Classes.Default
 end
 
--- Сколько здоровья у охранника этого класса (Штурмовик — больше).
+-- Сколько здоровья у охранника этого класса (Штурмовик — больше, Разведчик — меньше).
 function GameState.maxHealthFor(player: Player): number
-	if GameState.roleOf(player) == GameState.Role.Assault then
+	local role = GameState.roleOf(player)
+	if role == GameState.Role.Assault then
 		return Config.Classes.Assault.AssaultHealth
+	elseif role == GameState.Role.Scout then
+		return Config.Classes.Scout.ScoutHealth
 	end
 	return Config.Health.Max
+end
+
+-- Базовая скорость шага этого класса (Разведчик быстрее на 10%).
+function GameState.walkSpeedFor(player: Player): number
+	if GameState.roleOf(player) == GameState.Role.Scout then
+		return Config.Players.WalkSpeed * Config.Classes.Scout.SpeedBonus
+	end
+	return Config.Players.WalkSpeed
+end
+
+-- Сколько аптечек может нести охранник этого класса (Медик — до 3).
+function GameState.maxMedkitsFor(player: Player): number
+	if GameState.roleOf(player) == GameState.Role.Medic then
+		return Config.Classes.Medic.MedkitMaxCarry
+	end
+	return Config.Weapons.Medkit.MaxCarry
 end
 
 -- Отдача оружия у этого класса (Штурмовик — меньше): множитель.
@@ -75,6 +98,11 @@ GameState.SensorAttr = {
 	PlacedAt = "PlacedAt", -- number, когда поставили (анимация раскладывания)
 	PingAt = "PingAt", -- number, когда рядом прошёл вор: писк и стрелка у всей охраны
 	Radius = "Radius", -- number, докуда видит
+}
+
+-- Атрибуты экспоната (этап 9, S5: сейф Хранителя).
+GameState.ExhibitAttr = {
+	SafeUntil = "SafeUntil", -- number, до какого времени экспонат защищён сейфом (0 — нет)
 }
 
 -- Атрибуты круга-команды в хабе (Map.TeamPads.TeamPadN, блок 6). Пишет сервер (PadService), клиенты показывают.
@@ -330,6 +358,7 @@ GameState.PlayerAttr = {
 	ReviveTarget = "ReviveTarget", -- number, UserId друга, которого этот игрок сейчас поднимает (0 — никого)
 	RevivedBy = "RevivedBy", -- number, UserId того, кто поднимает лежащего (0 — никто)
 	ReviveStartedAt = "ReviveStartedAt", -- number, когда начали поднимать (полоска у лежащего)
+	ReviveDuration = "ReviveDuration", -- number, сколько длится текущий подъём (у Медика вдвое быстрее)
 	-- блок 4: стойка (пишет WeaponService по просьбе клиента)
 	Crouch = "Crouch", -- boolean, присел
 	Lean = "Lean", -- number, наклон: -1 влево, 0 нет, 1 вправо
@@ -479,7 +508,7 @@ function GameState.armoryOffer(player: Player, item: string): (boolean, string)
 	elseif good.Kind == "Vest" then
 		return (tonumber(player:GetAttribute(attr.Armor)) or 0) < Config.Weapons.Vest.Armor, "Buy"
 	elseif good.Kind == "Medkit" then
-		return (tonumber(player:GetAttribute(attr.Medkits)) or 0) < Config.Weapons.Medkit.MaxCarry, "Buy"
+		return (tonumber(player:GetAttribute(attr.Medkits)) or 0) < GameState.maxMedkitsFor(player), "Buy"
 	elseif good.Kind == "Ammo" then
 		local weapon = good.Weapon
 		local info = (Config.Weapons :: any)[weapon]
