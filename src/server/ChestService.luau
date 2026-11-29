@@ -50,7 +50,7 @@ local function give(player: Player, shown: boolean)
 		return
 	end
 	pending[player] = nil
-	local shownXp = Progress.scaleXp(chest.xp, tonumber(player:GetAttribute(GameState.PlayerAttr.Prestige)) or 0)
+	local shownXp = ProgressService.previewXp(player, chest.xp)
 	if chest.xp > 0 then
 		ProgressService.addXp(player, chest.xp)
 	end

@@ -249,6 +249,11 @@ local function announce(player: Player, events: Progress.Events)
 	for _, quest in events.quests do
 		eventRemote:FireClient(player, "Quest", Progress.questText(quest), quest.r)
 	end
+	if events.weeklyDone then
+		local info = GameState.weeklyEventInfo(events.weeklyDone.e)
+		local text = if info then tostring(info.QuestText) else string.upper(events.weeklyDone.k)
+		eventRemote:FireClient(player, "WeeklyQuest", text, events.weeklyDone.r)
+	end
 	for _, id in events.badges do
 		local info = (Config.Badges :: any)[id]
 		eventRemote:FireClient(player, "Badge", if info then tostring(info.Title) else id)
@@ -265,6 +270,13 @@ local function announce(player: Player, events: Progress.Events)
 end
 
 local function send(player: Player, delta: Progress.Delta)
+	local nowTime = os.time()
+	if delta.xp > 0 then
+		delta.xp *= GameState.weeklyXpMultiplier(nowTime)
+		if delta.weeklyWeek == 0 then
+			delta.weeklyWeek = GameState.weekNumber(nowTime)
+		end
+	end
 	local events = ProfileStore.addProgress(player, delta)
 	if events then
 		announce(player, events)
@@ -274,6 +286,17 @@ end
 local function questCount(delta: Progress.Delta, key: string, amount: number)
 	delta.questDay = GameState.dayNumber(os.time())
 	delta.quest[key] = (delta.quest[key] or 0) + amount
+end
+
+local function weeklyCount(delta: Progress.Delta, key: string, amount: number)
+	delta.weeklyWeek = GameState.weekNumber(os.time())
+	delta.weekly[key] = (delta.weekly[key] or 0) + amount
+end
+
+function ProgressService.previewXp(player: Player, baseXp: number): number
+	local scaled = math.max(0, math.floor(baseXp)) * GameState.weeklyXpMultiplier(os.time())
+	local prestige = tonumber(player:GetAttribute(PlayerAttr.Prestige)) or 0
+	return Progress.scaleXp(scaled, prestige)
 end
 
 ---------------------------------------------------------------- значки Roblox
@@ -335,12 +358,18 @@ end
 ---------------------------------------------------------------- что произошло (музей)
 
 -- Свой арест (вор, сдавшийся или оглушённый грабитель). kind — вид вора (ThiefAttr.Kind), если есть.
--- Вид открывает карточку коллекции (этап 6, блок H2), Фальшивый охранник — тоже.
-function ProgressService.arrest(player: Player, kind: any)
+-- Вид открывает карточку коллекции (этап 6, блок H2), Фальшивый охранник — тоже. golden — Золотой вор (S10).
+function ProgressService.arrest(player: Player, kind: any, golden: boolean?)
 	local delta = Progress.newDelta()
 	delta.xp = Settings.XpArrest
 	delta.stats.arrests = 1
 	questCount(delta, "Arrest", 1)
+	if kind == "Brute" then
+		weeklyCount(delta, "ArrestBrute", 1)
+	end
+	if golden == true then
+		weeklyCount(delta, "ArrestGolden", 1)
+	end
 	if typeof(kind) == "string" and table.find(Config.Collection.Thieves, kind) then
 		delta.kinds[kind] = true
 	end
@@ -355,6 +384,7 @@ function ProgressService.nightEnded(player: Player, survived: boolean, raided: b
 		delta.xp = Settings.XpNight
 		delta.stats.nights = 1
 		questCount(delta, "Survive", 1)
+		weeklyCount(delta, "Survive", 1)
 		if raided then
 			delta.stats.raids = 1
 		end

@@ -75,7 +75,8 @@ local NAMES: { [string]: string } = {
 	-- этап 6, блок H2: "Card" (title, group: "Thief" | "Exhibit") — новая карточка коллекции,
 	-- "Collection" (name: "thieves" | "exhibits", diamonds) — собрана вся коллекция;
 	-- этап 9, S6: "InviteReward" (diamonds) — приглашённый друг впервые зашёл по ссылке;
-	-- этап 9, S9: "Prestige" (prestige, diamonds) — получена новая звезда престижа
+	-- этап 9, S9: "Prestige" (prestige, diamonds) — получена новая звезда престижа;
+	-- этап 9, S10: "WeeklyQuest" (text, reward) — выполнено задание недели
 	ProgressEvent = "ProgressEvent",
 	ChestResult = "ChestResult", -- (diamonds: number, gold: boolean, xp: number?) ответ на OpenChest: награда сундука (этап 6, блок H2; этап 9, S1)
 }

@@ -333,6 +333,9 @@ function ProgressFx.start()
 		elseif kind == "Quest" and typeof(a) == "string" then
 			local reward = if typeof(b) == "number" then b else 0
 			pushStrip({ icon = "Quests", title = ("QUEST DONE! +%d"):format(reward), titleColor = Colors.Green, text = a, diamonds = reward })
+		elseif kind == "WeeklyQuest" and typeof(a) == "string" then
+			local reward = if typeof(b) == "number" then b else 0
+			pushStrip({ icon = "Quests", title = ("WEEKLY QUEST DONE! +%d"):format(reward), titleColor = Colors.Gold, text = a, diamonds = reward })
 		elseif kind == "Badge" and typeof(a) == "string" then
 			pushStrip({ icon = "Medal", title = "ACHIEVEMENT!", titleColor = Colors.Gold, text = a })
 		elseif kind == "Newbie" then

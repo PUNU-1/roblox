@@ -28,12 +28,23 @@ export type Quest = {
 	d: boolean, -- выполнено (награда выдана)
 }
 
+export type WeeklyQuest = {
+	w: number, -- номер недели UTC
+	e: string, -- событие недели (Config.WeeklyEvents.Order)
+	k: string, -- вид задания недели (QuestKind)
+	g: number, -- цель
+	r: number, -- награда в алмазах (5)
+	p: number, -- сколько сделано
+	d: boolean, -- выполнено (награда выдана один раз за неделю)
+}
+
 export type Data = {
 	xp: number,
 	levelPaid: number,
 	prestige: number, -- звезда престижа (0..Config.Prestige.Max; этап 9, S9)
 	questDay: number,
 	quests: { Quest },
+	weekly: WeeklyQuest?,
 	stats: { [string]: number },
 	kinds: { [string]: boolean },
 	badges: { [string]: boolean },
@@ -47,6 +58,8 @@ export type Delta = {
 	xp: number,
 	questDay: number, -- день, к которому относится quest (другой день — счётчики отбрасываются)
 	quest: { [string]: number }, -- ключ задания (Progress.questKey) -> сколько
+	weeklyWeek: number, -- неделя UTC, к которой относится weekly (другая неделя — отбрасываются)
+	weekly: { [string]: number }, -- ключ задания недели -> сколько
 	stats: { [string]: number }, -- прибавить
 	best: { [string]: number }, -- взять наибольшее
 	kinds: { [string]: boolean },
@@ -57,6 +70,7 @@ export type Events = {
 	levels: { number }, -- новые уровни
 	ranks: { string }, -- новые звания
 	quests: { Quest }, -- выполненные задания
+	weeklyDone: WeeklyQuest?, -- выполненное задание недели
 	badges: { string }, -- новые достижения
 	cards: { string }, -- новые карточки коллекции: "Thief:Shadow", "Exhibit:Diamond"
 	collections: { string }, -- собрана вся коллекция: "thieves" / "exhibits" (алмазы — в diamonds)
@@ -203,6 +217,7 @@ function Progress.newData(): Data
 		prestige = 0,
 		questDay = 0,
 		quests = {},
+		weekly = nil,
 		stats = {},
 		kinds = {},
 		badges = {},
@@ -213,7 +228,20 @@ function Progress.newData(): Data
 end
 
 function Progress.newDelta(): Delta
-	return { xp = 0, questDay = 0, quest = {}, stats = {}, best = {}, kinds = {}, exhibits = {} }
+	return { xp = 0, questDay = 0, quest = {}, weeklyWeek = 0, weekly = {}, stats = {}, best = {}, kinds = {}, exhibits = {} }
+end
+
+local function weeklyEventFor(week: number): string
+	local order = Config.WeeklyEvents.Order
+	return order[(week % #order) + 1]
+end
+
+local function weeklyInfo(eventId: any): { [string]: any }?
+	if typeof(eventId) ~= "string" then
+		return nil
+	end
+	local info = (Config.WeeklyEvents.List :: any)[eventId]
+	return if typeof(info) == "table" then info else nil
 end
 
 local function questInfo(kind: any): { [string]: any }?
@@ -258,6 +286,24 @@ function Progress.clean(raw: any): Data
 					})
 				end
 			end
+		end
+	end
+	if typeof(raw.weekly) == "table" then
+		local rw = raw.weekly
+		local week = count(rw.w)
+		local info = weeklyInfo(rw.e)
+		if info and rw.e == weeklyEventFor(week) then
+			local goal = math.max(1, tonumber(info.QuestGoal) or 1)
+			local reward = math.max(0, tonumber(info.QuestReward) or 0)
+			data.weekly = {
+				w = week,
+				e = rw.e,
+				k = tostring(info.QuestKind),
+				g = goal,
+				r = reward,
+				p = count(rw.p, goal),
+				d = rw.d == true,
+			}
 		end
 	end
 	if typeof(raw.stats) == "table" then
@@ -329,6 +375,17 @@ function Progress.pack(data: Data): { [string]: any }
 		prestige = data.prestige,
 		questDay = data.questDay,
 		quests = quests,
+		weekly = if data.weekly
+			then {
+				w = data.weekly.w,
+				e = data.weekly.e,
+				k = data.weekly.k,
+				g = data.weekly.g,
+				r = data.weekly.r,
+				p = data.weekly.p,
+				d = data.weekly.d,
+			}
+			else nil,
 		stats = stats,
 		kinds = kinds,
 		badges = badges,
@@ -374,6 +431,30 @@ function Progress.rollQuests(data: Data, userId: number, today: number, owned: {
 	end
 	data.questDay = today
 	data.quests = generate(userId, today, owned)
+	return true
+end
+
+-- Началась новая неделя UTC — новое задание недели (этап 9, S10).
+function Progress.rollWeekly(data: Data, week: number): boolean
+	local eventId = weeklyEventFor(week)
+	local info = weeklyInfo(eventId)
+	if not info then
+		return false
+	end
+	if data.weekly and data.weekly.w == week and data.weekly.e == eventId then
+		return false
+	end
+	local goal = math.max(1, tonumber(info.QuestGoal) or 1)
+	local reward = math.max(0, tonumber(info.QuestReward) or 0)
+	data.weekly = {
+		w = week,
+		e = eventId,
+		k = tostring(info.QuestKind),
+		g = goal,
+		r = reward,
+		p = 0,
+		d = false,
+	}
 	return true
 end
 
@@ -445,11 +526,13 @@ end
 -- Применяет то, что произошло (delta), к данным: опыт и уровни, задания, счётчики, достижения.
 -- Возвращает события и сколько за них алмазов (их прибавляет вызывающий). today — номер дня UTC.
 -- Один и тот же код — в памяти сервера (показать сразу) и внутри UpdateAsync (сохранить по сохранённому).
-function Progress.apply(data: Data, delta: Delta, today: number, userId: number, owned: { string }): Events
-	local events: Events = { levels = {}, ranks = {}, quests = {}, badges = {}, cards = {}, collections = {}, diamonds = 0 }
+function Progress.apply(data: Data, delta: Delta, today: number, userId: number, owned: { string }, week: number?): Events
+	local events: Events = { levels = {}, ranks = {}, quests = {}, weeklyDone = nil, badges = {}, cards = {}, collections = {}, diamonds = 0 }
 	-- Опыт и уровни (с учётом постоянного бонуса престижа, этап 9 S9)
+	local gainedXp = 0
 	if delta.xp > 0 then
-		data.xp += Progress.scaleXp(delta.xp, data.prestige)
+		gainedXp = Progress.scaleXp(delta.xp, data.prestige)
+		data.xp += gainedXp
 	end
 	local level = Progress.levelOf(data.xp)
 	if level > data.levelPaid then
@@ -476,6 +559,28 @@ function Progress.apply(data: Data, delta: Delta, today: number, userId: number,
 					events.diamonds += q.r
 					table.insert(events.quests, q)
 				end
+			end
+		end
+	end
+	-- Задание недели (этап 9, S10): сбрасывается по номеру недели UTC, награда 5 💎 один раз за неделю
+	local curWeek = week or math.floor((os.time() - Config.Leaderboard.WeekOffsetSeconds) / Config.WeeklyEvents.WeekSeconds)
+	Progress.rollWeekly(data, curWeek)
+	local weekly = data.weekly
+	if weekly and not weekly.d and weekly.w == curWeek then
+		local add = 0
+		if weekly.k == "EarnXp" then
+			if gainedXp > 0 and (delta.weeklyWeek == 0 or delta.weeklyWeek == curWeek) then
+				add = gainedXp
+			end
+		elseif delta.weeklyWeek == curWeek then
+			add = delta.weekly[weekly.k] or 0
+		end
+		if add > 0 then
+			weekly.p = math.min(weekly.g, weekly.p + add)
+			if weekly.p >= weekly.g then
+				weekly.d = true
+				events.diamonds += weekly.r
+				events.weeklyDone = weekly
 			end
 		end
 	end
@@ -528,8 +633,8 @@ end
 
 -- Есть ли в delta что-то, что надо записать.
 function Progress.isEmpty(delta: Delta): boolean
-	return delta.xp == 0 and next(delta.quest) == nil and next(delta.stats) == nil and next(delta.best) == nil
-		and next(delta.kinds) == nil and next(delta.exhibits) == nil
+	return delta.xp == 0 and next(delta.quest) == nil and next(delta.weekly) == nil and next(delta.stats) == nil
+		and next(delta.best) == nil and next(delta.kinds) == nil and next(delta.exhibits) == nil
 end
 
 function Progress.copyDelta(delta: Delta): Delta
@@ -537,6 +642,8 @@ function Progress.copyDelta(delta: Delta): Delta
 		xp = delta.xp,
 		questDay = delta.questDay,
 		quest = table.clone(delta.quest),
+		weeklyWeek = delta.weeklyWeek,
+		weekly = table.clone(delta.weekly),
 		stats = table.clone(delta.stats),
 		best = table.clone(delta.best),
 		kinds = table.clone(delta.kinds),
@@ -544,7 +651,7 @@ function Progress.copyDelta(delta: Delta): Delta
 	}
 end
 
--- Прибавить новое (delta) к ещё не записанному (into). Счётчики заданий другого дня отбрасываются.
+-- Прибавить новое (delta) к ещё не записанному (into). Счётчики заданий другого дня/недели отбрасываются.
 function Progress.merge(into: Delta, delta: Delta)
 	into.xp += delta.xp
 	if next(delta.quest) ~= nil then
@@ -554,6 +661,15 @@ function Progress.merge(into: Delta, delta: Delta)
 		end
 		for key, n in delta.quest do
 			into.quest[key] = (into.quest[key] or 0) + n
+		end
+	end
+	if delta.weeklyWeek > 0 and (next(delta.weekly) ~= nil or delta.xp > 0) then
+		if into.weeklyWeek ~= delta.weeklyWeek then
+			into.weeklyWeek = delta.weeklyWeek
+			table.clear(into.weekly)
+		end
+		for key, n in delta.weekly do
+			into.weekly[key] = (into.weekly[key] or 0) + n
 		end
 	end
 	for name, n in delta.stats do
@@ -580,6 +696,16 @@ function Progress.subtract(pending: Delta, sent: Delta)
 				pending.quest[key] = left
 			else
 				pending.quest[key] = nil
+			end
+		end
+	end
+	if pending.weeklyWeek == sent.weeklyWeek then
+		for key, n in sent.weekly do
+			local left = (pending.weekly[key] or 0) - n
+			if left > 0 then
+				pending.weekly[key] = left
+			else
+				pending.weekly[key] = nil
 			end
 		end
 	end
@@ -762,6 +888,28 @@ function Progress.decodeQuests(text: any): (number, { Quest })
 	end
 	local data = Progress.clean({ questDay = raw.day, quests = raw.list })
 	return data.questDay, data.quests
+end
+
+-- Задание недели → строка JSON для атрибута WeeklyQuest.
+function Progress.encodeWeekly(data: Data): string
+	if not data.weekly then
+		return ""
+	end
+	local w = data.weekly
+	return HttpService:JSONEncode({ w = w.w, e = w.e, k = w.k, g = w.g, r = w.r, p = w.p, d = w.d })
+end
+
+-- Атрибут WeeklyQuest → задание недели (клиент). Сломанное или пустое — nil.
+function Progress.decodeWeekly(text: any): WeeklyQuest?
+	if typeof(text) ~= "string" or text == "" then
+		return nil
+	end
+	local ok, raw = pcall(HttpService.JSONDecode, HttpService, text)
+	if not ok or typeof(raw) ~= "table" then
+		return nil
+	end
+	local data = Progress.clean({ weekly = raw })
+	return data.weekly
 end
 
 -- Счётчики, виды воров, экспонаты коллекции и достижения → JSON для атрибута Stats (окна достижений и коллекции).

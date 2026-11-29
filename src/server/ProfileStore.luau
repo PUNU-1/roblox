@@ -352,6 +352,7 @@ local function publish(player: Player, profile: Profile)
 	player:SetAttribute(PlayerAttr.Level, (Progress.levelOf(progress.xp)))
 	player:SetAttribute(PlayerAttr.Prestige, progress.prestige)
 	player:SetAttribute(PlayerAttr.Quests, Progress.encodeQuests(progress))
+	player:SetAttribute(PlayerAttr.WeeklyQuest, Progress.encodeWeekly(progress))
 	player:SetAttribute(PlayerAttr.Stats, Progress.encodeStats(progress))
 	player:SetAttribute(PlayerAttr.FreeTries, progress.freeTries)
 	player:SetAttribute(PlayerAttr.ProfileStatus, profile.status)
@@ -407,7 +408,9 @@ local grantInviterReward: (inviterId: number, inviteeUserId: number) -> ()
 local function update(profile: Profile, change: ((data: Data) -> number?)?): (boolean, string?)
 	local delta = profile.pending
 	local sent = Progress.copyDelta(profile.pendingProgress)
-	local today = GameState.dayNumber(os.time())
+	local nowTime = os.time()
+	local today = GameState.dayNumber(nowTime)
+	local week = GameState.weekNumber(nowTime)
 	local created = false
 	local inviteeBonus = 0
 	local claimedInvite = 0
@@ -445,7 +448,7 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 				data.pendingInviteRewards = 0
 			end
 			data.diamonds = math.max(0, data.diamonds + delta)
-			local events = Progress.apply(data.progress, sent, today, profile.userId, ownedList(data.owned))
+			local events = Progress.apply(data.progress, sent, today, profile.userId, ownedList(data.owned), week)
 			data.diamonds += events.diamonds
 			if change then
 				local extraInvite = change(data)
@@ -523,6 +526,7 @@ end
 
 local function newProfile(player: Player, inviterId: number?): Profile
 	local data = clean(nil)
+	Progress.rollWeekly(data.progress, GameState.weekNumber(os.time()))
 	return {
 		player = player,
 		userId = player.UserId,
@@ -1177,10 +1181,12 @@ function ProfileStore.addProgress(player: Player, delta: Progress.Delta): Progre
 	if not profile or Progress.isEmpty(delta) then
 		return nil
 	end
-	local today = GameState.dayNumber(os.time())
+	local nowTime = os.time()
+	local today = GameState.dayNumber(nowTime)
+	local week = GameState.weekNumber(nowTime)
 	if offline or profile.status == Status.Offline then
 		-- Studio без доступа к API: как алмазы — в памяти, не сохраняется
-		local events = Progress.apply(profile.progress, delta, today, profile.userId, ownedList(profile.owned))
+		local events = Progress.apply(profile.progress, delta, today, profile.userId, ownedList(profile.owned), week)
 		profile.diamonds += events.diamonds
 		publish(player, profile)
 		return events
@@ -1189,7 +1195,7 @@ function ProfileStore.addProgress(player: Player, delta: Progress.Delta): Progre
 	local events: Progress.Events? = nil
 	if profile.status == Status.Ready then
 		-- Показываем сразу по кэшу; алмазы за уровни и задания сохранит UpdateAsync по сохранённым данным
-		local shown = Progress.apply(profile.progress, delta, today, profile.userId, ownedList(profile.owned))
+		local shown = Progress.apply(profile.progress, delta, today, profile.userId, ownedList(profile.owned), week)
 		profile.diamonds += shown.diamonds
 		events = shown
 	end
@@ -1208,18 +1214,23 @@ function ProfileStore.addProgress(player: Player, delta: Progress.Delta): Progre
 	return events
 end
 
--- Начался новый день — новые задания (ProgressService проверяет раз в минуту).
+-- Начался новый день или новая неделя UTC — новые задания (ProgressService проверяет раз в минуту).
 function ProfileStore.refreshDay(player: Player)
 	local profile = profiles[player]
 	if not profile or not progressReady(profile) then
 		return
 	end
-	local today = GameState.dayNumber(os.time())
-	if profile.progress.questDay == today then
+	local nowTime = os.time()
+	local today = GameState.dayNumber(nowTime)
+	local week = GameState.weekNumber(nowTime)
+	local sameDay = profile.progress.questDay == today
+	local sameWeek = profile.progress.weekly ~= nil and profile.progress.weekly.w == week
+	if sameDay and sameWeek then
 		return
 	end
 	if offline or profile.status == Status.Offline then
 		Progress.rollQuests(profile.progress, profile.userId, today, ownedList(profile.owned))
+		Progress.rollWeekly(profile.progress, week)
 		publish(player, profile)
 		return
 	end

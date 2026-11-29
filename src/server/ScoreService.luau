@@ -146,7 +146,7 @@ function ScoreService.addCatch(player: Player, kind: any, golden: boolean?)
 		end
 	end
 	GameState.set(GameState.Attr.Caught, caughtTotal)
-	ProgressService.arrest(player, kind) -- опыт, задание «арестуй», достижения (этап 6, блок H1)
+	ProgressService.arrest(player, kind, golden) -- опыт, задание «арестуй», задание недели, достижения (этап 6, блок H1; этап 9, S10)
 end
 
 -- Грабителя остановили без ареста (убит или его забрала полиция, блок 4): считается пойманным, денег нет.
