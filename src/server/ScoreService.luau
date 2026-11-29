@@ -29,6 +29,7 @@ local diamondsRun: { [number]: number } = {} -- сколько алмазов к
 local friendNights: { [number]: number } = {} -- сколько ночей забега пережил с другом по Roblox
 local friendBonusPaid: { [number]: boolean } = {} -- бонус за друга за этот забег уже выдан
 local runArrestsByUser: { [number]: number } = {} -- сколько воров арестовал каждый за весь забег (для доски в хабе)
+local goldenDiamondsByUser: { [number]: number } = {} -- +1 💎 за арест Золотого вора этой ночью (этап 7, M2; этап 9, S1)
 
 export type Results = {
 	survived: boolean,
@@ -105,6 +106,7 @@ function ScoreService.beginNight(participants: { Player })
 	table.clear(catchesByUser)
 	table.clear(arrestMoneyByUser)
 	table.clear(participantIds)
+	table.clear(goldenDiamondsByUser)
 	caughtTotal = 0
 	spawnedTotal = 0
 	for _, player in participants do
@@ -124,15 +126,25 @@ function ScoreService.addSpawned()
 end
 
 -- Арест: деньги сразу и только тому, кто арестовал (решение 68). kind — вид вора (опыт, задание, достижение).
-function ScoreService.addCatch(player: Player, kind: any)
+-- golden — Золотой вор (этап 7, M2; этап 9, S1): ×3 долларов и +1 💎 тем же путём ProfileStore.addDiamonds.
+function ScoreService.addCatch(player: Player, kind: any, golden: boolean?)
 	caughtTotal += 1
 	catchesByUser[player.UserId] = (catchesByUser[player.UserId] or 0) + 1
 	runArrestsByUser[player.UserId] = (runArrestsByUser[player.UserId] or 0) + 1
-	local reward = Difficulty.scaleReward(Config.Money.PerArrest, GameState.get(GameState.Attr.Difficulty))
+	local goldenCfg = Config.Events.List.GoldenThief
+	local moneyMult = if golden then goldenCfg.MoneyMultiplier else 1
+	local reward = Difficulty.scaleReward(Config.Money.PerArrest * moneyMult, GameState.get(GameState.Attr.Difficulty))
 	arrestMoneyByUser[player.UserId] = (arrestMoneyByUser[player.UserId] or 0) + reward
 	player:SetAttribute(GameState.PlayerAttr.Money, (tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0) + reward)
 	player:SetAttribute(GameState.PlayerAttr.RunArrests, (tonumber(player:GetAttribute(GameState.PlayerAttr.RunArrests)) or 0) + 1)
 	player:SetAttribute(GameState.PlayerAttr.NightArrests, (tonumber(player:GetAttribute(GameState.PlayerAttr.NightArrests)) or 0) + 1)
+	if golden and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
+		local diamondBonus = goldenCfg.DiamondReward
+		if diamondBonus > 0 then
+			ProfileStore.addDiamonds(player, diamondBonus)
+			goldenDiamondsByUser[player.UserId] = (goldenDiamondsByUser[player.UserId] or 0) + diamondBonus
+		end
+	end
 	GameState.set(GameState.Attr.Caught, caughtTotal)
 	ProgressService.arrest(player, kind) -- опыт, задание «арестуй», достижения (этап 6, блок H1)
 end
@@ -197,8 +209,10 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 			end
 			ProgressService.nightEnded(player, survived, raided == true)
 		end
-		diamondsRun[userId] = (diamondsRun[userId] or 0) + award
-		diamonds[key] = award
+		local goldenBonus = goldenDiamondsByUser[userId] or 0
+		local nightDiamonds = award + goldenBonus
+		diamondsRun[userId] = (diamondsRun[userId] or 0) + nightDiamonds
+		diamonds[key] = nightDiamonds
 		runDiamonds[key] = diamondsRun[userId]
 	end
 

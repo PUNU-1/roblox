@@ -689,9 +689,10 @@ local BUILDERS: { [string]: () -> Model? } = {
 	Cutter = cutter,
 }
 
--- Модель вора этого вида (ещё не в мире). disguise — чьей копией будет Фальшивый охранник.
+-- Модель вора этого вида (ещё не в мире). disguise — чьей копией будет Фальшивый охранник;
+-- golden — золотой вор (этап 7, M2: Metal, #D4A93A).
 -- nil — если Roblox не смог собрать персонажа.
-function ThiefKinds.build(kind: string, disguise: Player?): Model?
+function ThiefKinds.build(kind: string, disguise: Player?, golden: boolean?): Model?
 	local model
 	if kind == "FakeGuard" then
 		model = fakeGuard(disguise)
@@ -704,6 +705,24 @@ function ThiefKinds.build(kind: string, disguise: Player?): Model?
 		model:SetAttribute(GameState.ThiefAttr.Kind, kind)
 		if kind == "FakeGuard" and disguise then
 			ProgressService.attachPlate(model, disguise) -- плашка «LV 7 GUARD» как у настоящего (этап 6, блок H1)
+		end
+		if golden then
+			local goldColor = Config.Events.List.GoldenThief.Color
+			local bodyColors = model:FindFirstChildOfClass("BodyColors")
+			if bodyColors then
+				bodyColors.HeadColor3 = goldColor
+				bodyColors.TorsoColor3 = goldColor
+				bodyColors.LeftArmColor3 = goldColor
+				bodyColors.RightArmColor3 = goldColor
+				bodyColors.LeftLegColor3 = goldColor
+				bodyColors.RightLegColor3 = goldColor
+			end
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					descendant.Color = goldColor
+					descendant.Material = Enum.Material.Metal
+				end
+			end
 		end
 	end
 	return model

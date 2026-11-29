@@ -110,7 +110,8 @@ local function tryArrest(player: Player, model: Model, prompt: ProximityPrompt, 
 
 	prompt.Enabled = false
 	model:SetAttribute(GameState.ThiefAttr.ArrestedBy, player.UserId)
-	ScoreService.addCatch(player, model:GetAttribute(GameState.ThiefAttr.Kind))
+	local golden = not robber and model:GetAttribute(GameState.ThiefAttr.Golden) == true
+	ScoreService.addCatch(player, model:GetAttribute(GameState.ThiefAttr.Kind), golden)
 	attachHandcuffs(model, GameState.equippedSkin(player, "Handcuffs"))
 	Audio.playOnce(Config.Sounds.Arrest, thiefRoot, Config.Sounds.ArrestVolume)
 

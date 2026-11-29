@@ -294,10 +294,11 @@ function CameraService.isBroken(point: BasePart): boolean
 	return point:GetAttribute(Attr.Broken) == true
 end
 
--- Камера работает: куплена, не сломана, её зал открыт и в музее есть свет (блэкаут гасит все камеры).
+-- Камера работает: куплена, не сломана, её зал открыт, есть свет и нет грозы (блэкаут и гроза гасят камеры).
 function CameraService.isWorking(point: BasePart): boolean
 	return isOwned(point) and not CameraService.isBroken(point) and GameState.isHallOpen(point:GetAttribute(Attr.Hall))
 		and GameState.get(GameState.Attr.Blackout) ~= true
+		and GameState.get(GameState.Attr.NightEvent) ~= "Storm"
 end
 
 -- Ближайшая работающая камера (её и ломает взломщик).

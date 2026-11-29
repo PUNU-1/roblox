@@ -54,6 +54,7 @@ export type Options = {
 	noFlee: boolean?, -- не убегает от охраны
 	cameras: { BasePart }?, -- задание "Camera": какие камеры сломать (план «Ослепление»)
 	disguise: Player?, -- Фальшивый охранник: копия этого игрока
+	golden: boolean?, -- Золотой вор (этап 7, M2): быстрее на 35%, ×3 денег, +1 💎
 	plan: string?, -- какой план (для отладки)
 }
 
@@ -378,6 +379,9 @@ end
 
 local function speedFor(thief: Thief, base: number): number
 	local speed = base * speedMultiplier * (thief.info.SpeedMul or 1)
+	if thief.options.golden then
+		speed *= Config.Events.List.GoldenThief.SpeedMultiplier
+	end
 	local slowedUntil = thief.model:GetAttribute("SlowedUntil")
 	if typeof(slowedUntil) == "number" and slowedUntil > now() then
 		return speed * ThiefConfig.SlowMultiplier
@@ -1091,9 +1095,12 @@ function ThiefService.spawnSpecial(options: Options): Model?
 	if not special and not entrance then
 		return nil
 	end
-	local model = ThiefKinds.build(kind, options.disguise)
+	local model = ThiefKinds.build(kind, options.disguise, options.golden)
 	if not model then
 		return nil
+	end
+	if options.golden then
+		model:SetAttribute(GameState.ThiefAttr.Golden, true)
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model:FindFirstChild("HumanoidRootPart")

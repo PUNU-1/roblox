@@ -613,6 +613,18 @@ function WaveService.usedPlans(): { string }
 	return table.clone(usedPlans)
 end
 
+-- Золотой вор (этап 7, M2): выпускает одного Карманника в золоте, бежит на 35% быстрее.
+function WaveService.spawnGoldenThief(): Model?
+	if not active then
+		return nil
+	end
+	return ThiefService.spawnSpecial({
+		kind = "Pickpocket",
+		golden = true,
+		loud = true,
+	})
+end
+
 function WaveService.endNight()
 	active = false
 	if thread then

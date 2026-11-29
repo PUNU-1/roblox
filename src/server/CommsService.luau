@@ -48,8 +48,8 @@ local function cameraRayParams(): RaycastParams
 end
 
 local function visibleFromSomeCamera(thief: Model, position: Vector3): boolean
-	if GameState.get(GameState.Attr.Blackout) == true then
-		return false -- блэкаут: камеры не работают
+	if GameState.get(GameState.Attr.Blackout) == true or GameState.get(GameState.Attr.NightEvent) == "Storm" then
+		return false -- блэкаут или гроза: камеры не работают
 	end
 	local head = thief:FindFirstChild("Head")
 	local aim = if head and head:IsA("BasePart") then head.Position else position
