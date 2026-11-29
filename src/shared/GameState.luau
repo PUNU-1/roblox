@@ -179,6 +179,8 @@ GameState.ThiefAttr = {
 	Surrendered = "Surrendered", -- boolean, сдался полиции: руки вверх
 	CarrySmall = "CarrySmall", -- boolean?, несёт маленький экспонат под мышкой (иначе — над головой)
 	ArrestedBy = "ArrestedBy", -- number?, UserId охранника, который арестовал (этап 7, L3: только он видит «+$...»)
+	Golden = "Golden", -- boolean?, золотой вор события ночи (этап 7, M2)
+	FakeAlarm = "FakeAlarm", -- boolean?, клиентский фальшивый вор ложной тревоги (этап 7, M2)
 }
 
 -- Залы музея. Главный (центр, коридоры, входные холлы) открыт всегда,
@@ -261,6 +263,23 @@ function GameState.isHallOpen(hall: any): boolean
 	return GameState.get(GameState.hallOpenAttr(hall)) == true
 end
 
+-- Название зала для надписей (этап 7, M2: «MOTION DETECTED: <ЗАЛ>»).
+function GameState.hallTitle(hall: any): string
+	if hall == nil or hall == "" or hall == GameState.Hall.Main then
+		return "CENTER HALL"
+	end
+	local key = tostring(hall)
+	local hallCfg = (Config.Halls :: any)[key]
+	if typeof(hallCfg) == "table" and typeof(hallCfg.Title) == "string" then
+		return hallCfg.Title
+	end
+	local wingTitle = (Config.Wings.Titles :: any)[key]
+	if typeof(wingTitle) == "string" then
+		return wingTitle
+	end
+	return string.upper(key)
+end
+
 GameState.TouristAnim = {
 	Stroll = "Stroll", -- спокойно гуляет
 	Admire = "Admire", -- стоит у экспоната, руки за спиной
@@ -339,6 +358,10 @@ GameState.Attr = {
 	HubExpected = "HubExpected", -- number, сколько всего в команде
 	-- этап 7, M1: уровень сложности забега ("Easy" | "Normal" | "Hardcore")
 	Difficulty = "Difficulty",
+	-- этап 7, M2: события ночи ("Storm" | "FalseAlarm" | "GoldenThief" | "")
+	NightEvent = "NightEvent",
+	NightEventEndsAt = "NightEventEndsAt",
+	NightEventHall = "NightEventHall",
 }
 
 -- Атрибуты Player

@@ -1680,6 +1680,11 @@ local Config = {
 		AlarmBeep = "", -- короткий сигнал, когда вор взял экспонат
 		AlarmBeepVolume = 0.7,
 		AlarmBeepSeconds = 1.5,
+		-- этап 7, M2: события ночи (гроза; новые ID пустые — подберёт Claude, решение 94)
+		Thunder = "", -- гром во время грозы
+		ThunderVolume = 0.85,
+		Rain = "", -- шум дождя во время грозы
+		RainVolume = 0.35,
 	},
 
 	-- Анимации воров и туристов делаются кодом на клиенте (NpcAnimator.client.luau), в Roblox ничего не загружается.
@@ -2129,6 +2134,48 @@ local Config = {
 			HeadOffset = 11,
 			KoHoldSeconds = 0.65,
 			KoFadeSeconds = 0.25,
+		},
+	},
+
+	Events = { -- события ночи (этап 7, M2, решение 93)
+		MinProgress = 0.25, -- самое раннее время события (доля длины ночи)
+		MaxProgress = 0.65, -- самое позднее время события (доля длины ночи)
+		BlackoutPollSeconds = 0.25, -- шаг ожидания окончания блэкаута перед запуском события
+		-- Таблица событий: Enabled = false или Weight <= 0 выключает событие.
+		List = {
+			Storm = {
+				Enabled = true,
+				Weight = 1,
+				Duration = 10, -- сек, пока камеры не работают
+				FromNight = 3,
+				FlashesMin = 3,
+				FlashesMax = 4,
+				FlashSeconds = 0.1,
+				LightningBrightness = 0.65,
+				LightningContrast = 0.15,
+				LightningTint = Color3.fromRGB(220, 235, 255),
+				LowGraphicsFlashScale = 0.35,
+			},
+			FalseAlarm = {
+				Enabled = true,
+				Weight = 1,
+				Duration = 15, -- сек, пока фальшивый вор ходит на камерах
+				FromNight = 3,
+				WalkSpeed = 6, -- медленно идёт (стад/сек)
+				WalkDistance = 16, -- длина маршрута в зале
+				ModelName = "FalseAlarmThief", -- имя шаблона модели в ReplicatedStorage
+			},
+			GoldenThief = {
+				Enabled = true,
+				Weight = 1,
+				Duration = 0, -- длится, пока золотой вор в музее
+				FromNight = 3,
+				SpeedMultiplier = 1.35, -- бежит в 1,35 раза быстрее
+				MoneyMultiplier = 3, -- ×3 долларов за арест
+				DiamondReward = 1, -- +1 💎 тому, кто арестовал (этап 9, решение 104)
+				Color = Color3.fromHex("D4A93A"), -- золотой цвет (Metal)
+				SparkleRate = 14, -- частота блёсток (на слабой графике ×LowGraphicsParticleScale)
+			},
 		},
 	},
 }
