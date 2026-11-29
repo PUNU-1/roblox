@@ -696,6 +696,8 @@ local Config = {
 		MenuColumns = 5, -- столбиков в панели меню, не больше
 		PromptIcons = { -- иконка умной кнопки по словам в тексте подсказки ProximityPrompt (ActionText)
 			{ Word = "arrest", Icon = "Thief" },
+			{ Word = "tackle", Icon = "Thief" },
+			{ Word = "cuff", Icon = "Thief" },
 			{ Word = "catch", Icon = "Thief" },
 			{ Word = "check", Icon = "Eye" },
 			{ Word = "revive", Icon = "Medkit" },
@@ -1057,6 +1059,7 @@ local Config = {
 			SpeedMul = 0.8, -- баланс: медленнее обычного вора
 			Door = true,
 			NoFlee = true, -- не убегает от охраны
+			NoTackle = true, -- блок R: подкат отталкивает, пока не оглушён шокером
 			WalkAnim = "Stomp", -- тяжёлая походка (и когда бежит)
 			RunAnim = "Stomp",
 			Scale = 1.18, -- крупнее обычного вора
@@ -1338,11 +1341,29 @@ local Config = {
 	},
 
 	Catch = {
-		HoldSeconds = 1, -- удержание кнопки для ареста (и для Check ID)
+		HoldSeconds = 1, -- удержание кнопки Check ID (на охранниках и на Фальшивом охраннике — это его арест)
 		CheckIdCooldown = 3, -- Check ID на настоящем охраннике: кнопка гаснет на столько секунд
-		MaxDistance = 8, -- дальше подсказка пропадает, удержание сбрасывается
+		MaxDistance = 8, -- дальше кнопка Check ID пропадает, удержание сбрасывается
 		ServerDistanceSlack = 3, -- запас на задержку сети при проверке на сервере
 		HandcuffsOffset = Vector3.new(0.4, -0.2, 0.25), -- от левой кисти вора: между руками в позе ареста
+		-- Блок R (решение 116): подкат одним нажатием (F, ЛКМ без оружия, на телефоне TACKLE), потом 3 нажатия наручников
+		TackleRange = 9, -- баланс: вор ближе этого (и виден) — можно сделать подкат
+		TackleCooldown = 1.5, -- баланс: подкат не чаще
+		TackleLungeSeconds = 0.2, -- рывок-подкат своего персонажа (делает клиент)
+		TackleLungeSpeed = 45, -- скорость рывка, не больше
+		TackleStopShort = 2.5, -- рывок останавливается за столько стадов до вора
+		TacklePoseSeconds = 0.55, -- поза подката (свой вид и у других)
+		DownSeconds = 2.5, -- баланс: сбитый вор лежит столько секунд, потом вскакивает и убегает
+		GetUpImmune = 1, -- вскочивший вор столько секунд увёртывается от нового подката
+		MissStumble = 0.8, -- баланс: промах — охранник спотыкается на столько секунд
+		StumbleSpeed = 4, -- пока спотыкается, идёт так медленно
+		BounceSpeed = 28, -- Громила оттолкнул подкат: охранника отбрасывает назад с такой скоростью (клиент)
+		CuffTaps = 3, -- баланс: сколько раз нажать «наручники»
+		CuffWindow = 2.5, -- баланс: за сколько секунд от первого нажатия
+		CuffRange = 8, -- «наручники» — к лежащему вору ближе этого
+		MaxTapsPerSecond = 12, -- сервер: нажатия чаще — не считаются
+		CuffActionSeconds = 0.35, -- одно нажатие: поза «наручники» у себя и у других (Action = "Arrest")
+		InFrontWeight = 4, -- выбор цели на клиенте: вор перед глазами важнее ближнего сбоку
 	},
 
 	Traps = {
@@ -1592,6 +1613,16 @@ local Config = {
 		NightMusic = "rbxassetid://131411533631277", -- ВРЕМЕННЫЙ: Sneaky Mischief (крадущаяся мультяшная музыка)
 		DayMusic = "rbxassetid://79463407625396", -- ВРЕМЕННЫЙ: Easy Listening Positive Jazz (спокойный день)
 		Arrest = "rbxassetid://9114763696", -- ВРЕМЕННЫЙ: Handcuff Movement 4 (наручники)
+		-- Блок R: подкат и наручники (ВРЕМЕННЫЕ — стандартные звуки Roblox с другой высотой тона)
+		TackleHit = "rbxasset://sounds/action_jump_land.mp3", -- подкат попал: глухой удар
+		TackleHitSpeed = 0.7,
+		TackleHitVolume = 1,
+		TackleMiss = "rbxasset://sounds/action_jump_land.mp3", -- промах: охранник проехал по полу
+		TackleMissSpeed = 1.35,
+		TackleMissVolume = 0.6,
+		Cuff = "rbxassetid://9114763696", -- одно нажатие наручников: щелчок (тот же Handcuff Movement, выше тоном)
+		CuffSpeed = 1.6,
+		CuffVolume = 0.7,
 		MedkitUse = "", -- аптечка: щелчок замков и бинт (этап 8, блок O; пустой — без звука, подберёт Claude)
 		VestOn = "", -- бронежилет: липучки
 		Screwdriver = "", -- отвёртка при ремонте
@@ -1759,6 +1790,10 @@ local Config = {
 		-- блок 4
 		StunFallSeconds = 0.3, -- шокер: вор падает на спину
 		StunTwitchSeconds = 1.6, -- и столько дёргается
+		-- блок R
+		TackleFallSeconds = 0.25, -- вора сбили подкатом: падает лицом вниз
+		TackleCameraDrop = 1.6, -- свой подкат: вид опускается на столько стадов
+		StumbleRoll = 0.07, -- спотыкается: вид качается из стороны в сторону (радианы)
 	},
 
 	Lighting = {
@@ -1971,8 +2006,8 @@ local Config = {
 				Steps = ({
 					{ Text = "Thieves come through the doors!", Icon = "Thief", Done = "ThiefSeen" },
 					{
-						Text = "Run to the thief and hold F to arrest him",
-						TouchText = "Run to the thief and hold the Arrest button",
+						Text = "Run to the thief, press F to tackle, then tap F 3 times to cuff him",
+						TouchText = "Run to the thief, tap TACKLE, then tap CUFF 3 times",
 						Icon = "KeyF",
 						Target = "FirstThief",
 						Done = "Arrested",

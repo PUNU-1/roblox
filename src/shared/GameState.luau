@@ -168,6 +168,8 @@ GameState.ThiefAnim = {
 	Strike = "Strike", -- удар дубинкой (хватальщик) или прикладом (стрелок)
 	Surrender = "Surrender", -- сдался: руки вверх
 	Knockout = "Knockout", -- «убит»: упал на спину со звёздочками
+	-- блок R: поимка
+	Tackled = "Tackled", -- сбит подкатом: лежит лицом вниз и барахтается, его заковывают 3 нажатиями
 }
 
 -- Атрибуты модели вора (пишет сервер).
@@ -181,6 +183,9 @@ GameState.ThiefAttr = {
 	ArrestedBy = "ArrestedBy", -- number?, UserId охранника, который арестовал (этап 7, L3: только он видит «+$...»)
 	Golden = "Golden", -- boolean?, золотой вор события ночи (этап 7, M2)
 	FakeAlarm = "FakeAlarm", -- boolean?, клиентский фальшивый вор ложной тревоги (этап 7, M2)
+	-- блок R: наручники (пишет CatchService, стирают ThiefService и RobberService, когда вор встал)
+	CuffTaps = "CuffTaps", -- number?, сколько раз уже нажали «наручники» (Config.Catch.CuffTaps — арест)
+	CuffStartedAt = "CuffStartedAt", -- number?, время сервера первого нажатия (окно Config.Catch.CuffWindow)
 }
 
 -- Залы музея. Главный (центр, коридоры, входные холлы) открыт всегда,
@@ -455,6 +460,10 @@ GameState.PlayerAttr = {
 	SkinHandcuffs = "SkinHandcuffs", -- string, выбранные наручники ("Silver" | "Gold" | "Neon")
 	-- этап 7, L1: фонарик (решение 91)
 	FlashlightOn = "FlashlightOn", -- boolean, включён ли фонарик у охранника ночью
+	-- блок R: подкат (пишет CatchService)
+	TackleAt = "TackleAt", -- number, время сервера, когда охранник сделал подкат (поза у других — Guards.client)
+	StumbleUntil = "StumbleUntil", -- number, промах или Громила оттолкнул: охранник спотыкается до этого времени
+	TackleLocalAt = "TackleLocalAt", -- number, ТОЛЬКО НА КЛИЕНТЕ: свой подкат (руки и вид — Weapons.client, Guards.client)
 }
 
 -- Профиль игрока (этап 4, блок 1): загружен ли он из DataStore.

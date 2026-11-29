@@ -264,6 +264,11 @@ end
 
 local function setArrestable(robber: Robber, value: boolean)
 	robber.model:SetAttribute(RobberService.ArrestableAttr, value)
+	if not value then
+		-- Встал после шокера (или арестован): нажатия наручников сбрасываются (блок R)
+		robber.model:SetAttribute(GameState.ThiefAttr.CuffTaps, nil)
+		robber.model:SetAttribute(GameState.ThiefAttr.CuffStartedAt, nil)
+	end
 end
 
 ---------------------------------------------------------------- движение

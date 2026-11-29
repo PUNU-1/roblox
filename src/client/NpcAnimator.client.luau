@@ -628,6 +628,31 @@ local function stunnedPose(t: number, clock: number, height: number): Pose
 	return pose
 end
 
+-- Сбит подкатом (блок R): падает лицом вниз и барахтается — руки упираются в пол, ноги дёргаются.
+-- cuffed (0..1) — сколько нажатий наручников уже было: руки всё дальше за спиной.
+local function tackledPose(t: number, clock: number, height: number, cuffed: number): Pose
+	local pose: Pose = {}
+	local k = smooth(t / Settings.TackleFallSeconds)
+	local behind = smooth(cuffed)
+	local kick = math.sin(clock * 11)
+	local kick2 = math.sin(clock * 9 + 1.7)
+	local push = math.sin(clock * 6) * (1 - behind)
+	pose.Root = CFrame.new(0, -(height - 0.75) * k, 0) * R(-1.5 * k, 0, 0.05 * push * k)
+	pose.Waist = R((0.15 + 0.06 * push) * k)
+	pose.Neck = R(0.9 * k, 0.4 * math.sin(clock * 3) * k, 0)
+	pose.LeftShoulder = R(lerp(2.4 + 0.25 * push, -0.5, behind) * k, 0, lerp(-0.3, 0.5, behind) * k)
+	pose.RightShoulder = R(lerp(2.4 - 0.25 * push, -0.5, behind) * k, 0, lerp(0.3, -0.5, behind) * k)
+	pose.LeftElbow = R(lerp(0.6, 1.2, behind) * k)
+	pose.RightElbow = R(lerp(0.6, 1.2, behind) * k)
+	pose.LeftHip = R((0.1 + 0.25 * kick) * k)
+	pose.RightHip = R((0.1 - 0.25 * kick2) * k)
+	pose.LeftKnee = R((-0.3 - 0.5 * math.max(0, kick)) * k)
+	pose.RightKnee = R((-0.3 - 0.5 * math.max(0, -kick2)) * k)
+	pose.LeftAnkle = R(0.5 * k)
+	pose.RightAnkle = R(0.5 * k)
+	return pose
+end
+
 ---------------------------------------------------------------- грабители налёта (блок 4)
 
 local Robber = Config.Robber
@@ -830,6 +855,7 @@ end)
 
 local NO_TRIP_STATES = {
 	[Anim.Arrest] = true,
+	[Anim.Tackled] = true,
 	[Anim.Stunned] = true,
 	[Anim.Surrender] = true,
 	[Anim.Knockout] = true,
@@ -860,6 +886,9 @@ local function poseFor(state: any, t: number, clock: number, phase: number, move
 	local gun = if typeof(gunValue) == "string" then gunValue else ""
 	if state == Anim.Stunned then
 		return stunnedPose(t, clock, height)
+	elseif state == Anim.Tackled then
+		local taps = tonumber(model:GetAttribute(GameState.ThiefAttr.CuffTaps)) or 0
+		return tackledPose(t, clock, height, math.clamp(taps / Config.Catch.CuffTaps, 0, 1))
 	elseif state == Anim.Aim then
 		return aimPose(phase, move, gun, bump(clock - (shotAt[model] or 0), 0, 0.12))
 	elseif state == Anim.Advance then
@@ -927,6 +956,7 @@ end
 
 local NO_BREATH_STATES: { [string]: boolean } = {
 	[Anim.Stunned] = true,
+	[Anim.Tackled] = true,
 	[Anim.Knockout] = true,
 	[Anim.Arrest] = true,
 	[Anim.Punch] = true,
@@ -955,6 +985,7 @@ local STATIONARY_BREATH_STATES: { [string]: boolean } = {
 local NO_TURN_LEAD_STATES: { [string]: boolean } = {
 	[Anim.Aim] = true,
 	[Anim.Stunned] = true,
+	[Anim.Tackled] = true,
 	[Anim.Knockout] = true,
 	[Anim.Arrest] = true,
 	[Anim.Punch] = true,

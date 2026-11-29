@@ -54,6 +54,8 @@ local NAMES: { [string]: string } = {
 	VoteDifficulty = "VoteDifficulty", -- (level: string) Easy | Normal | Hardcore
 	-- этап 9, S9: престиж в хабе (решение 112)
 	RequestPrestige = "RequestPrestige", -- () сбросить уровень/опыт на 30+ уровне ради звезды P1..P10
+	-- блок R: поимка (всё проверяет CatchService)
+	Catch = "Catch", -- (action: string, target: Model) "Tackle" — подкат к вору, "Cuff" — одно нажатие наручников
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
@@ -78,6 +80,9 @@ local NAMES: { [string]: string } = {
 	-- этап 9, S9: "Prestige" (prestige, diamonds) — получена новая звезда престижа;
 	-- этап 9, S10: "WeeklyQuest" (text, reward) — выполнено задание недели
 	ProgressEvent = "ProgressEvent",
+	-- блок R: поимка — тому, кто ловил: "Hit" (подкат попал), "Miss" (промах), "Bounce" (Громила оттолкнул),
+	-- "Arrest" (value — серия: 1, 2, 3…)
+	CatchFx = "CatchFx", -- (kind: string, target: Instance?, value: number?)
 	ChestResult = "ChestResult", -- (diamonds: number, gold: boolean, xp: number?) ответ на OpenChest: награда сундука (этап 6, блок H2; этап 9, S1)
 }
 Remotes.Names = NAMES

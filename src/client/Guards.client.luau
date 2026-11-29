@@ -27,6 +27,7 @@ local HealthSettings = Config.Health
 local Stance = Config.Stance
 local Anim = Config.Animations
 local Actions = Config.Actions
+local CatchSettings = Config.Catch
 
 local localPlayer = Players.LocalPlayer
 
@@ -432,6 +433,58 @@ local function standingPose(player: Player, _character: Model, rig: Rig, clock: 
 	return pose
 end
 
+---------------------------------------------------------------- подкат и спотыкание (блок R)
+
+-- Подкат: бросок вперёд — корпус низко над полом, руки вытянуты к вору, ноги сзади. 0 — стоит, 1 — в броске.
+local function tackleAmount(player: Player, clock: number): number
+	local t = clock - number(player, PlayerAttr.TackleAt)
+	local total = CatchSettings.TacklePoseSeconds
+	if t < 0 or t >= total then
+		return 0
+	end
+	if t < total * 0.25 then
+		return smooth(t / (total * 0.25))
+	elseif t > total * 0.6 then
+		return 1 - smooth((t - total * 0.6) / (total * 0.4))
+	end
+	return 1
+end
+
+local function tacklePose(character: Model, k: number): Pose
+	local height = rootHeight(character)
+	return {
+		Root = CFrame.new(0, -(height - 1.3) * k, 0) * R(-1.15 * k),
+		Waist = R(0.1 * k),
+		Neck = R(0.7 * k),
+		LeftShoulder = R(2.9 * k, 0, 0.12 * k),
+		RightShoulder = R(2.9 * k, 0, -0.12 * k),
+		LeftElbow = R(0.15 * k),
+		RightElbow = R(0.15 * k),
+		LeftHip = R(-0.25 * k),
+		RightHip = R(0.2 * k),
+		LeftKnee = R(-0.35 * k),
+		RightKnee = R(-0.6 * k),
+	}
+end
+
+-- Спотыкается после промаха: согнулся вперёд, руки машут, чтобы не упасть.
+local function stumblePose(clock: number): Pose
+	local flail = math.sin(clock * 13)
+	return {
+		Root = CFrame.new(0, -0.35, 0) * R(-0.25, 0, 0.12 * flail),
+		Waist = R(-0.45, 0.2 * flail, 0),
+		Neck = R(0.35),
+		LeftShoulder = R(1.2 + 0.9 * flail, 0, -0.9),
+		RightShoulder = R(1.2 - 0.9 * flail, 0, 0.9),
+		LeftElbow = R(0.4),
+		RightElbow = R(0.4),
+		LeftHip = R(0.5),
+		RightHip = R(-0.2),
+		LeftKnee = R(-0.6),
+		RightKnee = R(-0.2),
+	}
+end
+
 ---------------------------------------------------------------- кадр
 
 local function poseFor(player: Player, character: Model, rig: Rig, clock: number): (Pose?, number)
@@ -443,6 +496,13 @@ local function poseFor(player: Player, character: Model, rig: Rig, clock: number
 	if down > 0 then
 		local move = math.clamp(rig.speed / HealthSettings.CrawlSpeed, 0, 1)
 		return crawlPose(character, down, rig.phase, move, clock), 0.18
+	end
+	local tackle = tackleAmount(player, clock)
+	if tackle > 0 then
+		return tacklePose(character, tackle), 0.15
+	end
+	if number(player, PlayerAttr.StumbleUntil) > clock then
+		return stumblePose(clock), 0.15
 	end
 	if number(player, PlayerAttr.ReviveTarget) ~= 0 then
 		return revivePose(clock), 0.25
@@ -636,7 +696,11 @@ local function ownCamera(dt: number)
 	if down > 0 or knocked > 0 then
 		crouch, lean = 0, 0
 	end
-	local drop = math.max(Knock.CameraDrop * knocked, HealthSettings.CameraDrop * down, Stance.CrouchDrop * crouch)
+	-- Свой подкат (блок R): вид опускается к полу и поднимается (локальное время — сразу, без ожидания сервера)
+	local tackleT = clock - math.max(number(localPlayer, PlayerAttr.TackleLocalAt), number(localPlayer, PlayerAttr.TackleAt))
+	local tackleTotal = CatchSettings.TacklePoseSeconds
+	local tackle = if tackleT >= 0 and tackleT < tackleTotal then math.sin(tackleT / tackleTotal * math.pi) else 0
+	local drop = math.max(Knock.CameraDrop * knocked, HealthSettings.CameraDrop * down, Stance.CrouchDrop * crouch, Anim.TackleCameraDrop * tackle)
 	-- Наклон не заглядывает сквозь стену: вбок — не дальше, чем свободно от головы
 	local leanOffset = lean * Stance.LeanOffset
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -663,7 +727,9 @@ local function ownCamera(dt: number)
 	end
 	-- Камера Roblox запоминает, куда смотрит: наклон вверх добавляем приращением (сбит — смотрит в потолок, встал — обратно)
 	local pitch = Knock.CameraPitch * knocked
+	local stumbling = number(localPlayer, PlayerAttr.StumbleUntil) > clock
 	local roll = Knock.CameraRoll * knocked - lean * Stance.LeanRoll
+		+ (if stumbling then Anim.StumbleRoll * math.sin(clock * 14) else 0)
 	lastRoll += (roll - lastRoll) * (1 - math.exp(-dt * Stance.BlendSpeed))
 	camera.CFrame = camera.CFrame * CFrame.Angles(pitch - lastPitch, 0, 0) * CFrame.Angles(0, 0, lastRoll)
 	lastPitch = pitch

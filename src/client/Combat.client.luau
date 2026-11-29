@@ -479,7 +479,7 @@ local function refreshPolice()
 	if GameState.get(GameState.Attr.PoliceArrived) == true then
 		policeLabel.Text = "🚨 POLICE ARRIVED"
 		policeLabel.TextColor3 = color
-		policeHint.Text = if touchOnly then "The robbers give up — arrest them for $5!" else "The robbers give up — hold F to arrest them for $5!"
+		policeHint.Text = if touchOnly then "The robbers give up — tap CUFF 3 times to arrest them for $5!" else "The robbers give up — tap F 3 times to cuff them for $5!"
 		return
 	end
 	local left = math.max(0, (tonumber(GameState.get(GameState.Attr.PoliceAt)) or 0) - Workspace:GetServerTimeNow())

@@ -245,6 +245,19 @@ function Mobile.weaponAction(): Action?
 	return if fn then fn() else nil
 end
 
+-- Поимка (блок R): TACKLE рядом с вором, CUFF у лежащего. Важнее подсказок и оружия: в погоне кнопка — подкат.
+-- Заполняет Catch.client, читает SmartButton.client.
+local catchAction: (() -> Action?)? = nil
+
+function Mobile.setCatchAction(fn: () -> Action?)
+	catchAction = fn
+end
+
+function Mobile.catchAction(): Action?
+	local fn = catchAction
+	return if fn then fn() else nil
+end
+
 ---------------------------------------------------------------- круглая кнопка
 
 export type RoundButton = {

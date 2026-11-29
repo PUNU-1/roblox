@@ -1478,6 +1478,18 @@ local function placeView(dt: number, camera: Camera)
 		return
 	end
 
+	-- Свой подкат (блок R): оружие из кадра, обе руки бросаются вперёд к вору
+	local tackleT = time - number(PlayerAttr.TackleLocalAt)
+	if tackleT >= 0 and tackleT < Config.Catch.TacklePoseSeconds then
+		hideWeapon(cf)
+		local reach = bump(tackleT, 0, Config.Catch.TacklePoseSeconds)
+		setArmVisible(leftArm, true)
+		setArmVisible(rightArm, true)
+		placeArm(leftArm, camPoint(cf, -0.4 + 0.1 * reach, -0.75 + 0.3 * reach, -1.0 - 0.75 * reach), cf:VectorToWorldSpace(LEFT_ARM_DIR), up, -1)
+		placeArm(rightArm, camPoint(cf, 0.4 - 0.1 * reach, -0.75 + 0.3 * reach, -1.0 - 0.75 * reach), cf:VectorToWorldSpace(RIGHT_ARM_DIR), up, 1)
+		return
+	end
+
 	-- Действие (бронежилет, покупка, ремонт, арест): оружие из кадра, руки заняты (этап 8, блок O)
 	local action, actionP = currentAction()
 	if action ~= "" then
@@ -1687,7 +1699,9 @@ local function step(dt: number)
 	syncView()
 	setBound(shift, shownKind ~= "")
 	local acting = currentAction() ~= ""
-	local visible = shift and not viewing() and not spectating() and (shownKind ~= "" or downed() or number(PlayerAttr.ReviveTarget) ~= 0 or acting)
+	local tackling = now() - number(PlayerAttr.TackleLocalAt) < Config.Catch.TacklePoseSeconds
+	local visible = shift and not viewing() and not spectating()
+		and (shownKind ~= "" or downed() or number(PlayerAttr.ReviveTarget) ~= 0 or acting or tackling)
 	if visible then
 		if container.Parent ~= camera then
 			container.Parent = camera

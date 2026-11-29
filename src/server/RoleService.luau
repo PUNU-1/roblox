@@ -44,6 +44,12 @@ local function knockedNow(player: Player): boolean
 	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
 end
 
+-- Промах подкатом или Громила оттолкнул (блок R): охранник спотыкается до StumbleUntil.
+local function stumblingNow(player: Player): boolean
+	local untilTime = player:GetAttribute(PlayerAttr.StumbleUntil)
+	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
+end
+
 -- Патруль или Разведчик в рывке (блок 5, этап 9 S5, AbilityService): атрибут AbilityUntil ещё не прошёл.
 local function sprintingNow(player: Player): boolean
 	local role = GameState.roleOf(player)
@@ -66,6 +72,8 @@ local function refreshMovement(player: Player)
 		speed, jump = 0, 0
 	elseif player:GetAttribute(PlayerAttr.Downed) == true then
 		speed, jump = Config.Health.CrawlSpeed, 0
+	elseif stumblingNow(player) then
+		speed, jump = Config.Catch.StumbleSpeed, 0
 	elseif player:GetAttribute(PlayerAttr.Crouch) == true then
 		speed, jump = Config.Stance.CrouchSpeed, 0
 	elseif sprintingNow(player) then
@@ -245,6 +253,22 @@ function RoleService.knockDown(player: Player, seconds: number): boolean
 	return true
 end
 
+-- Охранник спотыкается seconds секунд (блок R: промах подкатом, Громила оттолкнул): идёт медленно, не прыгает.
+function RoleService.stumble(player: Player, seconds: number)
+	local untilTime = Workspace:GetServerTimeNow() + seconds
+	player:SetAttribute(PlayerAttr.StumbleUntil, untilTime)
+	refreshMovement(player)
+	task.delay(seconds + 0.05, function()
+		if player.Parent and not stumblingNow(player) then
+			refreshMovement(player)
+		end
+	end)
+end
+
+function RoleService.isStumbling(player: Player): boolean
+	return stumblingNow(player)
+end
+
 function RoleService.closeAllViews()
 	for _, player in Players:GetPlayers() do
 		RoleService.setViewing(player, false)
@@ -338,6 +362,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	player:SetAttribute(PlayerAttr.ViewingCameras, false)
 	player:SetAttribute(PlayerAttr.ViewSource, "")
 	player:SetAttribute(PlayerAttr.KnockedUntil, 0) -- новый персонаж стоит на ногах
+	player:SetAttribute(PlayerAttr.StumbleUntil, 0)
 	phoneProps[player] = nil
 	task.defer(refreshMovement, player) -- лежал без сил или присел — так и остаётся
 	if RoleService.isParticipant(player) and isRoundPhase() then

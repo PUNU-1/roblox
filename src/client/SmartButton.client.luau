@@ -1,5 +1,6 @@
 -- Умная кнопка на телефоне (этап 8, блок Q, решение 102): одна большая круглая кнопка справа внизу, левее прыжка Roblox.
 -- Сама становится тем, что сейчас можно сделать, по приоритету:
+--   0) рядом вор — TACKLE, лежащий вор — CUFF (блок R, Catch.client через Mobile.setCatchAction);
 --   1) рядом подсказка ProximityPrompt (арест, ремонт камеры и щитка, подъём друга, покупка, рубильник, Check ID) —
 --      кнопка делает её действие: удержание — prompt:InputHoldBegin() / InputHoldEnd(), полоска внизу круга.
 --      Сами подсказки Roblox на телефоне спрятаны (Style = Custom), чтобы не было двух кнопок;
@@ -163,9 +164,11 @@ RunService.Heartbeat:Connect(function()
 		release()
 	end
 
-	local prompt = holdingPrompt or nearestPrompt()
-	local action: Mobile.Action? = nil
-	if not prompt then
+	-- Поимка (блок R) важнее всего: в погоне кнопка — TACKLE, у лежащего вора — CUFF
+	local catch = if holdingPrompt then nil else Mobile.catchAction()
+	local prompt = if catch then nil else holdingPrompt or nearestPrompt()
+	local action: Mobile.Action? = catch
+	if not prompt and not action then
 		action = holdingAction or Mobile.weaponAction()
 	end
 	local hide = blocked()

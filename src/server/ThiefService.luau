@@ -112,6 +112,8 @@ type Thief = {
 	nextPunch: number,
 	special: Special?, -- подкоп или крыша
 	stunUntil: number, -- шокер (блок 4): лежит до этого времени
+	downUntil: number, -- подкат (блок R): лежит до этого времени
+	immuneUntil: number, -- вскочил после подката: до этого времени увёртывается от нового
 	standing: boolean,
 	footsteps: Sound?,
 	connections: { RBXScriptConnection },
@@ -250,6 +252,8 @@ local function animFor(thief: Thief): string
 		return Anim.Arrest
 	elseif state == "Stunned" then
 		return Anim.Stunned
+	elseif state == "Tackled" then
+		return Anim.Tackled
 	elseif state == "Emerge" or state == "Ascend" then
 		return Anim.Climb
 	elseif state == "Roof" then
@@ -806,6 +810,25 @@ local function updateSpecial(thief: Thief)
 	end
 end
 
+-- Вор встал (подкат или шокер кончились): нажатия наручников сбрасываются (блок R).
+local function clearCuff(thief: Thief)
+	thief.model:SetAttribute(GameState.ThiefAttr.CuffTaps, nil)
+	thief.model:SetAttribute(GameState.ThiefAttr.CuffStartedAt, nil)
+end
+
+-- Убегает от ближайшего охранника.
+local function fleeFrom(thief: Thief, guardPosition: Vector3?)
+	local position = thief.root.Position
+	thief.state = "Flee"
+	thief.fleeUntil = now() + ThiefConfig.FleeSeconds
+	local away = if guardPosition then flat(position - guardPosition) else flat(thief.root.CFrame.LookVector)
+	if away.Magnitude < 0.1 then
+		away = Vector3.new(1, 0, 0)
+	end
+	thief.fleeTarget = position + away.Unit * ThiefConfig.FleeDistance
+	showSpotted(thief)
+end
+
 -- Состояния, в которых вор замечает охранника и убегает.
 local FLEE_STATES = { Approach = true, GoTask = true, Hold = true }
 -- Состояния, из которых вор бросается загораживать того, кто несёт Мону Лизу.
@@ -820,6 +843,24 @@ local function updateThief(thief: Thief)
 		if now() >= thief.stunUntil then
 			thief.humanoid.WalkSpeed = ThiefConfig.SneakSpeed
 			thief.state = nextState(thief)
+			clearCuff(thief)
+			syncAnim(thief)
+		else
+			stand(thief)
+		end
+		return
+	end
+	if thief.state == "Tackled" then
+		-- Подкат (блок R): лежит, его заковывают; не успели — вскакивает и убегает
+		if now() >= thief.downUntil then
+			thief.humanoid.WalkSpeed = ThiefConfig.SneakSpeed
+			thief.immuneUntil = now() + Config.Catch.GetUpImmune
+			clearCuff(thief)
+			if thief.options.noFlee or thief.info.NoFlee then
+				thief.state = nextState(thief)
+			else
+				fleeFrom(thief, (nearestGuard(thief.root.Position)))
+			end
 			syncAnim(thief)
 		else
 			stand(thief)
@@ -856,15 +897,7 @@ local function updateThief(thief: Thief)
 	if FLEE_STATES[thief.state] and not (thief.options.noFlee or thief.info.NoFlee) then
 		local guardPosition, guardDistance = nearestGuard(position)
 		if guardPosition and guardDistance < ThiefConfig.FleeRadius then
-			-- Заметил охранника — убегает в другую сторону
-			thief.state = "Flee"
-			thief.fleeUntil = now() + ThiefConfig.FleeSeconds
-			local away = flat(position - guardPosition)
-			if away.Magnitude < 0.1 then
-				away = Vector3.new(1, 0, 0)
-			end
-			thief.fleeTarget = position + away.Unit * ThiefConfig.FleeDistance
-			showSpotted(thief)
+			fleeFrom(thief, guardPosition) -- заметил охранника — убегает в другую сторону
 		end
 	end
 
@@ -1168,6 +1201,8 @@ function ThiefService.spawnSpecial(options: Options): Model?
 		nextPunch = 0,
 		special = nil,
 		stunUntil = 0,
+		downUntil = 0,
+		immuneUntil = 0,
 		standing = false,
 		footsteps = nil,
 		connections = {},
@@ -1297,6 +1332,66 @@ function ThiefService.stun(model: Model, seconds: number): boolean
 	end
 	HeistFx.stunEffect(model, seconds)
 	return true
+end
+
+-- Подкат охранника (блок R). "hit" — вор упал и лежит Catch.DownSeconds (его можно заковать), что нёс — роняет;
+-- "bounce" — Громила оттолкнул (сначала шокер); "dodge" — только что вскочил и увернулся; "none" — нельзя
+-- (арестован, сбежал, под полом, на крыше, уже лежит, переодет охранником).
+-- Шахтёра, вылезающего из дыры, и Стекольщика на верёвке подкат стаскивает на пол.
+function ThiefService.tackle(model: Model): string
+	local thief = thieves[model]
+	if not thief then
+		return "none"
+	end
+	local state = thief.state
+	if state == "Arrested" or state == "Escaped" or state == "Dig" or state == "Roof" or state == "RoofWait"
+		or state == "Tackled" or state == "Stunned" or thief.options.disguise
+	then
+		return "none"
+	end
+	if thief.info.NoTackle then
+		return "bounce"
+	end
+	if now() < thief.immuneUntil then
+		return "dodge"
+	end
+	local special = thief.special
+	if SPECIAL_STATES[state] and special then
+		-- Стащил с верёвки или из дыры: вор дальше ходит по полу, как обычный
+		local point = if state == "Emerge" then special.digPoint else special.landPoint
+		thief.root.CFrame = CFrame.new(point.X, special.floorY, point.Z) * thief.root.CFrame.Rotation
+		thief.root.Anchored = false
+		pcall(function()
+			thief.root:SetNetworkOwner(nil)
+		end)
+		thief.holdDone = true
+		if special.cut then
+			HeistFx.setRope(special.cut, special.floor + 0.2) -- верёвка висит до пола, по ней он потом полезет
+		end
+	end
+	thief.state = "Tackled"
+	thief.downUntil = now() + Config.Catch.DownSeconds
+	thief.punchStarted = 0
+	thief.punchTarget = nil
+	thief.humanoid.WalkSpeed = 0
+	stand(thief)
+	if thief.footsteps then
+		thief.footsteps:Stop()
+	end
+	ExhibitService.cancelSteal(model)
+	local carried = ExhibitService.getCarried(model)
+	if carried then
+		ExhibitService.returnHome(carried)
+	end
+	clearCuff(thief)
+	syncAnim(thief)
+	return "hit"
+end
+
+-- Вора можно заковывать: лежит после подката или шокера (блок R).
+function ThiefService.isCuffable(model: Model): boolean
+	local thief = thieves[model]
+	return thief ~= nil and (thief.state == "Tackled" or thief.state == "Stunned")
 end
 
 ---------------------------------------------------------------- ночь
