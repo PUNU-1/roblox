@@ -189,6 +189,77 @@ Theme.padding(6).Parent = moneyFrame
 moneyFrame.Visible = not TOUCH_TOP -- телефон: деньги — в строке сверху по центру
 Theme.pixelize(topLabel, moneyLabel)
 
+-- Монетки у счётчика денег при росте Money (этап 7, L3)
+local function spawnMoneyCoins()
+	local host = if TOUCH_TOP then topBar else moneyFrame
+	if not host.Visible then
+		return
+	end
+	local cfg = Config.Effects.CoinPop
+	local count = math.random(cfg.MinCount, cfg.MaxCount)
+	if localPlayer:GetAttribute(PlayerAttr.SettingLowGraphics) == true then
+		count = math.max(1, math.floor(count * Config.Effects.LowGraphicsParticleScale + 0.5))
+	end
+	for _ = 1, count do
+		local startX = -24 + math.random(-8, 4)
+		local startY = math.random(-4, 4)
+		local dx = math.random(-cfg.SpreadX, if TOUCH_TOP then cfg.SpreadX else 6)
+		local peakY = startY - math.random(math.floor(cfg.RiseY * 0.6), cfg.RiseY)
+		local endY = startY + cfg.DropY
+		local coin = Theme.new("Frame", {
+			Name = "CoinPop",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, startX, 0.5, startY),
+			Size = UDim2.fromOffset(cfg.Size, cfg.Size),
+			BackgroundColor3 = Colors.Gold,
+			BorderSizePixel = 0,
+			ZIndex = 20,
+			Parent = host,
+		})
+		local shine = Theme.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.35, 0.35),
+			Size = UDim2.fromOffset(math.max(2, cfg.Size // 3), math.max(2, cfg.Size // 3)),
+			BackgroundColor3 = Color3.fromHex("FFE08A"),
+			BorderSizePixel = 0,
+			ZIndex = 21,
+			Parent = coin,
+		})
+		local riseTime = cfg.Seconds * 0.38
+		local dropTime = cfg.Seconds * 0.62
+		local rise = TweenService:Create(coin, TweenInfo.new(riseTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, startX + math.floor(dx * 0.5), 0.5, peakY),
+		})
+		rise:Play()
+		task.delay(riseTime, function()
+			if not coin.Parent then
+				return
+			end
+			TweenService:Create(coin, TweenInfo.new(dropTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(1, startX + dx, 0.5, endY),
+				BackgroundTransparency = 1,
+			}):Play()
+			TweenService:Create(shine, TweenInfo.new(dropTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				BackgroundTransparency = 1,
+			}):Play()
+			task.delay(dropTime + 0.05, function()
+				if coin.Parent then
+					coin:Destroy()
+				end
+			end)
+		end)
+	end
+end
+
+local lastMoney = tonumber(localPlayer:GetAttribute(PlayerAttr.Money)) or 0
+table.insert(settingsConns, localPlayer:GetAttributeChangedSignal(PlayerAttr.Money):Connect(function()
+	local current = tonumber(localPlayer:GetAttribute(PlayerAttr.Money)) or 0
+	if current > lastMoney and localPlayer:GetAttribute(PlayerAttr.InRound) == true and GameState.phase() ~= Phase.Results then
+		spawnMoneyCoins()
+	end
+	lastMoney = current
+end))
+
 ---------------------------------------------------------------- крупная надпись
 
 local banner = Theme.label({
