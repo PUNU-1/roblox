@@ -734,7 +734,12 @@ local function clearSafe(exhibit: Exhibit, playOpenSound: boolean?)
 end
 
 local function buildSafeBox(exhibit: Exhibit, endsAt: number): Model
-	local boxCf, boxSize = exhibit.model:GetBoundingBox()
+	local boxCf, boxSize = exhibit.home, Vector3.new(2.5, 2.5, 2.5)
+	if exhibit.model:IsA("Model") then
+		boxCf, boxSize = exhibit.model:GetBoundingBox()
+	elseif exhibit.model:IsA("BasePart") then
+		boxCf, boxSize = exhibit.model.CFrame, exhibit.model.Size
+	end
 	local w = math.max(3.0, boxSize.X + 0.9)
 	local h = math.max(3.2, boxSize.Y + 0.8)
 	local d = math.max(3.0, boxSize.Z + 0.9)
