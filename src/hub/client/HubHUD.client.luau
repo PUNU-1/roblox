@@ -36,6 +36,7 @@ local HowToPlay = require(script.Parent:WaitForChild("HowToPlay"))
 local Gifts = require(script.Parent:WaitForChild("Gifts"))
 local Codes = require(script.Parent:WaitForChild("Codes"))
 local LevelBar = require(script.Parent:WaitForChild("LevelBar"))
+local LevelWindow = require(script.Parent:WaitForChild("LevelWindow"))
 local Quests = require(script.Parent:WaitForChild("Quests"))
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local ProgressFx = require(UI:WaitForChild("ProgressFx"))
@@ -69,7 +70,12 @@ SettingsWindow.start() -- применяем сохранённые настро
 -- Телефон (этап 8, блок Q): кнопки слева спрятаны в «Меню» (MobileMenu, кнопка ☰ в верхней полосе Roblox),
 -- полоска уровня — справа под алмазами, чтобы слева сверху было свободно для панели меню и эмоций.
 local LEVEL_TOP = if touchOnly then 62 else 64
-local levelBar = LevelBar.new(gui, touchOnly)
+local openLevelWindow: () -> ()
+local levelBar = LevelBar.new(gui, touchOnly, function()
+	if openLevelWindow then
+		openLevelWindow()
+	end
+end)
 if touchOnly then
 	levelBar.frame.AnchorPoint = Vector2.new(1, 0)
 	levelBar.frame.Position = UDim2.new(1, -Config.Mobile.Margin, 0, LEVEL_TOP)
@@ -347,6 +353,13 @@ local function openStore()
 	end
 end
 
+openLevelWindow = function()
+	if not launching() then
+		closeEmotesPanel()
+		LevelWindow.toggle()
+	end
+end
+
 local ITEMS: { MenuItem } = {
 	{ icon = "Shop", label = "SHOP", key = "B", action = openShop },
 	{ icon = "Classes", label = "CLASSES", key = "C", action = openClasses },
@@ -442,6 +455,14 @@ if touchOnly then
 			onActivated = item.action,
 		})
 	end
+	MobileMenu.add({
+		id = "LEVEL",
+		icon = "Favorite",
+		label = "LEVEL",
+		order = #ITEMS + 1,
+		dot = LevelWindow.canPrestige,
+		onActivated = openLevelWindow,
+	})
 end
 
 local buttons: { [string]: PixelButton.IconButton } = {}
