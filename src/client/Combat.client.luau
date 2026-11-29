@@ -17,6 +17,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local Mobile = require(script.Parent:WaitForChild("UI"):WaitForChild("Mobile"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local CameraShake = require(script.Parent:WaitForChild("CameraShake"))
 
 local PlayerAttr = GameState.PlayerAttr
 local Colors = Theme.Colors
@@ -290,6 +291,65 @@ localPlayer:GetAttributeChangedSignal(PlayerAttr.Armor):Connect(function()
 		TweenService:Create(armorFill, TweenInfo.new(0.3), { BackgroundColor3 = Color3.fromHex("4A90E2") }):Play()
 	end
 	lastArmor = armor
+end)
+
+---------------------------------------------------------------- тряска камеры (L5): удар Громилы и разбитая витрина
+
+local ShakeCfg = Config.Shake
+local lastKnockedAt = number(localPlayer, PlayerAttr.KnockedAt)
+
+localPlayer:GetAttributeChangedSignal(PlayerAttr.KnockedAt):Connect(function()
+	local at = number(localPlayer, PlayerAttr.KnockedAt)
+	if at > 0 and at ~= lastKnockedAt then
+		lastKnockedAt = at
+		if math.abs(Workspace:GetServerTimeNow() - at) <= 2 and onShift() then
+			CameraShake.shake(ShakeCfg.KnockStrength, ShakeCfg.KnockSeconds)
+		end
+	else
+		lastKnockedAt = at
+	end
+end)
+
+local recentSmashes: { { pos: Vector3, at: number } } = {}
+
+local function alreadyShookGlass(pos: Vector3, now: number): boolean
+	for index = #recentSmashes, 1, -1 do
+		local item = recentSmashes[index]
+		if now - item.at > ShakeCfg.GlassDedupeSeconds then
+			table.remove(recentSmashes, index)
+		elseif (item.pos - pos).Magnitude <= ShakeCfg.GlassDedupeRadius then
+			return true
+		end
+	end
+	return false
+end
+
+Workspace.ChildAdded:Connect(function(child)
+	if child.Name ~= "GlassShard" or not child:IsA("BasePart") or not onShift() then
+		return
+	end
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local camera = Workspace.CurrentCamera
+	local listenerPos = if root and root:IsA("BasePart")
+		then root.Position
+		elseif camera then camera.CFrame.Position
+		else nil
+	if not listenerPos then
+		return
+	end
+	local shardPos = child.Position
+	local dist = (shardPos - listenerPos).Magnitude
+	if dist > ShakeCfg.GlassMaxDistance then
+		return
+	end
+	local now = os.clock()
+	if alreadyShookGlass(shardPos, now) then
+		return
+	end
+	table.insert(recentSmashes, { pos = shardPos, at = now })
+	local falloff = math.clamp(1 - dist / ShakeCfg.GlassMaxDistance, 0.25, 1)
+	CameraShake.shake(ShakeCfg.GlassStrength * falloff, ShakeCfg.GlassSeconds)
 end)
 
 ---------------------------------------------------------------- чужие выстрелы

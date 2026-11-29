@@ -27,6 +27,7 @@ local Mobile = require(script.Parent:WaitForChild("UI"):WaitForChild("Mobile"))
 local MobileMenu = require(script.Parent:WaitForChild("UI"):WaitForChild("MobileMenu"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local ActionProps = require(script.Parent:WaitForChild("ActionProps"))
+local CameraShake = require(script.Parent:WaitForChild("CameraShake"))
 
 local PlayerAttr = GameState.PlayerAttr
 local Weapons = Config.Weapons
@@ -429,6 +430,10 @@ local function shoot(kind: string)
 		cameraKick += math.rad(info.RecoilPitch) * recoil
 		cameraKickYaw += math.rad(info.RecoilYaw) * recoil * (math.random() * 2 - 1)
 		spread = math.min(1, spread + 0.25 * recoil)
+		local shakeInfo = (Config.Shake.Weapons :: any)[kind]
+		if shakeInfo then
+			CameraShake.shake(shakeInfo.Strength * recoil, shakeInfo.Seconds)
+		end
 	end
 	Fx.shotSound(kind, nil)
 	lastShotAt = now()
