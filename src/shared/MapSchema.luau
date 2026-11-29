@@ -62,6 +62,7 @@ local MapSchema = {
 
 	-- Папки, которые появляются во время игры (прямо в Workspace)
 	Thieves = "Thieves", -- воры
+	Smoke = "ThiefSmoke", -- дымовые облака воров (блок R3): детали с атрибутами SmokeRadius и SmokeUntil
 	Tourists = "Tourists", -- туристы днём
 	HallDoors = "HallDoors", -- заколоченные двери в залы (модели с атрибутом Hall)
 	WingDoors = "WingDoors", -- заколоченные стены крыльев (этап 5, блок B): модели с атрибутом Wing, детали Boards и Sign

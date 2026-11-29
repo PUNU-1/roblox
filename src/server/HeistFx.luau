@@ -592,6 +592,76 @@ end
 ---------------------------------------------------------------- день и ночь
 
 -- Утро: витрины целые, следы воров (дыры в полу, тренога, верёвка, дыра в стекле) убраны.
+-- Дымовая шашка Карманника (блок R3): густое облако на seconds секунд. Сквозь него не видно (throughSmoke):
+-- подкат не достаёт, клиенты не предлагают цель. Облако — деталь с атрибутами SmokeRadius / SmokeUntil.
+local smokeFolder: Folder? = nil
+local smokes: { { center: Vector3, radius: number, untilTime: number } } = {}
+
+function HeistFx.smokeCloud(at: Vector3, seconds: number, radius: number)
+	local folder = smokeFolder
+	if not folder then
+		local created = Instance.new("Folder")
+		created.Name = MapSchema.Smoke
+		created.Parent = Workspace
+		smokeFolder = created
+		folder = created
+	end
+	local center = at + Vector3.new(0, 2.5, 0)
+	local untilTime = Workspace:GetServerTimeNow() + seconds
+	local part = Instance.new("Part")
+	part.Name = "SmokeCloud"
+	part.Size = Vector3.new(1, 1, 1)
+	part.CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0))
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part:SetAttribute("SmokeRadius", radius)
+	part:SetAttribute("SmokeUntil", untilTime)
+	part:SetAttribute("SmokeCenter", center)
+	part.Parent = folder
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 194, 200), Color3.fromRGB(130, 134, 142))
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, radius * 1.7) })
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.7, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(2.5, 4)
+	emitter.Speed = NumberRange.new(3, 6)
+	emitter.SpreadAngle = Vector2.new(180, 40)
+	emitter.Acceleration = Vector3.new(0, 1, 0)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-25, 25)
+	emitter.Rate = 45
+	emitter.Parent = part
+	emitter:Emit(25) -- сразу густо
+	Audio.playOnce(Config.Sounds.Smoke, part, Config.Sounds.SmokeVolume, 3, Config.Sounds.SmokeSpeed)
+	table.insert(smokes, { center = center, radius = radius, untilTime = untilTime })
+	task.delay(seconds, function()
+		emitter.Rate = 0
+		Debris:AddItem(part, 5)
+	end)
+end
+
+-- Отрезок from → to проходит сквозь дымовое облако вора.
+function HeistFx.throughSmoke(from: Vector3, to: Vector3): boolean
+	local time = Workspace:GetServerTimeNow()
+	local segment = to - from
+	local length = segment.Magnitude
+	for index = #smokes, 1, -1 do
+		local smoke = smokes[index]
+		if time >= smoke.untilTime then
+			table.remove(smokes, index)
+		elseif length > 0.01 then
+			local t = math.clamp((smoke.center - from):Dot(segment) / (length * length), 0, 1)
+			if (from + segment * t - smoke.center).Magnitude < smoke.radius then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Шокер (блок 4): искры по телу и звёздочки над головой у оглушённого вора или грабителя на seconds секунд.
 function HeistFx.stunEffect(model: Model, seconds: number)
 	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")

@@ -1,12 +1,14 @@
 -- Воры (блок 3). У каждого вора есть вид (Config.ThiefTypes, внешний вид — ThiefKinds) и приказ от волны
 -- (Options, WaveService): через какую дверь войти, что сделать до кражи, ждать ли во входном холле.
 -- Обычный путь: дверь без охраны -> (задание) -> (ждёт) -> экспонат подальше от охраны -> кража 3 сек ->
--- бегом с экспонатом над головой к ближайшей двери. Замечает охранника — убегает.
+-- бегом с экспонатом над головой к ближайшей двери. Замечает охранника — прячется за укрытием (блок R3),
+-- потом идёт к цели другим путём; фонарик в лицо пугает; Карманник бросает дым, Тень исчезает в темноте.
 -- Пока один вор несёт (или снимает) Мону Лизу, остальные загораживают путь охране.
 -- Всё поведение считает сервер; руки и ноги двигают клиенты (NpcAnimator) по атрибуту AnimState.
 
 local Debris = game:GetService("Debris")
 local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -75,6 +77,9 @@ type Special = {
 	roofY: number, -- высота корня на крыше
 }
 
+-- Укрытие (блок R3): точка на полу за перегородкой, колонной, высоким предметом или в тёмном углу комнаты.
+type Cover = { position: Vector3, hall: string, corner: boolean }
+
 type Thief = {
 	model: Model,
 	humanoid: Humanoid,
@@ -115,12 +120,24 @@ type Thief = {
 	stunUntil: number, -- шокер (блок 4): лежит до этого времени
 	downUntil: number, -- подкат (блок R): лежит до этого времени
 	immuneUntil: number, -- вскочил после подката: до этого времени увёртывается от нового
+	-- блок R3: прячется, пугается, свой побег
+	cover: Cover?, -- укрытие, к которому бежит или за которым прячется
+	hideUntil: number,
+	panicUntil: number, -- в панике бежит быстрее
+	via: Vector3?, -- после пряток идёт к цели через эту точку («другим путём»)
+	viaUntil: number,
+	startleUntil: number,
+	litTime: number, -- сколько секунд подряд в луче фонарика
+	scareReadyAt: number,
+	smokeUsed: boolean,
+	vanishReadyAt: number,
 	standing: boolean,
 	footsteps: Sound?,
 	connections: { RBXScriptConnection },
 }
 
 local thieves: { [Model]: Thief } = {}
+local covers: { Cover } = {}
 local folder: Folder
 local active = false
 local updateConnection: RBXScriptConnection? = nil
@@ -268,6 +285,12 @@ local function animFor(thief: Thief): string
 		return Anim.Tackled
 	elseif state == "Cornered" then
 		return Anim.Surrender
+	elseif state == "Hide" then
+		return Anim.Hide
+	elseif state == "Startled" then
+		return Anim.Startled
+	elseif state == "ToCover" then
+		return thief.info.RunAnim or Anim.Run
 	elseif state == "Emerge" or state == "Ascend" then
 		return Anim.Climb
 	elseif state == "Roof" then
@@ -830,7 +853,89 @@ local function clearCuff(thief: Thief)
 	thief.model:SetAttribute(GameState.ThiefAttr.CuffStartedAt, nil)
 end
 
--- Убегает от ближайшего охранника.
+---------------------------------------------------------------- укрытия, испуг, свой побег (блок R3)
+
+local function sightParams(): RaycastParams
+	local ignore: { Instance } = { folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local tourists = Workspace:FindFirstChild(MapSchema.Tourists)
+	if tourists then
+		table.insert(ignore, tourists)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return params
+end
+
+-- Присевшего в этой точке не видно ни одному охраннику (между ними стена, перегородка, колонна).
+local function hiddenFrom(point: Vector3, guards: { Vector3 }, params: RaycastParams): boolean
+	local target = point + Vector3.new(0, 2.2, 0)
+	for _, guard in guards do
+		local eye = guard + Vector3.new(0, 1.5, 0)
+		if not Workspace:Raycast(eye, target - eye, params) then
+			return false
+		end
+	end
+	return true
+end
+
+local function coverTaken(cover: Cover, by: Thief): boolean
+	for _, other in thieves do
+		if other ~= by and other.cover == cover and (other.state == "ToCover" or other.state == "Hide") then
+			return true
+		end
+	end
+	return false
+end
+
+-- Укрытие от охранника threat: не дальше CoverSearchRadius, не ближе CoverMinFromGuard к охраннику, не в его
+-- сторону; за ним не видно ни одного охранника (тёмный угол — если охрана далеко). nil — подходящего нет.
+local function chooseCover(thief: Thief, threat: Vector3, exclude: Cover?): Cover?
+	local position = thief.root.Position
+	local away = flat(position - threat)
+	local awayUnit = if away.Magnitude > 0.1 then away.Unit else nil
+	type Candidate = { cover: Cover, score: number, toThreat: number }
+	local candidates: { Candidate } = {}
+	for _, cover in covers do
+		if cover ~= exclude and GameState.isHallOpen(cover.hall) and not coverTaken(cover, thief) then
+			local fromThief = flatDistance(cover.position, position)
+			local toThreat = flatDistance(cover.position, threat)
+			if fromThief >= 3 and fromThief <= ThiefConfig.CoverSearchRadius and toThreat >= ThiefConfig.CoverMinFromGuard then
+				local towardThreat = 0
+				if awayUnit then
+					local dir = flat(cover.position - position)
+					towardThreat = if dir.Magnitude > 0.1 then -dir.Unit:Dot(awayUnit) else 0
+				end
+				if towardThreat < 0.4 then
+					table.insert(candidates, { cover = cover, score = fromThief + towardThreat * 15, toThreat = toThreat })
+				end
+			end
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.score < b.score
+	end)
+	local guards = ThiefService.guardPositions()
+	local params = sightParams()
+	for index, candidate in candidates do
+		if index > 12 then
+			break -- лучей не больше дюжины
+		end
+		local hidden = hiddenFrom(candidate.cover.position, guards, params)
+		if hidden or (candidate.cover.corner and candidate.toThreat >= ThiefConfig.CornerDarkDistance) then
+			return candidate.cover
+		end
+	end
+	return nil
+end
+
+-- Убегает от ближайшего охранника (укрытия нет); добежал — прячется прямо там.
 local function fleeFrom(thief: Thief, guardPosition: Vector3?)
 	local position = thief.root.Position
 	thief.state = "Flee"
@@ -843,10 +948,151 @@ local function fleeFrom(thief: Thief, guardPosition: Vector3?)
 	showSpotted(thief)
 end
 
--- Состояния, в которых вор замечает охранника и убегает.
+-- Заметил охранника — бежит к укрытию (нет укрытия — просто прочь).
+local function seekCover(thief: Thief, threat: Vector3?, panic: boolean?)
+	local previous = thief.cover
+	local cover = if threat then chooseCover(thief, threat, if panic then previous else nil) else nil
+	if not cover then
+		thief.cover = nil
+		fleeFrom(thief, threat)
+		return
+	end
+	thief.cover = cover
+	thief.state = "ToCover"
+	thief.via = nil
+	thief.panicUntil = if panic then now() + ThiefConfig.PanicSeconds else 0
+	showSpotted(thief)
+end
+
+-- Посидел в укрытии — к цели другим путём: цель выбирается заново (подальше от охраны), а сначала — точка сбоку,
+-- не по прямой к цели и не рядом с охраной.
+local function leaveCover(thief: Thief)
+	thief.cover = nil
+	thief.state = nextState(thief)
+	local position = thief.root.Position
+	local guards = ThiefService.guardPositions()
+	if thief.state == "Approach" then
+		thief.target = ExhibitService.pickTarget(thief.model, thief.options.target, guards) or thief.target
+	end
+	local goal = if thief.state == "GoTask" then taskPoint(thief) elseif thief.target then thief.target.stand else nil
+	if not goal then
+		return
+	end
+	local direct = flat(goal - position)
+	if direct.Magnitude < 15 then
+		return
+	end
+	local best, bestScore = nil, -math.huge
+	for _, cover in covers do
+		local distance = flatDistance(cover.position, position)
+		if distance >= ThiefConfig.DetourMin and distance <= ThiefConfig.DetourMax and GameState.isHallOpen(cover.hall) then
+			local dot = flat(cover.position - position).Unit:Dot(direct.Unit)
+			if dot > -0.2 and dot < 0.6 and flatDistance(cover.position, goal) < direct.Magnitude + 5 then
+				local guardDistance = math.huge
+				for _, guard in guards do
+					guardDistance = math.min(guardDistance, flatDistance(guard, cover.position))
+				end
+				if guardDistance >= 12 and guardDistance > bestScore then
+					best, bestScore = cover.position, guardDistance
+				end
+			end
+		end
+	end
+	thief.via = best
+	thief.viaUntil = now() + ThiefConfig.DetourSeconds
+end
+
+-- Охранник светит фонариком на вора: фонарик горит, вор ближе ScareRange, в конусе ScareAngle от взгляда
+-- (по HumanoidRootPart) и между ними нет стены. Возвращает позицию охранника или nil.
+local SCARE_COS = math.cos(math.rad(ThiefConfig.ScareAngle))
+local function litBy(thief: Thief): Vector3?
+	local body = thief.model:FindFirstChild("UpperTorso") or thief.root
+	if not body:IsA("BasePart") then
+		return nil
+	end
+	local params: RaycastParams? = nil
+	for _, player in RoleService.participants() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local head = character and character:FindFirstChild("Head")
+		if player:GetAttribute(GameState.PlayerAttr.FlashlightOn) == true and not RoleService.isDowned(player)
+			and root and root:IsA("BasePart") and head and head:IsA("BasePart")
+		then
+			local offset = body.Position - head.Position
+			local flatOffset = flat(offset)
+			local look = flat(root.CFrame.LookVector)
+			if offset.Magnitude <= ThiefConfig.ScareRange and flatOffset.Magnitude > 0.1 and look.Magnitude > 0.1
+				and flatOffset.Unit:Dot(look.Unit) >= SCARE_COS
+			then
+				params = params or sightParams()
+				if not Workspace:Raycast(head.Position, offset, params) then
+					return root.Position
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function startle(thief: Thief)
+	thief.state = "Startled"
+	thief.startleUntil = now() + ThiefConfig.StartleSeconds
+	thief.scareReadyAt = now() + ThiefConfig.ScareCooldown
+	thief.litTime = 0
+	thief.cover = nil
+	ExhibitService.cancelSteal(thief.model)
+	stand(thief)
+	showSpotted(thief)
+	syncAnim(thief)
+end
+
+-- Состояния, в которых вор живой и всё замечает: фонарик пугает, Карманник бросает дым, Тень исчезает.
+local SENSE_STATES = { Approach = true, GoTask = true, Hold = true, Flee = true, ToCover = true, Hide = true, Steal = true, Escape = true, Task = true }
+
+-- Чувства вора за один шаг (dt). true — вор вздрогнул (дальше в этом шаге ничего не делает).
+local function updateSenses(thief: Thief, dt: number): boolean
+	if not SENSE_STATES[thief.state] or thief.options.disguise or thief.options.noFlee or thief.info.NoFlee then
+		return false
+	end
+	local time = now()
+	local model = thief.model
+	local lit = litBy(thief)
+	thief.litTime = if lit then thief.litTime + dt else 0
+	-- Тень (решение 117): в темноте, не в луче, раз в VanishCooldown почти невидима; луч фонарика её выдаёт
+	if thief.info.Vanish then
+		local vanishUntil = tonumber(model:GetAttribute(GameState.ThiefAttr.VanishUntil)) or 0
+		if lit and vanishUntil > time then
+			model:SetAttribute(GameState.ThiefAttr.VanishUntil, time)
+		elseif not lit and time >= thief.vanishReadyAt then
+			thief.vanishReadyAt = time + ThiefConfig.VanishCooldown
+			model:SetAttribute(GameState.ThiefAttr.VanishUntil, time + ThiefConfig.VanishSeconds)
+		end
+	end
+	-- Карманник: охранник близко — один раз бросает дымовую шашку себе под ноги и убегает
+	if thief.info.Smoke and not thief.smokeUsed and thief.state ~= "Hide" then
+		local guardPosition, guardDistance = nearestGuard(thief.root.Position)
+		if guardPosition and guardDistance < ThiefConfig.SmokeRadius then
+			thief.smokeUsed = true
+			HeistFx.smokeCloud(thief.root.Position - Vector3.new(0, rootHeight(thief), 0), ThiefConfig.SmokeSeconds, ThiefConfig.SmokeCloudRadius)
+			if thief.state ~= "Escape" then
+				ExhibitService.cancelSteal(model)
+				seekCover(thief, guardPosition, true)
+			end
+			return false
+		end
+	end
+	-- Фонарик в лицо (решение 117): вздрагивает и замирает, потом к укрытию
+	if lit and thief.litTime >= ThiefConfig.ScareSeeSeconds and time >= thief.scareReadyAt then
+		startle(thief)
+		return true
+	end
+	return false
+end
+
+-- Состояния, в которых вор замечает охранника и прячется.
 local FLEE_STATES = { Approach = true, GoTask = true, Hold = true }
 -- Состояния, из которых вор бросается загораживать того, кто несёт Мону Лизу.
-local BLOCK_STATES = { Approach = true, GoTask = true, Hold = true, Flee = true, Block = true }
+local BLOCK_STATES = { Approach = true, GoTask = true, Hold = true, Flee = true, Block = true, ToCover = true, Hide = true }
 
 local function updateThief(thief: Thief)
 	if thief.state == "Arrested" or thief.state == "Escaped" then
@@ -872,7 +1118,20 @@ local function updateThief(thief: Thief)
 		if open and guardDistance > Config.Gates.CornerRadius * 1.5 then
 			thief.humanoid.WalkSpeed = ThiefConfig.SneakSpeed
 			clearCuff(thief)
-			fleeFrom(thief, guardPosition)
+			seekCover(thief, guardPosition, true)
+			syncAnim(thief)
+		end
+		return
+	end
+	if thief.state == "Startled" then
+		-- Фонарик (блок R3): замер; потом с добычей — дальше к выходу, без неё — к укрытию
+		stand(thief)
+		if now() >= thief.startleUntil then
+			if ExhibitService.getCarried(thief.model) then
+				thief.state = "Escape"
+			else
+				seekCover(thief, (nearestGuard(thief.root.Position)))
+			end
 			syncAnim(thief)
 		end
 		return
@@ -886,7 +1145,7 @@ local function updateThief(thief: Thief)
 			if thief.options.noFlee or thief.info.NoFlee then
 				thief.state = nextState(thief)
 			else
-				fleeFrom(thief, (nearestGuard(thief.root.Position)))
+				seekCover(thief, (nearestGuard(thief.root.Position)), true)
 			end
 			syncAnim(thief)
 		else
@@ -905,6 +1164,9 @@ local function updateThief(thief: Thief)
 		end
 		return
 	end
+	if updateSenses(thief, ThiefConfig.UpdateSeconds) then
+		return
+	end
 	local model = thief.model
 	local position = thief.root.Position
 	local carried = ExhibitService.getCarried(model)
@@ -918,18 +1180,32 @@ local function updateThief(thief: Thief)
 	elseif thief.state == "Block" or thief.state == "Escape" then
 		thief.state = nextState(thief)
 	elseif thief.state == "Flee" and now() >= thief.fleeUntil then
-		thief.state = nextState(thief)
+		-- Отбежал (укрытия не нашлось) — прячется прямо тут, а не идёт сразу назад
+		thief.state = "Hide"
+		thief.cover = nil
+		thief.hideUntil = now() + random:NextNumber(ThiefConfig.HideMinSeconds, ThiefConfig.HideMaxSeconds)
 	end
 
 	if FLEE_STATES[thief.state] and not (thief.options.noFlee or thief.info.NoFlee) then
 		local guardPosition, guardDistance = nearestGuard(position)
 		if guardPosition and guardDistance < ThiefConfig.FleeRadius then
-			fleeFrom(thief, guardPosition) -- заметил охранника — убегает в другую сторону
+			seekCover(thief, guardPosition) -- заметил охранника — к укрытию
 		end
 	end
 
 	-- Делаем
 	local state = thief.state
+	if (state == "Approach" or state == "GoTask") and thief.via then
+		-- Другим путём (блок R3): сначала точка сбоку
+		local via = thief.via :: Vector3
+		if flatDistance(position, via) < 3 or now() >= thief.viaUntil then
+			thief.via = nil
+		else
+			moveTowards(thief, via, walkSpeed(thief))
+			syncAnim(thief)
+			return
+		end
+	end
 	if state == "GoTask" then
 		local point = taskPoint(thief)
 		if not point then
@@ -1044,6 +1320,30 @@ local function updateThief(thief: Thief)
 		end
 	elseif state == "Flee" then
 		moveTowards(thief, thief.fleeTarget, speedFor(thief, ThiefConfig.RunSpeed))
+	elseif state == "ToCover" then
+		-- К укрытию (блок R3); охранник уже у укрытия — паника, к другому
+		local cover = thief.cover
+		if not cover then
+			thief.state = nextState(thief)
+		elseif guardNear(cover.position, ThiefConfig.PanicRadius) then
+			seekCover(thief, (nearestGuard(position)), true)
+		elseif flatDistance(position, cover.position) < 2 then
+			thief.state = "Hide"
+			thief.hideUntil = now() + random:NextNumber(ThiefConfig.HideMinSeconds, ThiefConfig.HideMaxSeconds)
+			stand(thief)
+		else
+			local speed = ThiefConfig.RunSpeed * (if now() < thief.panicUntil then ThiefConfig.PanicSpeedMul else 1)
+			moveTowards(thief, cover.position, speedFor(thief, speed))
+		end
+	elseif state == "Hide" then
+		-- Присел за укрытием (блок R3): патрулю за перегородкой не видно, оператору на камере — видно
+		stand(thief)
+		local guardPosition, guardDistance = nearestGuard(position)
+		if guardPosition and guardDistance < ThiefConfig.PanicRadius then
+			seekCover(thief, guardPosition, true)
+		elseif now() >= thief.hideUntil then
+			leaveCover(thief)
+		end
 	elseif state == "Block" then
 		-- Встаёт между охранником и тем, кто снимает или несёт Мону Лизу
 		local protected = mainBusy
@@ -1244,6 +1544,16 @@ function ThiefService.spawnSpecial(options: Options): Model?
 		stunUntil = 0,
 		downUntil = 0,
 		immuneUntil = 0,
+		cover = nil,
+		hideUntil = 0,
+		panicUntil = 0,
+		via = nil,
+		viaUntil = 0,
+		startleUntil = 0,
+		litTime = 0,
+		scareReadyAt = 0,
+		smokeUsed = false,
+		vanishReadyAt = now() + random:NextNumber(4, ThiefConfig.VanishCooldown),
 		standing = false,
 		footsteps = nil,
 		connections = {},
@@ -1352,6 +1662,8 @@ function ThiefService.stun(model: Model, seconds: number): boolean
 	end
 	local wasStunned = thief.state == "Stunned"
 	thief.state = "Stunned"
+	thief.cover = nil
+	thief.via = nil
 	thief.stunUntil = now() + seconds
 	thief.punchStarted = 0
 	thief.punchTarget = nil
@@ -1411,6 +1723,8 @@ function ThiefService.tackle(model: Model): string
 		end
 	end
 	thief.state = "Tackled"
+	thief.cover = nil
+	thief.via = nil
 	thief.downUntil = now() + Config.Catch.DownSeconds
 	thief.punchStarted = 0
 	thief.punchTarget = nil
@@ -1508,7 +1822,88 @@ function ThiefService.endNight()
 	end
 end
 
+-- Укрытия (блок R3): у каждой стороны перегородок, колонн и высоких предметов (не стеклянных витрин) — точка на полу
+-- (у длинной стороны — три), и тёмные углы комнат (углы полов). Заняты ли стены — проверяется коробкой.
+local function buildCovers(map: Instance)
+	table.clear(covers)
+	local overlap = OverlapParams.new()
+	overlap.RespectCanCollide = true
+	local function addPoint(point: Vector3, corner: boolean)
+		local floor = HeistFx.floorAt(point + Vector3.new(0, 3, 0))
+		if not floor then
+			return
+		end
+		if #Workspace:GetPartBoundsInBox(CFrame.new(floor + Vector3.new(0, 2.6, 0)), Vector3.new(1.4, 3, 1.4), overlap) > 0 then
+			return
+		end
+		local _, hall = HeistFx.areaAt(floor)
+		table.insert(covers, { position = floor, hall = hall, corner = corner })
+	end
+	local objects: { { cframe: CFrame, size: Vector3 } } = {}
+	local props = map:FindFirstChild(MapSchema.Props)
+	if props then
+		for _, child in props:GetDescendants() do
+			if child:IsA("Model") and child.Parent and not child.Parent:IsA("Model") and child.Name ~= MapSchema.Models.DisplayCase then
+				local ok, cframe, size = pcall(function()
+					return child:GetBoundingBox()
+				end)
+				if ok then
+					table.insert(objects, { cframe = cframe, size = size })
+				end
+			end
+		end
+	end
+	for _, part in map:GetDescendants() do
+		if part:IsA("BasePart") and part.Name == "ColumnShaft" then
+			-- Колонна лежит цилиндром на боку: её высота — Size.X
+			table.insert(objects, { cframe = CFrame.new(part.Position), size = Vector3.new(part.Size.Y, part.Size.X, part.Size.Z) })
+		end
+	end
+	for _, object in objects do
+		local size = object.size
+		local bottom = object.cframe.Position.Y - size.Y / 2
+		if size.Y >= ThiefConfig.CoverMinHeight and math.min(size.X, size.Z) >= 0.8 and math.max(size.X, size.Z) <= 16 and bottom < 2 then
+			local center = flat(object.cframe.Position)
+			local right = flat(object.cframe.RightVector)
+			local look = flat(object.cframe.LookVector)
+			right = if right.Magnitude > 0.1 then right.Unit else Vector3.xAxis
+			look = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
+			local sides = {
+				{ normal = right, half = size.X / 2, across = look, width = size.Z / 2 },
+				{ normal = -right, half = size.X / 2, across = look, width = size.Z / 2 },
+				{ normal = look, half = size.Z / 2, across = right, width = size.X / 2 },
+				{ normal = -look, half = size.Z / 2, across = right, width = size.X / 2 },
+			}
+			for _, side in sides do
+				local base = center + side.normal * (side.half + ThiefConfig.CoverGap)
+				if side.width >= 4 then
+					for _, t in { -0.6, 0, 0.6 } do
+						addPoint(base + side.across * side.width * t, false)
+					end
+				else
+					addPoint(base, false)
+				end
+			end
+		end
+	end
+	local geometry = map:FindFirstChild(MapSchema.Geometry)
+	if geometry then
+		local inset = ThiefConfig.CornerInset
+		for _, part in geometry:GetChildren() do
+			if part:IsA("BasePart") and typeof(part:GetAttribute("Hall")) == "string" and part.Size.X >= 10 and part.Size.Z >= 10 then
+				local halfX, halfZ = part.Size.X / 2 - inset, part.Size.Z / 2 - inset
+				for _, sx in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						addPoint(part.CFrame:PointToWorldSpace(Vector3.new(sx * halfX, 0, sz * halfZ)), true)
+					end
+				end
+			end
+		end
+	end
+end
+
 function ThiefService.init(map: Instance)
+	buildCovers(map)
 	local existing = Workspace:FindFirstChild(MapSchema.Thieves)
 	if existing and existing:IsA("Folder") then
 		folder = existing

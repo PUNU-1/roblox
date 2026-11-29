@@ -170,6 +170,8 @@ GameState.ThiefAnim = {
 	Knockout = "Knockout", -- «убит»: упал на спину со звёздочками
 	-- блок R: поимка
 	Tackled = "Tackled", -- сбит подкатом: лежит лицом вниз и барахтается, его заковывают 3 нажатиями
+	Hide = "Hide", -- блок R3: прячется за укрытием, присев, выглядывает
+	Startled = "Startled", -- блок R3: фонарик в лицо — вздрогнул и замер
 }
 
 -- Атрибуты модели вора (пишет сервер).
@@ -186,6 +188,7 @@ GameState.ThiefAttr = {
 	-- блок R: наручники (пишет CatchService, стирают ThiefService и RobberService, когда вор встал)
 	CuffTaps = "CuffTaps", -- number?, сколько раз уже нажали «наручники» (Config.Catch.CuffTaps — арест)
 	CuffStartedAt = "CuffStartedAt", -- number?, время сервера первого нажатия (окно Config.Catch.CuffWindow)
+	VanishUntil = "VanishUntil", -- number?, Тень почти невидима до этого времени (блок R3; рисуют клиенты)
 }
 
 -- Залы музея. Главный (центр, коридоры, входные холлы) открыт всегда,

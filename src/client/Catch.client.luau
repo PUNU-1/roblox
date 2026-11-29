@@ -109,9 +109,38 @@ local function isTackleable(model: Model): boolean
 	return true
 end
 
+-- Сквозь дымовое облако вора (блок R3, HeistFx.smokeCloud) не видно.
+local function throughSmoke(from: Vector3, to: Vector3): boolean
+	local folder = Workspace:FindFirstChild(MapSchema.Smoke)
+	if not folder then
+		return false
+	end
+	local time = now()
+	local segment = to - from
+	local length = segment.Magnitude
+	if length < 0.01 then
+		return false
+	end
+	for _, cloud in folder:GetChildren() do
+		local radius = cloud:GetAttribute("SmokeRadius")
+		local untilTime = cloud:GetAttribute("SmokeUntil")
+		local center = cloud:GetAttribute("SmokeCenter")
+		if typeof(radius) == "number" and typeof(untilTime) == "number" and typeof(center) == "Vector3" and untilTime > time then
+			local t = math.clamp((center - from):Dot(segment) / (length * length), 0, 1)
+			if (from + segment * t - center).Magnitude < radius then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function visible(from: Vector3, model: Model, thieves: Instance): boolean
 	local body = model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")
 	if not (body and body:IsA("BasePart")) then
+		return false
+	end
+	if throughSmoke(from, body.Position) then
 		return false
 	end
 	local ignore: { Instance } = { thieves }

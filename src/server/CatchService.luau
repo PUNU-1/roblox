@@ -29,6 +29,7 @@ local ScoreService = require(Server:WaitForChild("ScoreService"))
 local ThiefService = require(Server:WaitForChild("ThiefService"))
 local RobberService = require(Server:WaitForChild("RobberService"))
 local Audio = require(Server:WaitForChild("Audio"))
+local HeistFx = require(Server:WaitForChild("HeistFx"))
 
 local CatchService = {}
 
@@ -94,7 +95,7 @@ local function rootOf(instance: Instance?): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- Охранник видит вора: между головой и телом вора нет стены (персонажи и воры не мешают).
+-- Охранник видит вора: между головой и телом вора нет стены и дымового облака (персонажи и воры не мешают).
 local function canSee(player: Player, model: Model): boolean
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -116,6 +117,9 @@ local function canSee(player: Player, model: Model): boolean
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
+	if HeistFx.throughSmoke(head.Position, body.Position) then
+		return false -- дым Карманника (блок R3)
+	end
 	return Workspace:Raycast(head.Position, body.Position - head.Position, params) == nil
 end
 
