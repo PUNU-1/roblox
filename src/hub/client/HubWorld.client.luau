@@ -15,6 +15,7 @@ local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
 local Client = script.Parent
 local ClassesWindow = require(Client:WaitForChild("ClassesWindow"))
+local SkinsWindow = require(Client:WaitForChild("SkinsWindow"))
 local Gifts = require(Client:WaitForChild("Gifts"))
 local Quests = require(Client:WaitForChild("Quests"))
 local UI = Client:WaitForChild("UI")
@@ -165,7 +166,7 @@ local function wireStall(stall: Instance, index: number)
 			if kind == "Classes" then
 				ClassesWindow.open()
 			elseif kind == "Skins" then
-				openSoon("SKINS - SOON", "Custom uniform colors, flashlight beams, badges, and handcuffs are coming soon!")
+				SkinsWindow.open()
 			elseif kind == "Store" then
 				openSoon("STORE - SOON", "Diamond packs and instant class unlocks are coming soon!")
 			end

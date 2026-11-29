@@ -1058,6 +1058,29 @@ Icons.Invite = {
 	palette = { K = OUTLINE, s = "F5C9A0", b = "3BC6C1", g = "3FB56B" },
 }
 
+-- Этап 9, задание S7: кнопка SKINS — форма охранника с золотым значком и кисточкой
+Icons.Skins = {
+	rows = {
+		"................",
+		"....KKK..KKK....",
+		"...KbbbKKbbbK...",
+		"..KbbbbKKbbbbK..",
+		".KbbhbbbbbbhbbK.",
+		".KbbKbbYYbbKbbK.",
+		"..KKKbbYYbbKKK..",
+		"....KbbbbbbK....",
+		"....KbKKKKbK....",
+		"....KbbbbbbK....",
+		"....KbbbbbbK....",
+		"....KbbbbbbK....",
+		"....KbbbbbbK....",
+		"....KKKKKKKK....",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, b = "3BC6C1", h = "8DF2EE", Y = GOLD },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon

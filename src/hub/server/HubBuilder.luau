@@ -977,7 +977,7 @@ local function buildVendorStalls(kit: Kit, map: Folder)
 
 	local specs: { StallSpec } = {
 		{ kind = "Classes", title = "CLASSES", sub = "PICK & UNLOCK", soon = false, accent = GOLD_BRIGHT, shirt = hex("243B6B"), skin = Color3.fromRGB(235, 195, 160), x = 31 },
-		{ kind = "Skins", title = "SKINS", sub = "SOON", soon = true, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 41 },
+		{ kind = "Skins", title = "SKINS", sub = "UNIFORMS & GEAR", soon = false, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 41 },
 		{ kind = "Store", title = "STORE", sub = "SOON", soon = true, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 51 },
 	}
 
@@ -1010,7 +1010,8 @@ local function buildVendorStalls(kit: Kit, map: Folder)
 		light.Color = WINDOW_WARM
 		light.Parent = counter
 
-		makeWorldPrompt(counter, "StallPrompt", if spec.soon then "Info" else "Open classes", spec.title)
+		local actionLabel = if spec.soon then "Info" elseif spec.kind == "Skins" then "Open skins" else "Open classes"
+		makeWorldPrompt(counter, "StallPrompt", actionLabel, spec.title)
 		buildVendorNpc(stall, spec, cf * CFrame.new(0, 0.25, 0.8))
 
 		stall.Parent = stallsFolder
