@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
+local SkinModels = require(Shared:WaitForChild("SkinModels"))
 
 local Server = script.Parent
 local ModelLibrary = require(Server:WaitForChild("ModelLibrary"))
@@ -628,12 +629,16 @@ local function fakeGuard(player: Player?): Model?
 		end
 	end
 	local look = description or Instance.new("HumanoidDescription")
-	local uniform = Config.Uniform
-	look.TorsoColor = uniform.Torso
-	look.LeftArmColor = uniform.Arms
-	look.RightArmColor = uniform.Arms
-	look.LeftLegColor = uniform.Legs
-	look.RightLegColor = uniform.Legs
+	local uniformSkin = GameState.equippedSkin(player, "Uniform")
+	local badgeSkin = GameState.equippedSkin(player, "Badge")
+	local cuffsSkin = GameState.equippedSkin(player, "Handcuffs")
+	local flashlightSkin = GameState.equippedSkin(player, "Flashlight")
+	local palette = SkinModels.uniformPalette(uniformSkin)
+	look.TorsoColor = palette.torso
+	look.LeftArmColor = palette.arms
+	look.RightArmColor = palette.arms
+	look.LeftLegColor = palette.legs
+	look.RightLegColor = palette.legs
 	look.Shirt = 0
 	look.Pants = 0
 	look.GraphicTShirt = 0
@@ -657,8 +662,8 @@ local function fakeGuard(player: Player?): Model?
 	if not (model and rigHumanoid) then
 		return model
 	end
-	Uniform.badge(model)
-	Uniform.dressClass(model, if player then GameState.roleOf(player) else Config.Classes.Default)
+	Uniform.badge(model, badgeSkin)
+	Uniform.dressClass(model, if player then GameState.roleOf(player) else Config.Classes.Default, uniformSkin, cuffsSkin)
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		local flashlight = Config.Flashlight
@@ -668,7 +673,7 @@ local function fakeGuard(player: Player?): Model?
 		light.Range = flashlight.OthersRange
 		light.Angle = flashlight.Angle
 		light.Brightness = flashlight.OthersBrightness
-		light.Color = flashlight.Color
+		light.Color = SkinModels.flashlightColor(flashlightSkin)
 		light.Parent = head
 	end
 	return model

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local SkinModels = require(Shared:WaitForChild("SkinModels"))
 
 local PlayerAttr = GameState.PlayerAttr
 local Settings = Config.Flashlight
@@ -47,6 +48,10 @@ local function viewingCameras(): boolean
 	return localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true or localPlayer:GetAttribute(PlayerAttr.Spectating) == true
 end
 
+local function beamColor(player: Player): Color3
+	return SkinModels.flashlightColor(GameState.equippedSkin(player, "Flashlight"))
+end
+
 -- Фонарик в голове охранника (для других игроков, и для себя — когда смотришь камеры)
 local function headLight(player: Player): SpotLight?
 	local character = player.Character
@@ -64,7 +69,7 @@ local function headLight(player: Player): SpotLight?
 	created.Range = Settings.OthersRange
 	created.Angle = Settings.Angle
 	created.Brightness = Settings.OthersBrightness
-	created.Color = Settings.Color
+	created.Color = beamColor(player)
 	created.Shadows = false
 	created.Enabled = false
 	created.Parent = head
@@ -80,6 +85,7 @@ local function refreshHeadLights()
 		end
 		local light = if on then headLight(player) else nil
 		if light then
+			light.Color = beamColor(player)
 			light.Enabled = true
 		elseif not on then
 			local character = player.Character
@@ -113,5 +119,6 @@ RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, 
 	if holder.Parent ~= camera then
 		holder.Parent = camera -- деталь внутри камеры видна только этому игроку
 	end
+	ownLight.Color = beamColor(localPlayer)
 	holder.CFrame = camera.CFrame * Settings.HandOffset
 end)

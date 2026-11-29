@@ -2,9 +2,12 @@
 -- Только картинка на клиенте: от первого лица (Weapons.client) — детали у камеры, у других (Guards.client) —
 -- модель, приваренная к кисти. Что делает охранник, решает сервер (атрибуты Action, HealUntil, ReloadUntil).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SkinModels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SkinModels"))
+
 local ActionProps = {}
 
-export type Spec = { size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, cylinder: boolean? }
+export type Spec = { name: string?, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, cylinder: boolean? }
 
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- цилиндр Roblox лежит вдоль X: поворачиваем вдоль Z
 local STEEL = Color3.fromHex("B8C2CF")
@@ -21,8 +24,8 @@ ActionProps.Specs = {
 	Cuffs = {
 		{ size = Vector3.new(0.05, 0.32, 0.32), offset = CFrame.new(-0.2, 0, 0), color = STEEL, material = Enum.Material.Metal, cylinder = true },
 		{ size = Vector3.new(0.05, 0.32, 0.32), offset = CFrame.new(0.2, 0, 0), color = STEEL, material = Enum.Material.Metal, cylinder = true },
-		{ size = Vector3.new(0.12, 0.2, 0.2), offset = CFrame.new(-0.2, 0, 0), color = Color3.fromHex("2A2D33"), material = Enum.Material.Metal, cylinder = true },
-		{ size = Vector3.new(0.12, 0.2, 0.2), offset = CFrame.new(0.2, 0, 0), color = Color3.fromHex("2A2D33"), material = Enum.Material.Metal, cylinder = true },
+		{ name = "CuffHub", size = Vector3.new(0.12, 0.2, 0.2), offset = CFrame.new(-0.2, 0, 0), color = Color3.fromHex("2A2D33"), material = Enum.Material.Metal, cylinder = true },
+		{ name = "CuffHub", size = Vector3.new(0.12, 0.2, 0.2), offset = CFrame.new(0.2, 0, 0), color = Color3.fromHex("2A2D33"), material = Enum.Material.Metal, cylinder = true },
 		{ size = Vector3.new(0.24, 0.04, 0.04), offset = CFrame.new(0, -0.14, 0), color = STEEL, material = Enum.Material.Metal },
 	},
 	Bandage = {
@@ -53,7 +56,7 @@ ActionProps.LeftHanded = { Bandage = true } :: { [string]: boolean }
 -- Одна деталь вещи. anchored — для деталей у камеры; иначе без массы и столкновений (приваривается к кисти).
 function ActionProps.part(spec: Spec, anchored: boolean): Part
 	local part = Instance.new("Part")
-	part.Name = "ActionProp"
+	part.Name = spec.name or "ActionProp"
 	if spec.cylinder then
 		part.Shape = Enum.PartType.Cylinder
 	end
@@ -72,7 +75,7 @@ function ActionProps.part(spec: Spec, anchored: boolean): Part
 end
 
 -- Вещь в руке другого охранника: детали приварены к кисти Weld с явным C0. nil — нет такой кисти или вещи.
-function ActionProps.attach(character: Model, kind: string): Model?
+function ActionProps.attach(character: Model, kind: string, cuffsSkin: string?): Model?
 	local specs = ActionProps.Specs[kind]
 	local handOffset = ActionProps.HandOffsets[kind]
 	local hand = character:FindFirstChild(if ActionProps.LeftHanded[kind] then "LeftHand" else "RightHand")
@@ -90,6 +93,9 @@ function ActionProps.attach(character: Model, kind: string): Model?
 		weld.Parent = part
 		part.CFrame = hand.CFrame * weld.C0
 		part.Parent = model
+	end
+	if kind == "Cuffs" then
+		SkinModels.applyHandcuffsStyle(model, cuffsSkin)
 	end
 	model.Parent = character
 	return model

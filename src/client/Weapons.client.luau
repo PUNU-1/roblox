@@ -18,6 +18,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local SkinModels = require(Shared:WaitForChild("SkinModels"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local TouchButtons = require(script.Parent:WaitForChild("UI"):WaitForChild("TouchButtons"))
@@ -160,6 +161,16 @@ end
 local rightArm = newArm("Right")
 local leftArm = newArm("Left")
 
+local function refreshArmColors()
+	local palette = SkinModels.uniformPalette(GameState.equippedSkin(localPlayer, "Uniform"))
+	for _, arm in { rightArm, leftArm } do
+		arm.sleeve.Color = palette.arms
+		arm.cuff.Color = palette.torsoDark
+	end
+end
+refreshArmColors()
+localPlayer:GetAttributeChangedSignal(PlayerAttr.SkinUniform):Connect(refreshArmColors)
+
 local function setArmVisible(arm: Arm, visible: boolean)
 	local t = if visible then 0 else 1
 	for _, part in { arm.sleeve, arm.cuff, arm.glove, arm.thumb } do
@@ -238,6 +249,12 @@ local function showProp(name: string, cframe: CFrame)
 		props[name] = prop
 	end
 	usedProps[name] = true
+	if name == "Cuffs" then
+		local cuffsSkin = GameState.equippedSkin(localPlayer, "Handcuffs")
+		for _, part in prop.parts do
+			SkinModels.applyHandcuffsStyle(part, cuffsSkin)
+		end
+	end
 	for index, part in prop.parts do
 		part.CFrame = cframe * prop.offsets[index]
 		part.Transparency = 0

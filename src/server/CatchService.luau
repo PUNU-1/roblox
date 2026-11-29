@@ -15,6 +15,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local SkinModels = require(Shared:WaitForChild("SkinModels"))
 
 local Server = script.Parent
 local ModelLibrary = require(Server:WaitForChild("ModelLibrary"))
@@ -58,12 +59,13 @@ local function poof(position: Vector3)
 	tween:Play()
 end
 
-local function attachHandcuffs(model: Model)
+local function attachHandcuffs(model: Model, cuffsSkin: string?)
 	local hand = model:FindFirstChild("LeftHand")
 	if not (hand and hand:IsA("BasePart")) then
 		return
 	end
 	local cuffs = ModelLibrary.build(MapSchema.Models.Handcuffs, HANDCUFFS_STUB)
+	SkinModels.applyHandcuffsStyle(cuffs, cuffsSkin)
 	-- Наручники привариваются к левой кисти: у клиентов кисть двигает анимация ареста,
 	-- и наручники оказываются между сведёнными руками
 	local offset = Config.Catch.HandcuffsOffset
@@ -142,7 +144,7 @@ local function tryArrest(player: Player, model: Model, prompt: ProximityPrompt, 
 
 	prompt.Enabled = false
 	ScoreService.addCatch(player, model:GetAttribute(GameState.ThiefAttr.Kind))
-	attachHandcuffs(model)
+	attachHandcuffs(model, GameState.equippedSkin(player, "Handcuffs"))
 	showReward(model)
 	Audio.playOnce(Config.Sounds.Arrest, thiefRoot, Config.Sounds.ArrestVolume)
 

@@ -505,7 +505,8 @@ local function syncProp(player: Player, character: Model, rig: Rig, clock: numbe
 	end
 	rig.propKind = kind
 	if kind ~= "" then
-		rig.prop = ActionProps.attach(character, kind)
+		local cuffsSkin = if kind == "Cuffs" then GameState.equippedSkin(player, "Handcuffs") else nil
+		rig.prop = ActionProps.attach(character, kind, cuffsSkin)
 	end
 end
 

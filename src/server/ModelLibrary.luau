@@ -132,40 +132,35 @@ function ModelLibrary.place(name: string, pivot: CFrame, stubParts: { StubPart }
 	return instance
 end
 
--- Аксессуар друга или заглушка. Первая деталь заглушки становится Handle,
--- остальные привариваются к ней. attachmentName — к какой точке тела крепится.
-function ModelLibrary.accessory(name: string, stubParts: { StubPart }, attachmentName: string): Accessory
-	local template = findTemplate(name)
-	local accessory: Accessory
-	if template and template:IsA("Accessory") then
-		accessory = template:Clone()
-		stripScripts(accessory)
-	else
-		accessory = Instance.new("Accessory")
-		local handle: BasePart? = nil
-		for index, spec in stubParts do
-			local part = newStubPart(spec, index)
-			if not handle then
-				part.Name = "Handle"
-				part.CFrame = CFrame.identity
-				part.Parent = accessory
-				handle = part
-				local attachment = Instance.new("Attachment")
-				attachment.Name = attachmentName
-				attachment.Parent = part
-			else
-				part.CFrame = spec.offset
-				part.Parent = handle
-				-- Weld с явным C0, а не WeldConstraint: WeldConstraint запоминает положение деталей,
-				-- когда аксессуар попадает в мир, а к этому времени Handle уже перенесён на голову
-				local weld = Instance.new("Weld")
-				weld.Part0 = handle
-				weld.Part1 = part
-				weld.C0 = spec.offset
-				weld.Parent = part
-			end
+local function buildStubAccessory(stubParts: { StubPart }, attachmentName: string): Accessory
+	local accessory = Instance.new("Accessory")
+	local handle: BasePart? = nil
+	for index, spec in stubParts do
+		local part = newStubPart(spec, index)
+		if not handle then
+			part.Name = "Handle"
+			part.CFrame = CFrame.identity
+			part.Parent = accessory
+			handle = part
+			local attachment = Instance.new("Attachment")
+			attachment.Name = attachmentName
+			attachment.Parent = part
+		else
+			part.CFrame = spec.offset
+			part.Parent = handle
+			-- Weld с явным C0, а не WeldConstraint: WeldConstraint запоминает положение деталей,
+			-- когда аксессуар попадает в мир, а к этому времени Handle уже перенесён на голову
+			local weld = Instance.new("Weld")
+			weld.Part0 = handle
+			weld.Part1 = part
+			weld.C0 = spec.offset
+			weld.Parent = part
 		end
 	end
+	return accessory
+end
+
+local function finishAccessory(accessory: Accessory, name: string): Accessory
 	accessory.Name = name
 	forEachPart(accessory, function(part)
 		part.Anchored = false
@@ -175,6 +170,25 @@ function ModelLibrary.accessory(name: string, stubParts: { StubPart }, attachmen
 		part.Massless = true
 	end)
 	return accessory
+end
+
+-- Аксессуар друга или заглушка. Первая деталь заглушки становится Handle,
+-- остальные привариваются к ней. attachmentName — к какой точке тела крепится.
+function ModelLibrary.accessory(name: string, stubParts: { StubPart }, attachmentName: string): Accessory
+	local template = findTemplate(name)
+	local accessory: Accessory
+	if template and template:IsA("Accessory") then
+		accessory = template:Clone()
+		stripScripts(accessory)
+	else
+		accessory = buildStubAccessory(stubParts, attachmentName)
+	end
+	return finishAccessory(accessory, name)
+end
+
+-- Аксессуар строго по деталям stubParts (например, скины значка на грудь).
+function ModelLibrary.stubAccessory(name: string, stubParts: { StubPart }, attachmentName: string): Accessory
+	return finishAccessory(buildStubAccessory(stubParts, attachmentName), name)
 end
 
 -- Новые персонажи Roblox соединены суставами AnimationConstraint. Их положение приходит с сервера
