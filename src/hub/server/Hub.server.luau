@@ -28,13 +28,38 @@ local Audio = require(Server:WaitForChild("Audio"))
 
 local PlayerAttr = GameState.PlayerAttr
 
--- Свет: в комнате всегда вечер, тени от ламп
+-- Свет: тёплый закат на площади (S2, решение 105), фонари уже горят
 local light = Config.Hub.Lighting
 Lighting.GlobalShadows = true
 Lighting.ClockTime = light.ClockTime
 Lighting.Brightness = light.Brightness
+Lighting.GeographicLatitude = light.GeographicLatitude
 Lighting.Ambient = light.Ambient
 Lighting.OutdoorAmbient = light.OutdoorAmbient
+Lighting.ColorShift_Top = light.ColorShiftTop
+Lighting.ColorShift_Bottom = light.ColorShiftBottom
+
+local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+atmo.Density = light.Atmosphere.Density
+atmo.Offset = light.Atmosphere.Offset
+atmo.Color = light.Atmosphere.Color
+atmo.Decay = light.Atmosphere.Decay
+atmo.Glare = light.Atmosphere.Glare
+atmo.Haze = light.Atmosphere.Haze
+atmo.Parent = Lighting
+
+local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
+cc.Brightness = light.ColorCorrection.Brightness
+cc.Contrast = light.ColorCorrection.Contrast
+cc.Saturation = light.ColorCorrection.Saturation
+cc.TintColor = light.ColorCorrection.TintColor
+cc.Parent = Lighting
+
+local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
+bloom.Intensity = light.Bloom.Intensity
+bloom.Size = light.Bloom.Size
+bloom.Threshold = light.Bloom.Threshold
+bloom.Parent = Lighting
 
 PlaceFinder.init("Hub") -- место музея ищется в фоне; строка [PlaceFinder] в Output
 Audio.init() -- группы SoundGroup "Music" и "Effects" для настроек громкости
