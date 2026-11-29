@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
@@ -251,7 +250,7 @@ function Fx.arrestReward(model: Model, amount: number)
 	label.TextStrokeTransparency = 0
 	label.Parent = billboard
 	billboard.Parent = head
-	local seconds = Config.Thief.ArrestSeconds
+	local seconds = Config.Catch.ArrestShowSeconds
 	TweenService:Create(billboard, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		StudsOffset = Vector3.new(0, reward.EndHeight, 0),
 	}):Play()
@@ -383,17 +382,18 @@ local function watchThief(instance: Instance)
 			entry.arrested = true
 			Fx.arrest(instance)
 		end
-		if not entry.rewardShown and localPlayer and instance:GetAttribute(GameState.ThiefAttr.ArrestedBy) == localPlayer.UserId then
+		local reward = instance:GetAttribute(GameState.ThiefAttr.ArrestReward)
+		if not entry.rewardShown and localPlayer and instance:GetAttribute(GameState.ThiefAttr.ArrestedBy) == localPlayer.UserId
+			and typeof(reward) == "number"
+		then
 			entry.rewardShown = true
-			local mult = if instance:GetAttribute(GameState.ThiefAttr.Golden) == true
-				then Config.Events.List.GoldenThief.MoneyMultiplier
-				else 1
-			Fx.arrestReward(instance, Difficulty.scaleReward(Config.Money.PerArrest * mult, GameState.get(GameState.Attr.Difficulty)))
+			Fx.arrestReward(instance, reward) -- сумма с бонусом серии (блок R4) — от сервера
 		end
 	end
 
 	table.insert(entry.conns, instance:GetAttributeChangedSignal(GameState.NpcAttr.AnimState):Connect(checkArrest))
 	table.insert(entry.conns, instance:GetAttributeChangedSignal(GameState.ThiefAttr.ArrestedBy):Connect(checkArrest))
+	table.insert(entry.conns, instance:GetAttributeChangedSignal(GameState.ThiefAttr.ArrestReward):Connect(checkArrest))
 	table.insert(entry.conns, instance:GetAttributeChangedSignal("SlowedUntil"):Connect(function()
 		local val = instance:GetAttribute("SlowedUntil")
 		if typeof(val) == "number" and val > entry.lastSlowedUntil and val > Workspace:GetServerTimeNow() then

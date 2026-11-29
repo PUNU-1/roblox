@@ -5,14 +5,15 @@
 --    промах (вор уже дальше или увернулся) — охранник спотыкается; Громилу без шокера не свалить — отталкивает.
 --  • Наручники: пока вор лежит (подкат или шокер) или грабитель сдался / оглушён — Catch("Cuff", вор)
 --    Catch.CuffTaps раза за Catch.CuffWindow секунд (нажатия от всех охранников вместе). Не чаще MaxTapsPerSecond.
---  • Арест: руки вверх → наручники → облачко «пуф». Экспонат возвращается на место.
+--  • Арест (блок R4): вор на коленях в наручниках просится (пузырь), монетки, штамп ARRESTED! у того, кто заковал;
+--    через Catch.ArrestShowSeconds его забирает полиция (сине-красная вспышка у клиентов). Экспонат — на место.
+--    Серия: следующий арест за Combo.Window секунд — DOUBLE / TRIPLE ARREST и деньги ×1,5 / ×2.
 --  • Check ID (блок 3): с ночи Фальшивого охранника на каждом охраннике кнопка «Check ID» (держать 1 сек). На настоящем
 --    игроке — «ID OK» и короткая перезарядка; на переодетом Фальшивом охраннике та же кнопка — сразу арест.
 -- Клиенту не доверяем: всё решает сервер.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -49,31 +50,6 @@ local HANDCUFFS_STUB: { ModelLibrary.StubPart } = {
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
-end
-
-local function poof(position: Vector3)
-	local cloud = Instance.new("Part")
-	cloud.Name = "Poof"
-	cloud.Shape = Enum.PartType.Ball
-	cloud.Size = Vector3.new(1, 1, 1)
-	cloud.Position = position
-	cloud.Anchored = true
-	cloud.CanCollide = false
-	cloud.CanQuery = false
-	cloud.CanTouch = false
-	cloud.Material = Enum.Material.Neon
-	cloud.Color = Color3.fromRGB(235, 235, 235)
-	cloud.Transparency = 0.2
-	cloud.Parent = Workspace
-	local size = Config.Effects.PoofSize
-	local tween = TweenService:Create(cloud, TweenInfo.new(Config.Effects.PoofSeconds), {
-		Size = Vector3.new(size, size, size),
-		Transparency = 1,
-	})
-	tween.Completed:Once(function()
-		cloud:Destroy()
-	end)
-	tween:Play()
 end
 
 local function attachHandcuffs(model: Model, cuffsSkin: string?)
@@ -123,7 +99,11 @@ local function canSee(player: Player, model: Model): boolean
 	return Workspace:Raycast(head.Position, body.Position - head.Position, params) == nil
 end
 
--- Арест: вор замирает (руки вверх, наручники), деньги тому, кто заковал, потом «пуф».
+-- Серия арестов игрока (блок R4): сколько подряд и когда был последний.
+local streaks: { [Player]: { count: number, at: number } } = {}
+local random = Random.new()
+
+-- Арест: вор встаёт на колени в наручниках, деньги (с бонусом серии) тому, кто заковал, потом его забирает полиция.
 -- Возвращает true, если арест получился.
 local function completeArrest(player: Player, model: Model, robber: boolean): boolean
 	local thiefRoot = rootOf(model)
@@ -138,24 +118,44 @@ local function completeArrest(player: Player, model: Model, robber: boolean): bo
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.Enabled = false
 	end
-	model:SetAttribute(ThiefAttr.ArrestedBy, player.UserId)
 	model:SetAttribute(ThiefAttr.CuffTaps, nil)
 	model:SetAttribute(ThiefAttr.CuffStartedAt, nil)
+	-- Серия: следующий арест за Combo.Window секунд
+	local time = now()
+	local combo = Catch.Combo
+	local streak = streaks[player]
+	if streak and time - streak.at <= combo.Window then
+		streak.count += 1
+		streak.at = time
+	else
+		streak = { count = 1, at = time }
+		streaks[player] = streak
+	end
+	local multiplier = combo.Multipliers[math.min(streak.count, #combo.Multipliers)] or 1
 	local golden = not robber and model:GetAttribute(ThiefAttr.Golden) == true
-	ScoreService.addCatch(player, model:GetAttribute(ThiefAttr.Kind), golden)
+	local reward = ScoreService.addCatch(player, model:GetAttribute(ThiefAttr.Kind), golden, multiplier)
+	model:SetAttribute(ThiefAttr.ArrestReward, reward)
+	model:SetAttribute(ThiefAttr.Plea, Catch.Pleas[random:NextInteger(1, #Catch.Pleas)])
+	model:SetAttribute(ThiefAttr.ArrestedBy, player.UserId) -- после суммы: «+$» у клиента сразу с бонусом серии
 	attachHandcuffs(model, GameState.equippedSkin(player, "Handcuffs"))
 	Audio.playOnce(Sounds.Arrest, thiefRoot, Sounds.ArrestVolume)
-	fxRemote:FireClient(player, "Arrest", model, 1)
+	fxRemote:FireClient(player, "Arrest", model, streak.count)
 
-	task.delay(Config.Thief.ArrestSeconds, function()
-		if model.Parent then
-			poof(thiefRoot.Position)
-			if robber then
-				RobberService.remove(model)
-			else
-				ThiefService.remove(model)
-			end
+	-- Постоял на коленях на виду — полиция забирает (вспышка и свисток у клиентов), потом вора нет
+	task.delay(Catch.ArrestShowSeconds, function()
+		if not model.Parent then
+			return
 		end
+		model:SetAttribute(ThiefAttr.PoliceAt, now())
+		task.delay(Catch.PoliceFlashSeconds, function()
+			if model.Parent then
+				if robber then
+					RobberService.remove(model)
+				else
+					ThiefService.remove(model)
+				end
+			end
+		end)
 	end)
 	return true
 end
@@ -435,6 +435,7 @@ function CatchService.init()
 		holdStarted[player] = nil
 		lastTackle[player] = nil
 		lastTap[player] = nil
+		streaks[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)

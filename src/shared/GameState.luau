@@ -189,6 +189,10 @@ GameState.ThiefAttr = {
 	CuffTaps = "CuffTaps", -- number?, сколько раз уже нажали «наручники» (Config.Catch.CuffTaps — арест)
 	CuffStartedAt = "CuffStartedAt", -- number?, время сервера первого нажатия (окно Config.Catch.CuffWindow)
 	VanishUntil = "VanishUntil", -- number?, Тень почти невидима до этого времени (блок R3; рисуют клиенты)
+	-- блок R4: арест
+	ArrestReward = "ArrestReward", -- number?, сколько долларов получил тот, кто заковал (с бонусом серии)
+	Plea = "Plea", -- string?, что кричит вор в наручниках (пузырь над головой)
+	PoliceAt = "PoliceAt", -- number?, время сервера: полиция забирает вора (сине-красная вспышка, потом его нет)
 }
 
 -- Залы музея. Главный (центр, коридоры, входные холлы) открыт всегда,
@@ -478,6 +482,7 @@ GameState.PlayerAttr = {
 	TackleAt = "TackleAt", -- number, время сервера, когда охранник сделал подкат (поза у других — Guards.client)
 	StumbleUntil = "StumbleUntil", -- number, промах или Громила оттолкнул: охранник спотыкается до этого времени
 	TackleLocalAt = "TackleLocalAt", -- number, ТОЛЬКО НА КЛИЕНТЕ: свой подкат (руки и вид — Weapons.client, Guards.client)
+	HitStopUntil = "HitStopUntil", -- number, ТОЛЬКО НА КЛИЕНТЕ: стоп-кадр после попавшего подката (NpcAnimator, блок R4)
 }
 
 -- Профиль игрока (этап 4, блок 1): загружен ли он из DataStore.

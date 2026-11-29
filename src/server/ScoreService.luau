@@ -127,13 +127,14 @@ end
 
 -- Арест: деньги сразу и только тому, кто арестовал (решение 68). kind — вид вора (опыт, задание, достижение).
 -- golden — Золотой вор (этап 7, M2; этап 9, S1): ×3 долларов и +1 💎 тем же путём ProfileStore.addDiamonds.
-function ScoreService.addCatch(player: Player, kind: any, golden: boolean?)
+-- multiplier — бонус серии арестов (блок R4, Config.Catch.Combo). Возвращает, сколько долларов получил игрок.
+function ScoreService.addCatch(player: Player, kind: any, golden: boolean?, multiplier: number?): number
 	caughtTotal += 1
 	catchesByUser[player.UserId] = (catchesByUser[player.UserId] or 0) + 1
 	runArrestsByUser[player.UserId] = (runArrestsByUser[player.UserId] or 0) + 1
 	local goldenCfg = Config.Events.List.GoldenThief
 	local moneyMult = if golden then goldenCfg.MoneyMultiplier else 1
-	local reward = Difficulty.scaleReward(Config.Money.PerArrest * moneyMult, GameState.get(GameState.Attr.Difficulty))
+	local reward = Difficulty.scaleReward(Config.Money.PerArrest * moneyMult * (multiplier or 1), GameState.get(GameState.Attr.Difficulty))
 	arrestMoneyByUser[player.UserId] = (arrestMoneyByUser[player.UserId] or 0) + reward
 	player:SetAttribute(GameState.PlayerAttr.Money, (tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0) + reward)
 	player:SetAttribute(GameState.PlayerAttr.RunArrests, (tonumber(player:GetAttribute(GameState.PlayerAttr.RunArrests)) or 0) + 1)
@@ -147,6 +148,7 @@ function ScoreService.addCatch(player: Player, kind: any, golden: boolean?)
 	end
 	GameState.set(GameState.Attr.Caught, caughtTotal)
 	ProgressService.arrest(player, kind, golden) -- опыт, задание «арестуй», задание недели, достижения (этап 6, блок H1; этап 9, S10)
+	return reward
 end
 
 -- Грабителя остановили без ареста (убит или его забрала полиция, блок 4): считается пойманным, денег нет.

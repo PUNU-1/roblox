@@ -1348,7 +1348,7 @@ local Config = {
 		StealReachDistance = 3, -- на каком расстоянии от картины можно начать кражу
 		EscapeReachDistance = 4, -- на каком расстоянии от выхода вор считается сбежавшим
 		StandOffset = 2.5, -- насколько перед картиной встаёт вор
-		ArrestSeconds = 1.5, -- руки вверх -> наручники -> пуф
+		ArrestSeconds = 1.5, -- «+$» над пойманным всплывает столько секунд (сколько вор стоит в наручниках — Catch.ArrestShowSeconds)
 		Color = Color3.fromHex("151515"), -- маска вора
 		LoudStepMultiplier = 2.5, -- приманка топает громче и слышно дальше
 		-- Блок R3 (решение 117): живые воры вместо «убежал на 3 сек и вернулся»
@@ -1409,6 +1409,23 @@ local Config = {
 		MaxTapsPerSecond = 12, -- сервер: нажатия чаще — не считаются
 		CuffActionSeconds = 0.35, -- одно нажатие: поза «наручники» у себя и у других (Action = "Arrest")
 		InFrontWeight = 4, -- выбор цели на клиенте: вор перед глазами важнее ближнего сбоку
+		-- Блок R4 (решение 118): ощущение поимки и серия
+		HitStopSeconds = 0.08, -- подкат попал: стоп-кадр у того, кто сбил (замирают анимации у себя)
+		HitFovKick = 9, -- поле зрения дёргается на столько градусов
+		HitFovSeconds = 0.25,
+		HitShake = 0.35, -- и короткая тряска камеры
+		BamSeconds = 0.8, -- надпись BAM! над сбитым вором
+		ArrestShowSeconds = 3, -- вор в наручниках стоит на коленях на виду столько секунд, потом его забирает полиция
+		PoliceFlashSeconds = 0.7, -- сине-красная вспышка и свисток, вор исчезает
+		StampSeconds = 1.4, -- штамп ARRESTED! на экране того, кто заковал
+		CoinCount = 6, -- монетки вылетают из вора
+		CoinSeconds = 0.9,
+		Pleas = { "PLEASE NO!", "NOT AGAIN!", "I'LL BE GOOD!", "IT WASN'T ME!" }, -- что кричит вор в наручниках
+		Combo = {
+			Window = 10, -- баланс: следующий арест за столько секунд — серия
+			Multipliers = { 1, 1.5, 2 }, -- баланс: деньги за 1-й, 2-й, 3-й (и дальше) арест серии
+			Titles = { "", "DOUBLE ARREST!", "TRIPLE ARREST!" }, -- дальше — «N ARRESTS IN A ROW!»
+		},
 	},
 
 	Traps = {
@@ -1668,6 +1685,11 @@ local Config = {
 		Cuff = "rbxassetid://9114763696", -- одно нажатие наручников: щелчок (тот же Handcuff Movement, выше тоном)
 		CuffSpeed = 1.6,
 		CuffVolume = 0.7,
+		PoliceWhistle = "rbxassetid://9125544264", -- ВРЕМЕННЫЙ: полиция забирает вора (Elevator Alarm Bell выше тоном, коротко)
+		PoliceWhistleSpeed = 1.9,
+		PoliceWhistleVolume = 0.5,
+		ComboArrest = "rbxasset://sounds/electronicpingshort.wav", -- ВРЕМЕННЫЙ: DOUBLE / TRIPLE ARREST
+		ComboArrestVolume = 0.8,
 		GateClose = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: решётка падает (глухой лязг, ниже тоном)
 		GateCloseSpeed = 0.55,
 		GateOpen = "rbxasset://sounds/action_get_up.mp3", -- ВРЕМЕННЫЙ: решётка поднимается
@@ -1824,9 +1846,7 @@ local Config = {
 		WeaponCrouchDrop = 0.14, -- насколько опускается оружие у камеры в приседе (стады)
 		StealLookSeconds = 1.0, -- кража: сначала оглядывается
 		StealReachSeconds = 0.6, -- потом тянется к экспонату
-		ArrestStruggleSeconds = 0.4, -- этап 7 (K1): арест — сначала дёргает плечами, вырывается
-		ArrestHandsUpSeconds = 0.7, -- арест: 0.4 сек вырывается + 0.3 сек руки вверх (внутри ArrestSeconds = 1.5)
-		ArrestCuffSeconds = 0.5, -- потом руки вперёд, в наручники
+		ArrestKneelSeconds = 0.35, -- блок R4: арест — встаёт на колени, руки в наручниках за спиной
 		LaserTripSeconds = 0.6, -- этап 7 (K1): задел лазерную сетку — поза «споткнулся»
 		KickPeriod = 0.9, -- вор пинает витрину: один пинок за столько секунд
 		StompStride = 1.0, -- Громила: тяжёлые шаги (масштабируется по росту)

@@ -4,6 +4,7 @@
 -- Шахтёр и Стекольщик лезут вверх, Стекольщик режет стекло и спускается на верёвке, Светорез у щитка — блок 3. Туристы: гуляет, смотрит на экспонат, фотографирует.
 -- В Roblox ничего загружать не нужно, а сеть не нагружается: Transform видит только этот клиент.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -237,42 +238,26 @@ local function stealPose(t: number): Pose
 	return pose
 end
 
--- Арест: сначала 0.4 сек дёргается плечами (вырывается), потом руки вверх, потом руки вперёд в наручники.
-local function arrestPose(t: number): Pose
+-- Арест (блок R4, решение 118): встаёт на колени, руки в наручниках за спиной, всхлипывает — голова опущена,
+-- изредка поднимает глаза и просит отпустить (пузырь PLEASE NO! рисует CatchFx.client).
+local function arrestPose(t: number, clock: number): Pose
 	local pose: Pose = {}
-	local upTime = Settings.ArrestHandsUpSeconds
-	local struggleTime = math.min(Settings.ArrestStruggleSeconds, upTime * 0.7)
-	local cuffTime = Settings.ArrestCuffSeconds
-	legs(pose, 0, 0, 0, 0, 0.05, 0)
-	if t < struggleTime then
-		local shake = math.sin(t * 28)
-		local sway = math.sin(t * 16)
-		pose.Root = CFrame.new(0, -0.08, 0) * R(0, 0, 0.08 * sway)
-		pose.Waist = R(-0.1 + 0.08 * math.abs(shake), 0.3 * sway, 0.12 * shake)
-		pose.Neck = R(0.15, -0.35 * sway, 0.1 * shake)
-		pose.LeftShoulder = R(0.6 + 0.45 * shake, 0, -0.35 + 0.25 * shake)
-		pose.RightShoulder = R(0.6 - 0.45 * shake, 0, 0.35 + 0.25 * shake)
-		pose.LeftElbow = R(1.25 + 0.3 * shake)
-		pose.RightElbow = R(1.25 - 0.3 * shake)
-		return pose
-	end
-	if t < upTime then
-		local k = smooth((t - struggleTime) / math.max(0.05, upTime - struggleTime))
-		pose.LeftShoulder = R(lerp(0.6, 3.0, k), 0, lerp(-0.35, -0.3, k))
-		pose.RightShoulder = R(lerp(0.6, 3.0, k), 0, lerp(0.35, 0.3, k))
-		pose.LeftElbow = R(lerp(1.25, 0.2, k))
-		pose.RightElbow = R(lerp(1.25, 0.2, k))
-		pose.Neck = R(0.2 * k)
-		return pose
-	end
-	local k = smooth((t - upTime) / cuffTime)
-	pose.Root = CFrame.new(0, -0.1 * k, 0)
-	pose.Waist = R(lerp(0, -0.2, k))
-	pose.Neck = R(lerp(0.2, -0.55, k))
-	pose.LeftShoulder = R(lerp(3.0, 0.55, k), 0, lerp(-0.3, 0.68, k))
-	pose.RightShoulder = R(lerp(3.0, 0.55, k), 0, lerp(0.3, -0.68, k))
-	pose.LeftElbow = R(lerp(0.2, 0.9, k))
-	pose.RightElbow = R(lerp(0.2, 0.9, k))
+	local k = smooth(t / Settings.ArrestKneelSeconds)
+	local sob = math.sin(clock * 9) * 0.05
+	local plead = math.max(0, math.sin(clock * 1.4 + 0.5))
+	pose.Root = CFrame.new(0, -1.15 * k, 0)
+	pose.LeftHip = R(0.1 * k)
+	pose.RightHip = R(0.1 * k)
+	pose.LeftKnee = R(-1.55 * k)
+	pose.RightKnee = R(-1.55 * k)
+	pose.LeftAnkle = R(0.6 * k)
+	pose.RightAnkle = R(0.6 * k)
+	pose.Waist = R((-0.2 + sob) * k)
+	pose.Neck = R(lerp(-0.45, 0.3, plead) * k + sob)
+	pose.LeftShoulder = R(-0.45 * k, 0, 0.5 * k)
+	pose.RightShoulder = R(-0.45 * k, 0, -0.5 * k)
+	pose.LeftElbow = R(0.75 * k)
+	pose.RightElbow = R(0.75 * k)
 	return pose
 end
 
@@ -964,7 +949,7 @@ local function poseFor(state: any, t: number, clock: number, phase: number, move
 	elseif state == Anim.Steal then
 		return stealPose(t)
 	elseif state == Anim.Arrest then
-		return arrestPose(t)
+		return arrestPose(t, clock)
 	elseif state == Anim.Kick then
 		return kickPose(t)
 	elseif state == Anim.Hold then
@@ -1115,7 +1100,22 @@ local function register(model: Instance)
 	}
 end
 
+local localPlayer = Players.LocalPlayer
+
 local function step(dt: number)
+	-- Стоп-кадр (блок R4): свой подкат попал — воры на миг замирают в той позе, где были
+	local hitStopUntil = localPlayer and tonumber(localPlayer:GetAttribute(GameState.PlayerAttr.HitStopUntil))
+	if hitStopUntil and Workspace:GetServerTimeNow() < hitStopUntil then
+		for _, rig in rigs do
+			for name, motor in rig.motors do
+				local cached = rig.current[name]
+				if cached and motor.Parent then
+					motor.Transform = cached
+				end
+			end
+		end
+		return
+	end
 	local camera = Workspace.CurrentCamera
 	local cameraPosition = if camera then camera.CFrame.Position else Vector3.zero
 	local clock = Workspace:GetServerTimeNow()
