@@ -362,6 +362,8 @@ GameState.Attr = {
 	NightEvent = "NightEvent",
 	NightEventEndsAt = "NightEventEndsAt",
 	NightEventHall = "NightEventHall",
+	-- этап 9, S10: событие недели ("BruteWeek" | "GoldenWeek" | "BlackoutWeek" | "DoubleXpWeek")
+	WeeklyEvent = "WeeklyEvent",
 }
 
 -- Атрибуты Player
@@ -434,6 +436,7 @@ GameState.PlayerAttr = {
 	Level = "Level", -- number, уровень (по опыту)
 	Prestige = "Prestige", -- number, звезда престижа (0 — нет, 1..10 — P1..P10; этап 9, S9)
 	Quests = "Quests", -- string, JSON: день и 3 задания дня с прогрессом (Progress.decodeQuests)
+	WeeklyQuest = "WeeklyQuest", -- string, JSON: неделя, событие и задание недели с прогрессом (Progress.decodeWeekly)
 	Stats = "Stats", -- string, JSON: счётчики, виды арестованных воров, достижения (Progress.decodeStats)
 	FreeTries = "FreeTries", -- number, сколько осталось бесплатных забегов некупленным классом (подарок новичку)
 	-- этап 6, блок H2: рекорды друзей (пишет FriendService) — JSON [{ n = имя, v = ночей }] по убыванию; "" — скрыто
@@ -495,6 +498,39 @@ end
 -- Номер дня по UTC для времени seconds (os.time() на сервере, workspace:GetServerTimeNow() на клиенте).
 function GameState.dayNumber(seconds: number): number
 	return math.floor(seconds / Config.DailyGift.DaySeconds)
+end
+
+-- Номер недели по UTC (понедельник 00:00 UTC) и активное событие недели (этап 9, S10).
+function GameState.weekNumber(seconds: number): number
+	return math.floor((seconds - Config.Leaderboard.WeekOffsetSeconds) / Config.WeeklyEvents.WeekSeconds)
+end
+
+function GameState.weekEndsAt(week: number): number
+	return (week + 1) * Config.WeeklyEvents.WeekSeconds + Config.Leaderboard.WeekOffsetSeconds
+end
+
+function GameState.weeklyEventIdForWeek(week: number): string
+	local order = Config.WeeklyEvents.Order
+	return order[(week % #order) + 1]
+end
+
+function GameState.weeklyEventId(seconds: number): string
+	return GameState.weeklyEventIdForWeek(GameState.weekNumber(seconds))
+end
+
+function GameState.weeklyEventInfo(id: any): { [string]: any }?
+	if typeof(id) ~= "string" then
+		return nil
+	end
+	local info = (Config.WeeklyEvents.List :: any)[id]
+	return if typeof(info) == "table" then info else nil
+end
+
+function GameState.weeklyXpMultiplier(seconds: number): number
+	if GameState.weeklyEventId(seconds) == "DoubleXpWeek" then
+		return Config.WeeklyEvents.XpMultiplier
+	end
+	return 1
 end
 
 -- Ежедневный подарок (этап 5, блок A): можно ли забрать сегодня и какой это будет день серии.

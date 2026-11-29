@@ -2201,6 +2201,59 @@ local Config = {
 			},
 		},
 	},
+
+	WeeklyEvents = { -- событие недели (этап 9, S10, решение 113): по номеру недели UTC (понедельник 00:00 UTC)
+		WeekSeconds = 7 * 24 * 60 * 60,
+		RefreshSeconds = 60, -- как часто сервер обновляет доску и проверяет смену недели
+		RunBannerDelay = 3.5, -- через столько секунд после начала 1-го дня показываем баннер события недели
+		AutoBlackoutSeconds = 12, -- если южное крыло закрыто во время BLACKOUT WEEK, свет возвращается сам
+		BruteWeightMultiplier = 2, -- громил вдвое больше
+		BlackoutCutterFromNight = 3, -- Светорез приходит с 3-й ночи (если открыто южное крыло)
+		BlackoutCutterWeightMultiplier = 2,
+		BlackoutPlanWeight = 2,
+		BlackoutEventChance = 0.65, -- шанс отключения света событием ночи во время BLACKOUT WEEK
+		GoldenFromNight = 2, -- золотой вор каждую ночь со 2-й
+		XpMultiplier = 2, -- опыт ×2 во время DOUBLE XP WEEK
+		Order = { "BruteWeek", "GoldenWeek", "BlackoutWeek", "DoubleXpWeek" },
+		List = {
+			BruteWeek = {
+				Title = "BRUTE WEEK",
+				Rule = "TWICE AS MANY BRUTES",
+				Color = Color3.fromHex("E0575B"),
+				QuestKind = "ArrestBrute",
+				QuestGoal = 25,
+				QuestReward = 5,
+				QuestText = "ARREST 25 BRUTES",
+			},
+			GoldenWeek = {
+				Title = "GOLDEN WEEK",
+				Rule = "GOLDEN THIEF EVERY NIGHT FROM NIGHT 2",
+				Color = Color3.fromHex("FFD34D"),
+				QuestKind = "ArrestGolden",
+				QuestGoal = 5,
+				QuestReward = 5,
+				QuestText = "ARREST 5 GOLDEN THIEVES",
+			},
+			BlackoutWeek = {
+				Title = "BLACKOUT WEEK",
+				Rule = "MORE FREQUENT BLACKOUTS",
+				Color = Color3.fromHex("6FA8FF"),
+				QuestKind = "Survive",
+				QuestGoal = 10,
+				QuestReward = 5,
+				QuestText = "SURVIVE 10 NIGHTS",
+			},
+			DoubleXpWeek = {
+				Title = "DOUBLE XP WEEK",
+				Rule = "2X XP FROM ALL SOURCES",
+				Color = Color3.fromHex("3FB56B"),
+				QuestKind = "EarnXp",
+				QuestGoal = 1000,
+				QuestReward = 5,
+				QuestText = "EARN 1000 XP",
+			},
+		},
+	},
 }
 
 return Config

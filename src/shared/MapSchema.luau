@@ -43,6 +43,7 @@ local MapSchema = {
 	HubWorld = "HubWorld", -- награды в мире: сундук подарков, доска заданий, стойка LIKE THE GAME! (S3)
 	GiftChest = "DailyGiftChest",
 	QuestBoard = "QuestBoard",
+	WeeklyEventBoard = "WeeklyEventBoard",
 	LikeStand = "LikeStand",
 	Stalls = "VendorStalls", -- папка с ларьками продавцов (CLASSES, SKINS, STORE)
 	StallPrefix = "VendorStall_", -- модель ларька VendorStall_<Kind> с атрибутом StallKind
