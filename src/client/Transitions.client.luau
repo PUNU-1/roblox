@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -44,6 +45,15 @@ colorEffect.Saturation = 0
 colorEffect.TintColor = Color3.new(1, 1, 1)
 colorEffect.Enabled = false
 colorEffect.Parent = Lighting
+
+local stolenColor = Instance.new("ColorCorrectionEffect")
+stolenColor.Name = "StolenSlowColor"
+stolenColor.Brightness = 0
+stolenColor.Contrast = 0
+stolenColor.Saturation = 0
+stolenColor.TintColor = Color3.new(1, 1, 1)
+stolenColor.Enabled = false
+stolenColor.Parent = Lighting
 
 local nightSound: Sound? = nil
 if Config.Sounds.NightStart ~= "" then
@@ -495,11 +505,117 @@ end
 ---------------------------------------------------------------- кража Моны Лизы
 
 local stolenToken = 0
+local slowToken = 0
+local slowConn: RBXScriptConnection? = nil
+local slowSounds: { [Sound]: number } = {}
+local slowDescConns: { RBXScriptConnection } = {}
+local slowTouchedFov = false
+
+local function stopStolenSlowMo(restoreFov: boolean)
+	if slowConn then
+		slowConn:Disconnect()
+		slowConn = nil
+	end
+	for _, conn in slowDescConns do
+		conn:Disconnect()
+	end
+	table.clear(slowDescConns)
+	for sound, origSpeed in slowSounds do
+		if sound.Parent then
+			sound.PlaybackSpeed = origSpeed
+		end
+	end
+	table.clear(slowSounds)
+	stolenColor.Enabled = false
+	stolenColor.Brightness = 0
+	stolenColor.Contrast = 0
+	stolenColor.Saturation = 0
+	if restoreFov and slowTouchedFov then
+		slowTouchedFov = false
+		local camera = Workspace.CurrentCamera
+		local viewingCameras = localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true
+		if camera and not viewingCameras and camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.FieldOfView = Config.Players.FieldOfView
+		end
+	else
+		slowTouchedFov = false
+	end
+end
+
+local function trackSlowSound(instance: Instance)
+	if instance:IsA("Sound") and slowSounds[instance] == nil then
+		slowSounds[instance] = instance.PlaybackSpeed
+	end
+end
+
+local function startStolenSlowMo()
+	stopStolenSlowMo(true)
+	slowToken += 1
+	local token = slowToken
+
+	for _, desc in Workspace:GetDescendants() do
+		trackSlowSound(desc)
+	end
+	for _, desc in SoundService:GetDescendants() do
+		trackSlowSound(desc)
+	end
+	table.insert(slowDescConns, Workspace.DescendantAdded:Connect(trackSlowSound))
+	table.insert(slowDescConns, SoundService.DescendantAdded:Connect(trackSlowSound))
+
+	stolenColor.Enabled = true
+	local startedAt = os.clock()
+	local duration = Cfg.StolenSlowSeconds
+	local inDuration = math.max(0.01, duration * Cfg.StolenSlowInFraction)
+	local outDuration = math.max(0.01, duration - inDuration)
+	local baseFov = Config.Players.FieldOfView
+
+	slowConn = RunService.RenderStepped:Connect(function()
+		if destroyed or slowToken ~= token then
+			stopStolenSlowMo(true)
+			return
+		end
+		local elapsed = os.clock() - startedAt
+		if elapsed >= duration then
+			stopStolenSlowMo(true)
+			return
+		end
+
+		local k: number
+		if elapsed <= inDuration then
+			local t = elapsed / inDuration
+			k = 1 - (1 - t) * (1 - t)
+		else
+			local t = (elapsed - inDuration) / outDuration
+			k = 0.5 + 0.5 * math.cos(t * math.pi)
+		end
+
+		stolenColor.Saturation = Cfg.StolenSaturation * k
+		stolenColor.Contrast = Cfg.StolenContrast * k
+		stolenColor.Brightness = Cfg.StolenBrightness * k
+
+		local camera = Workspace.CurrentCamera
+		local viewingCameras = localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true
+		if camera and not viewingCameras and camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.FieldOfView = baseFov + (Cfg.StolenFov - baseFov) * k
+			slowTouchedFov = true
+		end
+
+		local speedMult = 1 - (1 - Cfg.StolenAudioSpeed) * k
+		for sound, origSpeed in slowSounds do
+			if sound.Parent then
+				sound.PlaybackSpeed = origSpeed * speedMult
+			else
+				slowSounds[sound] = nil
+			end
+		end
+	end)
+end
 
 local function playPaintingStolen()
 	stolenToken += 1
 	local token = stolenToken
 	stopBorderPulse()
+	startStolenSlowMo()
 
 	local startedAt = os.clock()
 	borderConn = RunService.RenderStepped:Connect(function()
@@ -551,9 +667,12 @@ track(GameState.folder():GetAttributeChangedSignal(Attr.Phase):Connect(function(
 		playDayToNight(night)
 	elseif phase ~= Phase.Results then
 		hideMorningTitle()
+		stopStolenSlowMo(true)
 		if prev == Phase.Results and teleportFaded then
 			cancelTeleportFade()
 		end
+	else
+		stopStolenSlowMo(true)
 	end
 end))
 
@@ -621,11 +740,15 @@ local function cleanup()
 	table.clear(connections)
 	stopShake()
 	stopBorderPulse()
+	stopStolenSlowMo(true)
 	for slot in activeTweens do
 		cancelTween(slot)
 	end
 	if colorEffect.Parent then
 		colorEffect:Destroy()
+	end
+	if stolenColor.Parent then
+		stolenColor:Destroy()
 	end
 	if nightSound and nightSound.Parent then
 		nightSound:Destroy()
