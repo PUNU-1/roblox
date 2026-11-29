@@ -32,7 +32,13 @@ type Element = { icon: string?, over: string?, text: string?, color: Color3?, cl
 type Page = { title: string, text: string, scene: { Element } }
 
 local arrestKey = if touchOnly then "Hold the F button" else "Hold F"
+local vanKey = if touchOnly then "tap Enter van" else "press F at a van"
 local PAGES: { Page } = {
+	{
+		title = "GUARD VANS",
+		text = "Get in a guard van (" .. vanKey .. ") to make a team of 1-5. Jump to leave. First guard inside leads!",
+		scene = { { icon = "Classes" }, { icon = "KeyF" }, { icon = "Painting" } },
+	},
 	{
 		title = "DAY",
 		text = "Tourists bring money. Buy exhibits and wings to get more tourists.",

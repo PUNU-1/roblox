@@ -74,17 +74,16 @@ else
 end
 local MENU_TOP = LEVEL_TOP + levelBar.height + 10
 
--- Свой круг и его состояние (nil — не в команде).
-local function myPad(): BasePart?
+-- Свой фургон и его состояние (nil — не в команде).
+local function myPad(): Instance?
 	local index = tonumber(localPlayer:GetAttribute(PlayerAttr.Pad)) or 0
 	if index <= 0 then
 		return nil
 	end
-	local pad = padFolder:FindFirstChild(MapSchema.TeamPadPrefix .. index)
-	return if pad and pad:IsA("BasePart") then pad else nil
+	return padFolder:FindFirstChild(MapSchema.TeamPadPrefix .. index)
 end
 
-local function isCreator(pad: BasePart): boolean
+local function isCreator(pad: Instance): boolean
 	return GameState.padTeam(pad)[1] == localPlayer.UserId
 end
 
@@ -649,7 +648,7 @@ Theme.pixelLabel({
 	Position = UDim2.fromOffset(leaderInset, leaderInset + 34),
 	Size = UDim2.new(1, -2 * leaderInset, 0, 12),
 	TextColor3 = Colors.Marble,
-	Text = "YOU STEPPED IN FIRST - YOU LEAD",
+	Text = "YOU ENTERED FIRST - YOU LEAD",
 	ZIndex = 3,
 	Parent = leader,
 }, 8)
@@ -706,7 +705,7 @@ local overlay = Theme.new("Frame", {
 	Name = "Teleporting",
 	Size = UDim2.fromScale(1, 1),
 	BackgroundColor3 = Colors.Dark,
-	BackgroundTransparency = 0.25,
+	BackgroundTransparency = 0.45,
 	Visible = false,
 	ZIndex = 10,
 	Parent = gui,
@@ -772,7 +771,7 @@ end))
 
 ---------------------------------------------------------------- обновление
 
-local function teamText(pad: BasePart?): string
+local function teamText(pad: Instance?): string
 	if not pad then
 		return ""
 	end
@@ -781,14 +780,14 @@ local function teamText(pad: BasePart?): string
 	local state = pad:GetAttribute(PadAttr.State)
 	local message = pad:GetAttribute(PadAttr.Message)
 	if state == PadState.Launching then
-		return "TELEPORTING TO THE MUSEUM..."
+		return "DEPARTING FOR THE MUSEUM..."
 	elseif state == PadState.Blocked and typeof(message) == "string" then
 		return string.upper(message)
 	end
 	local endsAt = tonumber(pad:GetAttribute(PadAttr.EndsAt)) or 0
 	local left = Theme.formatTime(math.max(0, endsAt - Workspace:GetServerTimeNow()))
 	local who = if isCreator(pad) then "YOU LEAD" else "YOU'RE IN"
-	return ("%s TEAM %d (%d/%d) - STARTING IN %s"):format(who, index, #ids, Config.Players.Max, left)
+	return ("%s VAN %d (%d/%d) - STARTING IN %s"):format(who, index, #ids, Config.Players.Max, left)
 end
 
 local accumulator = 0
@@ -829,7 +828,7 @@ track(RunService.Heartbeat:Connect(function(dt)
 	local leading = pad ~= nil and isCreator(pad) and not flying
 	leader.Visible = leading
 	if pad and leading then
-		leaderTitle.Text = ("TEAM %d - LEADER"):format(tonumber(pad:GetAttribute(PadAttr.Index)) or 0)
+		leaderTitle.Text = ("VAN %d - LEADER"):format(tonumber(pad:GetAttribute(PadAttr.Index)) or 0)
 		local open = pad:GetAttribute(PadAttr.State) == PadState.Open
 		startButton.setEnabled(open)
 		startButton.setColor(if open then Colors.Green else Colors.Gray)
