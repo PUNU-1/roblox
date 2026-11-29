@@ -489,7 +489,7 @@ local function trackFirstThief()
 		return
 	end
 	for _, model in folder:GetChildren() do
-		if model:IsA("Model") and model:GetAttribute(GameState.ThiefAttr.Robber) ~= true then
+		if model:IsA("Model") and model:GetAttribute(GameState.ThiefAttr.Robber) ~= true and model:GetAttribute(GameState.ThiefAttr.FakeAlarm) ~= true then
 			firstThief = model
 			firstThiefChosen = true
 			return

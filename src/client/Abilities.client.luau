@@ -437,7 +437,7 @@ local function hasLookedThief(origin: Vector3, dir: Vector3, range: number, minD
 	params.FilterDescendantsInstances = ignore
 
 	for _, model in folder:GetChildren() do
-		if model:IsA("Model") and model:GetAttribute(GameState.ThiefAttr.Surrendered) ~= true then
+		if model:IsA("Model") and model:GetAttribute(GameState.ThiefAttr.Surrendered) ~= true and model:GetAttribute(GameState.ThiefAttr.FakeAlarm) ~= true then
 			local state = model:GetAttribute(GameState.NpcAttr.AnimState)
 			local head = model:FindFirstChild("Head")
 			local root = model:FindFirstChild("HumanoidRootPart")

@@ -135,6 +135,19 @@ local recFrame = Theme.new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = gui,
 })
+local motionLabel = Theme.label({
+	Name = "MotionDetected",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 62),
+	Size = UDim2.new(0.7, 0, 0, 32),
+	Text = "",
+	TextColor3 = Colors.Red,
+	MaxTextSize = 26,
+	Visible = false,
+	ZIndex = 4,
+	Parent = gui,
+})
+Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = motionLabel })
 local recDot = Theme.new("Frame", {
 	Size = UDim2.new(0, 22, 0, 22),
 	Position = UDim2.new(0, 0, 0.5, -11),
@@ -380,6 +393,7 @@ local NO_SIGNAL_HINT = if not Theme.touchOnly()
 local NO_POWER_HINT = if not Theme.touchOnly()
 	then "The power is out: POWER box in the staff corridor (hold F)"
 	else "The power is out: POWER box in the staff corridor"
+local NO_STORM_HINT = "Storm interference — wait for the signal to return"
 local noSignalHint = Theme.label({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.45),
@@ -570,9 +584,15 @@ local function refreshCameraButtons()
 	end
 	refreshFloors()
 	local blackout = GameState.get(Attr.Blackout) == true
-	noSignal.Visible = blackout or cameraBroken(currentIndex)
+	local storm = GameState.get(Attr.NightEvent) == "Storm"
+	noSignal.Visible = blackout or storm or cameraBroken(currentIndex)
 	noSignalTitle.Text = if blackout then "NO POWER" else "NO SIGNAL"
-	noSignalHint.Text = if blackout then NO_POWER_HINT else NO_SIGNAL_HINT
+	noSignalHint.Text = if blackout then NO_POWER_HINT elseif storm then NO_STORM_HINT else NO_SIGNAL_HINT
+	local falseAlarm = isNight() and GameState.get(Attr.NightEvent) == "FalseAlarm"
+	motionLabel.Visible = falseAlarm and not blackout and not storm
+	if falseAlarm then
+		motionLabel.Text = "MOTION DETECTED: " .. GameState.hallTitle(GameState.get(Attr.NightEventHall))
+	end
 	for index, dot in cameraDots do
 		local owned = cameraOwned(index)
 		local ring = dot:FindFirstChild("Ring")
@@ -756,6 +776,45 @@ local function showTap(screenPosition: Vector2, marked: boolean)
 end
 
 local lastMarkTime = 0
+local fakeMarkToken = 0
+
+-- Метка на клиентского вора ложной тревоги (выглядит и держится так же, как OperatorMark в CommsService).
+local function markFakeThief(thief: Model)
+	local head = thief:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local existing = head:FindFirstChild("OperatorMark")
+	if not existing then
+		local created = Instance.new("BillboardGui")
+		created.Name = "OperatorMark"
+		created.AlwaysOnTop = true
+		created.Size = UDim2.new(0, Config.Effects.MarkSize, 0, Config.Effects.MarkSize)
+		created.StudsOffset = Vector3.new(0, Config.Effects.MarkHeight, 0)
+		created.LightInfluence = 0
+		local arrow = Instance.new("TextLabel")
+		arrow.BackgroundTransparency = 1
+		arrow.Size = UDim2.fromScale(1, 1)
+		arrow.Text = "▼"
+		arrow.TextScaled = true
+		arrow.Font = Enum.Font.FredokaOne
+		arrow.TextColor3 = Config.Effects.MarkColor
+		arrow.TextStrokeColor3 = Config.Effects.MarkStrokeColor
+		arrow.TextStrokeTransparency = 0
+		arrow.Parent = created
+		created.Parent = head
+	end
+	fakeMarkToken += 1
+	local token = fakeMarkToken
+	task.delay(Config.Comms.MarkSeconds, function()
+		if fakeMarkToken == token and head.Parent then
+			local mark = head:FindFirstChild("OperatorMark")
+			if mark then
+				mark:Destroy()
+			end
+		end
+	end)
+end
 
 local function tryMark(screenPosition: Vector2)
 	if noSignal.Visible then
@@ -771,7 +830,11 @@ local function tryMark(screenPosition: Vector2)
 	local marked = thief ~= nil and isNight() and time - lastMarkTime >= Config.Comms.MarkCooldown
 	if thief and marked then
 		lastMarkTime = time
-		markThief:FireServer(thief)
+		if thief:GetAttribute(GameState.ThiefAttr.FakeAlarm) == true then
+			markFakeThief(thief)
+		else
+			markThief:FireServer(thief)
+		end
 	end
 	showTap(screenPosition, marked)
 end
@@ -952,6 +1015,16 @@ for _, name in { PlayerAttr.ViewingCameras, PlayerAttr.Role, PlayerAttr.InRound 
 end
 for _, name in { Attr.Phase, Attr.Solo } do
 	GameState.folder():GetAttributeChangedSignal(name):Connect(onStateChanged)
+end
+for _, name in { Attr.NightEvent, Attr.NightEventHall, Attr.Blackout } do
+	GameState.folder():GetAttributeChangedSignal(name):Connect(function()
+		if viewing then
+			if name == Attr.NightEvent and GameState.get(Attr.NightEvent) == "Storm" then
+				playStatic()
+			end
+			refreshCameraButtons()
+		end
+	end)
 end
 localPlayer.CharacterAdded:Connect(function()
 	if viewing then

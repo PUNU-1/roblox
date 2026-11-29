@@ -335,6 +335,9 @@ local function watchThief(instance: Instance)
 	if not instance:IsA("Model") or watched[instance] then
 		return
 	end
+	if instance:GetAttribute(GameState.ThiefAttr.FakeAlarm) == true then
+		return -- клиентский вор ложной тревоги (этап 7, M2): ареста и лазеров нет
+	end
 	local entry: ThiefWatch = {
 		conns = {},
 		arrested = false,
@@ -342,6 +345,35 @@ local function watchThief(instance: Instance)
 		lastSlowedUntil = tonumber(instance:GetAttribute("SlowedUntil")) or 0,
 	}
 	watched[instance] = entry
+
+	if instance:GetAttribute(GameState.ThiefAttr.Golden) == true then
+		local goldCfg = Config.Events.List.GoldenThief
+		local attachPart = instance:FindFirstChild("UpperTorso") or instance:FindFirstChild("HumanoidRootPart")
+		if attachPart and attachPart:IsA("BasePart") then
+			local emitter = Instance.new("ParticleEmitter")
+			emitter.Name = "GoldenSparkles"
+			emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			emitter.Color = ColorSequence.new(goldCfg.Color, Color3.new(1, 1, 1))
+			emitter.LightEmission = 1
+			emitter.LightInfluence = 0
+			emitter.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.35),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			emitter.Lifetime = NumberRange.new(0.4, 0.8)
+			emitter.Speed = NumberRange.new(1.5, 3.5)
+			emitter.SpreadAngle = Vector2.new(180, 180)
+			emitter.Rate = particleCount(goldCfg.SparkleRate)
+			emitter.Parent = attachPart
+			if localPlayer then
+				table.insert(entry.conns, localPlayer:GetAttributeChangedSignal(GameState.PlayerAttr.SettingLowGraphics):Connect(function()
+					if emitter.Parent then
+						emitter.Rate = particleCount(goldCfg.SparkleRate)
+					end
+				end))
+			end
+		end
+	end
 
 	local function checkArrest()
 		if instance:GetAttribute(GameState.NpcAttr.AnimState) ~= GameState.ThiefAnim.Arrest then
@@ -353,7 +385,10 @@ local function watchThief(instance: Instance)
 		end
 		if not entry.rewardShown and localPlayer and instance:GetAttribute(GameState.ThiefAttr.ArrestedBy) == localPlayer.UserId then
 			entry.rewardShown = true
-			Fx.arrestReward(instance, Difficulty.scaleReward(Config.Money.PerArrest, GameState.get(GameState.Attr.Difficulty)))
+			local mult = if instance:GetAttribute(GameState.ThiefAttr.Golden) == true
+				then Config.Events.List.GoldenThief.MoneyMultiplier
+				else 1
+			Fx.arrestReward(instance, Difficulty.scaleReward(Config.Money.PerArrest * mult, GameState.get(GameState.Attr.Difficulty)))
 		end
 	end
 
