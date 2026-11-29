@@ -56,6 +56,7 @@ type Profile = {
 	settings: PlayerSettings, -- настройки звука, чувствительности и графики (этап 6, блок J1)
 	settingsSeq: number,
 	progress: Progress.Data, -- опыт, задания, счётчики, достижения, пробные забеги (этап 6, блок H1)
+	redeemedCodes: { [string]: boolean }, -- использованные промокоды (этап 9, S4)
 	status: string, -- GameState.ProfileStatus
 	pending: number, -- алмазы, которые ещё не записаны в DataStore
 	pendingProgress: Progress.Delta, -- прогресс, который ещё не записан
@@ -86,6 +87,7 @@ type Data = {
 	tutorialOff: boolean,
 	settings: PlayerSettings,
 	progress: Progress.Data,
+	redeemedCodes: { [string]: boolean },
 	econVersion: number,
 }
 
@@ -123,6 +125,7 @@ local function clean(data: any): Data
 	local tutorialOff = false
 	local settingsRaw: any = nil
 	local econVersion = 0
+	local redeemedCodes: { [string]: boolean } = {}
 	if typeof(data) == "table" then
 		tutorialOff = data.tutorialOff == true
 		settingsRaw = data.settings
@@ -134,6 +137,13 @@ local function clean(data: any): Data
 			for name, value in data.ownedClasses do
 				if value == true and GameState.classInfo(name) then
 					owned[name] = true
+				end
+			end
+		end
+		if typeof(data.redeemedCodes) == "table" then
+			for codeKey, value in data.redeemedCodes do
+				if value == true and typeof(codeKey) == "string" and #codeKey > 0 and #codeKey <= Config.CodeSettings.MaxLength then
+					redeemedCodes[string.upper(codeKey)] = true
 				end
 			end
 		end
@@ -151,6 +161,7 @@ local function clean(data: any): Data
 		tutorialOff = tutorialOff,
 		settings = cleanSettings(settingsRaw),
 		progress = Progress.clean(data), -- поля прогресса лежат в той же таблице; у старых профилей их нет
+		redeemedCodes = redeemedCodes,
 		econVersion = econVersion,
 	}
 end
@@ -171,12 +182,17 @@ local function pack(data: Data): { [string]: any }
 	for name in data.owned do
 		classes[name] = true
 	end
+	local codes = {}
+	for codeKey in data.redeemedCodes do
+		codes[codeKey] = true
+	end
 	local packed = Progress.pack(data.progress)
 	packed.diamonds = math.max(0, math.floor(data.diamonds))
 	packed.ownedClasses = classes
 	packed.giftDay = data.giftDay
 	packed.giftStreak = data.giftStreak
 	packed.tutorialOff = data.tutorialOff
+	packed.redeemedCodes = codes
 	packed.econVersion = data.econVersion
 	packed.settings = {
 		music = data.settings.music,
@@ -280,6 +296,7 @@ local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean
 	profile.tutorialOff = data.tutorialOff
 	profile.settings = data.settings
 	profile.progress = data.progress
+	profile.redeemedCodes = data.redeemedCodes
 	profile.status = Status.Ready
 	for _, listener in savedListeners do
 		task.spawn(listener, profile.player, Progress.copy(data.progress), created)
@@ -336,6 +353,7 @@ local function newProfile(player: Player): Profile
 		settings = data.settings,
 		settingsSeq = 0,
 		progress = data.progress,
+		redeemedCodes = data.redeemedCodes,
 		status = if offline then Status.Offline else Status.Loading,
 		pending = 0,
 		pendingProgress = Progress.newDelta(),
@@ -603,6 +621,100 @@ function ProfileStore.claimGift(player: Player): (boolean, number, number, strin
 		return false, 0, profile.giftStreak, "Come back tomorrow for the next gift"
 	end
 	return true, reward, day, ("Day %d: +%d 💎"):format(day, reward)
+end
+
+type CodeInfo = { Diamonds: number, Expires: string? }
+
+local function findCode(code: string): (string?, CodeInfo?)
+	local codes = Config.Codes :: { [string]: CodeInfo }
+	if codes[code] then
+		return code, codes[code]
+	end
+	for key, info in codes do
+		if string.upper(key) == code then
+			return string.upper(key), info
+		end
+	end
+	return nil, nil
+end
+
+local function isCodeExpired(expires: any, nowSeconds: number): boolean
+	if typeof(expires) ~= "string" or expires == "" then
+		return false
+	end
+	local yStr, mStr, dStr = string.match(expires, "^(%d%d%d%d)-(%d%d)-(%d%d)$")
+	local expY, expM, expD = tonumber(yStr), tonumber(mStr), tonumber(dStr)
+	if not expY or not expM or not expD then
+		return true
+	end
+	local utc = DateTime.fromUnixTimestamp(nowSeconds):ToUniversalTime()
+	if utc.Year ~= expY then
+		return utc.Year > expY
+	end
+	if utc.Month ~= expM then
+		return utc.Month > expM
+	end
+	return utc.Day > expD
+end
+
+-- Активировать промокод (этап 9, S4): проверка кода, срока действия и одноразовости по сохранённым данным
+-- внутри UpdateAsync. Возвращает (удалось, сколько алмазов, текст ответа игроку).
+function ProfileStore.redeemCode(player: Player, rawCode: string): (boolean, number, string)
+	local trimmed = string.match(rawCode, "^%s*(.-)%s*$") or ""
+	local code = string.upper(trimmed)
+	if code == "" or #code > Config.CodeSettings.MaxLength then
+		return false, 0, "INVALID CODE"
+	end
+	local canonical, info = findCode(code)
+	if not canonical or not info then
+		return false, 0, "INVALID CODE"
+	end
+	if isCodeExpired(info.Expires, os.time()) then
+		return false, 0, "CODE EXPIRED"
+	end
+	local reward = math.max(0, math.floor(tonumber(info.Diamonds) or 0))
+	local profile = profiles[player]
+	if not profile then
+		return false, 0, "TRY AGAIN IN A MOMENT"
+	end
+
+	-- Studio без доступа к API: как алмазы — в памяти, не сохраняется
+	if offline or profile.status == Status.Offline then
+		if profile.redeemedCodes[canonical] then
+			return false, 0, "ALREADY USED"
+		end
+		profile.redeemedCodes[canonical] = true
+		profile.diamonds += reward
+		publish(player, profile)
+		return true, reward, ("+%d 💎!"):format(reward)
+	end
+	if profile.status ~= Status.Ready then
+		return false, 0, "CODES ARE LOADING - TRY AGAIN"
+	end
+	if profile.redeemedCodes[canonical] then
+		return false, 0, "ALREADY USED"
+	end
+
+	lock(profile)
+	local outcome = "error"
+	local ok = update(profile, function(data: Data)
+		if data.redeemedCodes[canonical] then
+			outcome = "used"
+			return
+		end
+		outcome = "redeemed"
+		data.redeemedCodes[canonical] = true
+		data.diamonds += reward
+	end)
+	unlock(profile)
+	publish(player, profile)
+
+	if not ok then
+		return false, 0, "CODES ARE NOT RESPONDING - TRY AGAIN"
+	elseif outcome == "used" then
+		return false, 0, "ALREADY USED"
+	end
+	return true, reward, ("+%d 💎!"):format(reward)
 end
 
 -- Включить / выключить обучение навсегда (этап 5, блок C). Игрок видит сразу (атрибут TutorialOff), запись — в фоне.

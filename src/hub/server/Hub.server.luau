@@ -179,6 +179,32 @@ Players.PlayerRemoving:Connect(function(player)
 	claiming[player] = nil
 end)
 
+-- Промокоды (этап 9, S4): строка до 20 символов, не чаще 1 раза в 2 сек на игрока.
+-- Проверку кода, срока и профиля делает ProfileStore (UpdateAsync). Ответ — CodeResult.
+local codeResultRemote = Remotes.get(Remotes.Names.CodeResult)
+local redeeming: { [Player]: boolean } = {}
+local lastRedeemAt: { [Player]: number } = {}
+Remotes.get(Remotes.Names.RedeemCode).OnServerEvent:Connect(function(player, rawCode)
+	if typeof(rawCode) ~= "string" or #rawCode > Config.CodeSettings.MaxLength or redeeming[player] then
+		return
+	end
+	local now = os.clock()
+	if lastRedeemAt[player] and now - lastRedeemAt[player] < Config.CodeSettings.Cooldown then
+		return
+	end
+	lastRedeemAt[player] = now
+	redeeming[player] = true
+	local ok, reward, message = ProfileStore.redeemCode(player, rawCode)
+	redeeming[player] = nil
+	if player.Parent then
+		codeResultRemote:FireClient(player, ok, reward, message)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	redeeming[player] = nil
+	lastRedeemAt[player] = nil
+end)
+
 -- Класс (карточки, клавиши 1–5): любой купленный из Config.Classes.Order, пока команда игрока не улетает.
 -- Этап 6, блок H1: некупленный — на пробу, если у игрока остался бесплатный забег (тратит его музей).
 Remotes.get(Remotes.Names.SetRole).OnServerEvent:Connect(function(player, role)
