@@ -33,8 +33,15 @@ HealthService.Downed = Instance.new("BindableEvent")
 HealthService.Revived = Instance.new("BindableEvent")
 
 local PROMPT_NAME = "RevivePrompt"
-local holdStarted: { [Player]: { target: Player, at: number } } = {}
+local holdStarted: { [Player]: { target: Player, at: number, duration: number } } = {}
 local connections: { [Player]: { RBXScriptConnection } } = {}
+
+local function reviveDurationFor(reviver: Player): number
+	if GameState.roleOf(reviver) == GameState.Role.Medic then
+		return Settings.ReviveSeconds / Config.Classes.Medic.ReviveSpeedMultiplier
+	end
+	return Settings.ReviveSeconds
+end
 
 local hurtRemote = Remotes.get(Remotes.Names.Hurt)
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
@@ -84,19 +91,23 @@ local function clearReviver(reviver: Player)
 	if entry and entry.target.Parent and entry.target:GetAttribute(PlayerAttr.RevivedBy) == reviver.UserId then
 		local nextReviver: Player? = nil
 		local nextAt = 0
+		local nextDuration = Settings.ReviveSeconds
 		for other, otherEntry in holdStarted do
 			if otherEntry.target == entry.target and other.Parent then
 				nextReviver = other
 				nextAt = otherEntry.at
+				nextDuration = otherEntry.duration
 				break
 			end
 		end
 		if nextReviver then
 			entry.target:SetAttribute(PlayerAttr.RevivedBy, nextReviver.UserId)
 			entry.target:SetAttribute(PlayerAttr.ReviveStartedAt, nextAt)
+			entry.target:SetAttribute(PlayerAttr.ReviveDuration, nextDuration)
 		else
 			entry.target:SetAttribute(PlayerAttr.RevivedBy, 0)
 			entry.target:SetAttribute(PlayerAttr.ReviveStartedAt, 0)
+			entry.target:SetAttribute(PlayerAttr.ReviveDuration, 0)
 		end
 	end
 end
@@ -114,6 +125,7 @@ local function clearReviversOf(target: Player)
 	if target.Parent then
 		target:SetAttribute(PlayerAttr.RevivedBy, 0)
 		target:SetAttribute(PlayerAttr.ReviveStartedAt, 0)
+		target:SetAttribute(PlayerAttr.ReviveDuration, 0)
 	end
 end
 
@@ -139,6 +151,7 @@ local function revive(target: Player, reviver: Player?)
 	target:SetAttribute(PlayerAttr.RevivedAt, now())
 	target:SetAttribute(PlayerAttr.RevivedBy, 0)
 	target:SetAttribute(PlayerAttr.ReviveStartedAt, 0)
+	target:SetAttribute(PlayerAttr.ReviveDuration, 0)
 	target:SetAttribute(PlayerAttr.Health, math.min(HealthService.maxHealth(target), Settings.ReviveHealth))
 	RoleService.refreshMovement(target)
 	local root = rootOf(target)
@@ -173,11 +186,13 @@ local function addPrompt(target: Player)
 		if not canRevive(reviver, target) then
 			return
 		end
-		holdStarted[reviver] = { target = target, at = now() }
+		local duration = reviveDurationFor(reviver)
+		holdStarted[reviver] = { target = target, at = now(), duration = duration }
 		reviver:SetAttribute(PlayerAttr.ReviveTarget, target.UserId)
 		if (tonumber(target:GetAttribute(PlayerAttr.RevivedBy)) or 0) == 0 then
 			target:SetAttribute(PlayerAttr.RevivedBy, reviver.UserId)
 			target:SetAttribute(PlayerAttr.ReviveStartedAt, now())
+			target:SetAttribute(PlayerAttr.ReviveDuration, duration)
 		end
 	end)
 	prompt.PromptButtonHoldEnded:Connect(function(reviver)
@@ -195,8 +210,8 @@ local function addPrompt(target: Player)
 		if not entry or entry.target ~= target or not canRevive(reviver, target) then
 			return
 		end
-		if now() - entry.at < Settings.ReviveSeconds - Settings.ReviveSlack then
-			return -- держали меньше 10 сек (клиенту не доверяем)
+		if now() - entry.at < entry.duration - math.min(Settings.ReviveSlack, entry.duration * 0.15) then
+			return -- держали меньше нужного времени (клиенту не доверяем)
 		end
 		revive(target, reviver)
 	end)
@@ -387,6 +402,7 @@ local function resetPlayer(player: Player)
 	player:SetAttribute(PlayerAttr.ReviveTarget, 0)
 	player:SetAttribute(PlayerAttr.RevivedBy, 0)
 	player:SetAttribute(PlayerAttr.ReviveStartedAt, 0)
+	player:SetAttribute(PlayerAttr.ReviveDuration, 0)
 	player:SetAttribute(PlayerAttr.Crouch, false)
 	player:SetAttribute(PlayerAttr.Lean, 0)
 	RoleService.refreshMovement(player)
@@ -410,6 +426,8 @@ local function onPlayerAdded(player: Player)
 				player:SetAttribute(PlayerAttr.MaxHealth, max)
 				if max > oldMax and not RoleService.isDowned(player) then
 					player:SetAttribute(PlayerAttr.Health, math.min(max, HealthService.health(player) + (max - oldMax)))
+				elseif max < oldMax and not RoleService.isDowned(player) then
+					player:SetAttribute(PlayerAttr.Health, math.min(max, HealthService.health(player)))
 				end
 			end
 		end),

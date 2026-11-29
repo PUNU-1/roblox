@@ -15,6 +15,7 @@ local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
 local Server = script.Parent
+local Audio = require(Server:WaitForChild("Audio"))
 local ModelLibrary = require(Server:WaitForChild("ModelLibrary"))
 local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = require(Server:WaitForChild("ShopService"))
@@ -46,6 +47,9 @@ export type Exhibit = {
 	carrier: Model?,
 	stealer: Model?,
 	carryCopy: PVInstance?, -- копия, которую несёт вор
+	safeUntil: number?, -- этап 9, S5: до какого времени экспонат спрятан в сейфе Хранителя
+	safeModel: Model?,
+	safeToken: number?,
 }
 
 type Slot = {
@@ -695,6 +699,9 @@ local function newExhibit(id: string, title: string, model: PVInstance, home: CF
 		carrier = nil,
 		stealer = nil,
 		carryCopy = nil,
+		safeUntil = nil,
+		safeModel = nil,
+		safeToken = nil,
 	}
 	return exhibit
 end
@@ -708,11 +715,177 @@ local function setStealer(exhibit: Exhibit, thief: Model?)
 	end
 end
 
+---------------------------------------------------------------- сейф Хранителя (этап 9, S5)
+
+local function clearSafe(exhibit: Exhibit, playOpenSound: boolean?)
+	exhibit.safeToken = (exhibit.safeToken or 0) + 1
+	exhibit.safeUntil = nil
+	if exhibit.safeModel then
+		exhibit.safeModel:Destroy()
+		exhibit.safeModel = nil
+	end
+	if exhibit.model.Parent then
+		exhibit.model:SetAttribute(GameState.ExhibitAttr.SafeUntil, 0)
+		if playOpenSound then
+			local root = exhibit.model:FindFirstChildWhichIsA("BasePart", true)
+			Audio.playOnce(Config.Sounds.SafeOpen, root, Config.Sounds.SafeOpenVolume)
+		end
+	end
+end
+
+local function buildSafeBox(exhibit: Exhibit, endsAt: number): Model
+	local boxCf, boxSize = exhibit.model:GetBoundingBox()
+	local w = math.max(3.0, boxSize.X + 0.9)
+	local h = math.max(3.2, boxSize.Y + 0.8)
+	local d = math.max(3.0, boxSize.Z + 0.9)
+	local center = Vector3.new(exhibit.home.Position.X, boxCf.Position.Y + (h - boxSize.Y) * 0.25, exhibit.home.Position.Z)
+	local baseCf = CFrame.new(center) * exhibit.home.Rotation
+
+	local safe = Instance.new("Model")
+	safe.Name = "KeeperSafe_" .. exhibit.id
+	local function addPart(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = baseCf * offset
+		p.Color = color
+		p.Material = material or Enum.Material.Metal
+		p.Transparency = transparency or 0
+		if shape then
+			p.Shape = shape
+		end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = safe
+		return p
+	end
+
+	local steel = Color3.fromHex("364152")
+	local brass = Color3.fromHex("D4A93A")
+	local glass = Color3.fromHex("7DD3FC")
+	-- 4 угловых стойки, верхняя и нижняя рамы, полупрозрачные стенки и замок спереди
+	for _, sx in { -w / 2, w / 2 } do
+		for _, sz in { -d / 2, d / 2 } do
+			addPart("Pillar", Vector3.new(0.28, h, 0.28), CFrame.new(sx, 0, sz), steel)
+		end
+	end
+	addPart("TopCap", Vector3.new(w + 0.3, 0.26, d + 0.3), CFrame.new(0, h / 2, 0), steel)
+	addPart("TopTrim", Vector3.new(w + 0.36, 0.1, d + 0.36), CFrame.new(0, h / 2 - 0.14, 0), brass)
+	addPart("BaseTrim", Vector3.new(w + 0.34, 0.16, d + 0.34), CFrame.new(0, -h / 2 + 0.08, 0), brass)
+	addPart("WallF", Vector3.new(w - 0.2, h - 0.3, 0.08), CFrame.new(0, 0, -d / 2), glass, Enum.Material.Glass, 0.58)
+	addPart("WallB", Vector3.new(w - 0.2, h - 0.3, 0.08), CFrame.new(0, 0, d / 2), glass, Enum.Material.Glass, 0.58)
+	addPart("WallL", Vector3.new(0.08, h - 0.3, d - 0.2), CFrame.new(-w / 2, 0, 0), glass, Enum.Material.Glass, 0.58)
+	addPart("WallR", Vector3.new(0.08, h - 0.3, d - 0.2), CFrame.new(w / 2, 0, 0), glass, Enum.Material.Glass, 0.58)
+	local lockPlate = addPart("LockPlate", Vector3.new(0.85, 0.85, 0.14), CFrame.new(0, 0, -d / 2 - 0.06), steel)
+	addPart("LockWheel", Vector3.new(0.14, 0.58, 0.58), CFrame.new(0, 0, -d / 2 - 0.16) * CFrame.Angles(0, math.pi / 2, 0), brass, Enum.Material.Metal, 0, Enum.PartType.Cylinder)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "SafeTag"
+	billboard.Size = UDim2.fromScale(3.6, 1.1)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, h / 2 + 1.1, 0)
+	billboard.MaxDistance = 80
+	billboard.LightInfluence = 0
+	local textLabel = Instance.new("TextLabel")
+	textLabel.BackgroundTransparency = 1
+	textLabel.Size = UDim2.fromScale(1, 1)
+	textLabel.TextScaled = true
+	textLabel.Font = Enum.Font.FredokaOne
+	textLabel.TextColor3 = brass
+	textLabel.TextStrokeTransparency = 0
+	textLabel.Text = ("SAFE %ds"):format(math.max(1, math.ceil(endsAt - now())))
+	textLabel.Parent = billboard
+	billboard.Parent = lockPlate
+
+	safe.Parent = exhibitsFolder or Workspace
+	task.spawn(function()
+		while safe.Parent and (exhibit.safeUntil or 0) > now() do
+			local left = math.max(1, math.ceil((exhibit.safeUntil :: number) - now()))
+			textLabel.Text = ("SAFE %ds"):format(left)
+			task.wait(0.5)
+		end
+	end)
+	return safe
+end
+
+function ExhibitService.isSafed(exhibit: Exhibit): boolean
+	return exhibit.safeUntil ~= nil and (exhibit.safeUntil :: number) > now()
+end
+
+function ExhibitService.canSafe(exhibit: Exhibit): (boolean, string?)
+	if table.find(exhibits, exhibit) == nil then
+		return false, nil
+	end
+	if exhibit.isMain then
+		return false, "Can't hide Mona Lisa"
+	end
+	if not GameState.isHallOpen(exhibit.hall) or exhibit.carrier ~= nil then
+		return false, nil
+	end
+	if ExhibitService.isSafed(exhibit) then
+		return false, "Already in a safe"
+	end
+	return true, nil
+end
+
+function ExhibitService.findNear(position: Vector3, maxDistance: number): (Exhibit?, string?)
+	local best: Exhibit? = nil
+	local bestDist = maxDistance
+	local reason: string? = nil
+	for _, exhibit in exhibits do
+		local dist = math.min((position - exhibit.home.Position).Magnitude, (position - exhibit.stand).Magnitude)
+		if dist <= maxDistance then
+			local ok, why = ExhibitService.canSafe(exhibit)
+			if ok and dist <= bestDist then
+				best = exhibit
+				bestDist = dist
+			elseif not ok and why and not best then
+				reason = why
+			end
+		end
+	end
+	return best, if best then nil else reason
+end
+
+function ExhibitService.putInSafe(exhibit: Exhibit, duration: number): boolean
+	if not ExhibitService.canSafe(exhibit) or duration <= 0 then
+		return false
+	end
+	if exhibit.stealer then
+		setStealer(exhibit, nil)
+	end
+	clearSafe(exhibit, false)
+	local endsAt = now() + duration
+	local token = (exhibit.safeToken or 0) + 1
+	exhibit.safeToken = token
+	exhibit.safeUntil = endsAt
+	exhibit.model:SetAttribute(GameState.ExhibitAttr.SafeUntil, endsAt)
+	local model = buildSafeBox(exhibit, endsAt)
+	exhibit.safeModel = model
+	local root = exhibit.model:FindFirstChildWhichIsA("BasePart", true)
+	Audio.playOnce(Config.Sounds.SafeLock, root, Config.Sounds.SafeLockVolume)
+	task.delay(duration, function()
+		if exhibit.safeToken == token then
+			clearSafe(exhibit, true)
+		end
+	end)
+	return true
+end
+
+function ExhibitService.clearSafes()
+	for _, exhibit in exhibits do
+		clearSafe(exhibit, false)
+	end
+end
+
 ---------------------------------------------------------------- для воров
 
--- Экспонат на месте и его никто не снимает (или снимает этот же вор).
+-- Экспонат на месте, не в сейфе, и его никто не снимает (или снимает этот же вор).
 function ExhibitService.isFree(exhibit: Exhibit, thief: Model?): boolean
-	return exhibit.carrier == nil and (exhibit.stealer == nil or exhibit.stealer == thief or not (exhibit.stealer :: Model).Parent)
+	return exhibit.carrier == nil and not ExhibitService.isSafed(exhibit)
+		and (exhibit.stealer == nil or exhibit.stealer == thief or not (exhibit.stealer :: Model).Parent)
 		and table.find(exhibits, exhibit) ~= nil
 end
 
@@ -888,6 +1061,7 @@ end
 
 -- Экспонат возвращается на место (вора поймали, или ночь кончилась).
 function ExhibitService.returnHome(exhibit: Exhibit)
+	clearSafe(exhibit, false)
 	setStealer(exhibit, nil)
 	if exhibit.carrier then
 		exhibit.carrier:SetAttribute(GameState.ThiefAttr.CarrySmall, nil)
@@ -910,6 +1084,7 @@ local refreshSlot: (Slot) -> ()
 
 -- Вор унёс дешёвый экспонат: его больше нет, постамент снова пустой (можно купить заново).
 function ExhibitService.lose(exhibit: Exhibit)
+	clearSafe(exhibit, false)
 	local index = table.find(exhibits, exhibit)
 	if index then
 		table.remove(exhibits, index)
@@ -1144,6 +1319,7 @@ end
 
 -- Новый забег: купленные экспонаты убираем, деньги в постаментах обнуляются.
 function ExhibitService.reset()
+	ExhibitService.clearSafes()
 	for _, slot in slots do
 		local exhibit = slot.exhibit
 		if exhibit then

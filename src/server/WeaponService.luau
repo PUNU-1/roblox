@@ -421,6 +421,34 @@ local function reload(player: Player)
 	end)
 end
 
+local function medkitTargets(player: Player, needHurt: boolean): { Player }
+	local targets = {}
+	local function addIfEligible(candidate: Player)
+		if RoleService.isDowned(candidate) then
+			return
+		end
+		if not needHurt or HealthService.health(candidate) < HealthService.maxHealth(candidate) then
+			table.insert(targets, candidate)
+		end
+	end
+	addIfEligible(player)
+	if GameState.roleOf(player) == GameState.Role.Medic then
+		local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if myRoot and myRoot:IsA("BasePart") then
+			local radius = Config.Classes.Medic.HealRadius
+			for _, other in RoleService.participants() do
+				if other ~= player then
+					local otherRoot = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+					if otherRoot and otherRoot:IsA("BasePart") and (otherRoot.Position - myRoot.Position).Magnitude <= radius then
+						addIfEligible(other)
+					end
+				end
+			end
+		end
+	end
+	return targets
+end
+
 local function useMedkit(player: Player)
 	local state = states[player]
 	if not state or player:GetAttribute(PlayerAttr.Equipped) ~= "Medkit" or not RoleService.canAct(player) then
@@ -429,7 +457,7 @@ local function useMedkit(player: Player)
 	if (tonumber(player:GetAttribute(PlayerAttr.HealUntil)) or 0) > 0 then
 		return
 	end
-	if (tonumber(player:GetAttribute(PlayerAttr.Medkits)) or 0) < 1 or HealthService.health(player) >= HealthService.maxHealth(player) then
+	if (tonumber(player:GetAttribute(PlayerAttr.Medkits)) or 0) < 1 or #medkitTargets(player, true) == 0 then
 		return
 	end
 	local settings = Weapons.Medkit
@@ -448,8 +476,16 @@ local function useMedkit(player: Player)
 		if left < 0 then
 			return
 		end
-		local healed = HealthService.heal(player, settings.Heal)
-		HealthService.healEffect(player, healed)
+		local targets = medkitTargets(player, true)
+		if #targets == 0 then
+			return
+		end
+		for _, target in targets do
+			local healed = HealthService.heal(target, settings.Heal)
+			if healed > 0 then
+				HealthService.healEffect(target, healed)
+			end
+		end
 		player:SetAttribute(PlayerAttr.Medkits, left)
 		if left == 0 then
 			setEquipped(player, "")
@@ -491,7 +527,7 @@ end
 
 function WeaponService.grantMedkit(player: Player)
 	local count = tonumber(player:GetAttribute(PlayerAttr.Medkits)) or 0
-	player:SetAttribute(PlayerAttr.Medkits, math.min(Weapons.Medkit.MaxCarry, count + 1))
+	player:SetAttribute(PlayerAttr.Medkits, math.min(GameState.maxMedkitsFor(player), count + 1))
 end
 
 ---------------------------------------------------------------- игроки

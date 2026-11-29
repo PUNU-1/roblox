@@ -27,6 +27,7 @@ local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local Server = script.Parent
 local RoleService = require(Server:WaitForChild("RoleService"))
 local Audio = require(Server:WaitForChild("Audio"))
+local ExhibitService = require(Server:WaitForChild("ExhibitService"))
 
 local PlayerAttr = GameState.PlayerAttr
 local Phase = GameState.Phase
@@ -34,7 +35,7 @@ local Classes = Config.Classes
 
 local AbilityService = {}
 
-type Handler = (player: Player, info: { [string]: any }) -> ()
+type Handler = (player: Player, info: { [string]: any }, arg: any?) -> ()
 local handlers: { [string]: Handler } = {}
 
 type Sensor = { model: Model, owner: Player, position: Vector3, lastPing: number }
@@ -46,6 +47,10 @@ type Dog = { model: Model, target: ObjectValue, lastBark: number }
 local dogs: { [Player]: Dog } = {}
 local dogsFolder: Folder
 local connections: { [Player]: { RBXScriptConnection } } = {}
+local markTokens: { [Model]: number } = {}
+
+type SafeCast = { exhibit: ExhibitService.Exhibit, endsAt: number, info: { [string]: any } }
+local safeCasts: { [Player]: SafeCast } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -78,6 +83,7 @@ handlers.Dash = function(player: Player, info: { [string]: any })
 		end
 	end)
 end
+handlers.SprintPlus = handlers.Dash
 
 ---------------------------------------------------------------- кого чуют датчики и собаки
 
@@ -326,7 +332,161 @@ local function calmDogs()
 	end
 end
 
-local function onUseAbility(player: Player, name: any)
+local function clearMarks()
+	table.clear(markTokens)
+	local folder = Workspace:FindFirstChild(MapSchema.Thieves)
+	if not folder then
+		return
+	end
+	for _, thief in folder:GetChildren() do
+		local existing = thief:FindFirstChild("DetectiveMark")
+		if existing then
+			existing:Destroy()
+		end
+	end
+end
+
+local function placeDetectiveMark(thief: Model, duration: number, color: Color3)
+	local existing = thief:FindFirstChild("DetectiveMark")
+	if not (existing and existing:IsA("Highlight")) then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "DetectiveMark"
+		highlight.Adornee = thief
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.FillColor = color
+		highlight.FillTransparency = 0.45
+		highlight.OutlineColor = Color3.new(1, 1, 1)
+		highlight.OutlineTransparency = 0
+		highlight.Parent = thief
+	end
+	local token = (markTokens[thief] or 0) + 1
+	markTokens[thief] = token
+	task.delay(duration, function()
+		if markTokens[thief] == token then
+			markTokens[thief] = nil
+			local found = thief:FindFirstChild("DetectiveMark")
+			if found then
+				found:Destroy()
+			end
+		end
+	end)
+end
+
+-- G (Detective): вор, на которого смотришь в пределах MarkRange (40 стадов), отмечается Highlight на 5 сек для всей команды.
+handlers.Mark = function(player: Player, info: { [string]: any }, arg: any?)
+	if GameState.phase() ~= Phase.Night then
+		return
+	end
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local root = rootOf(player)
+	local originPart = if head and head:IsA("BasePart") then head else root
+	if not originPart then
+		return
+	end
+	local dir = if typeof(arg) == "Vector3" and arg.Magnitude > 0.01 and arg.Magnitude < 100 then arg.Unit else originPart.CFrame.LookVector
+	local origin = originPart.Position
+	local params = mapRayParams()
+	local bestThief: Model? = nil
+	local bestDot = info.MinAimDot
+	for _, thief in livingThieves() do
+		local targetHead = thief.model:FindFirstChild("Head")
+		local aimPos = if targetHead and targetHead:IsA("BasePart") then targetHead.Position else thief.position
+		local offset = aimPos - origin
+		local dist = offset.Magnitude
+		if dist > 0.1 and dist <= info.MarkRange then
+			local dot = dir:Dot(offset.Unit)
+			if dot >= bestDot then
+				local hit = Workspace:Raycast(origin, offset, params)
+				if hit == nil then
+					bestDot = dot
+					bestThief = thief.model
+				end
+			end
+		end
+	end
+	if not bestThief then
+		return
+	end
+	player:SetAttribute(PlayerAttr.AbilityReadyAt, now() + info.Cooldown)
+	placeDetectiveMark(bestThief, info.MarkSeconds, info.Color)
+	Audio.playOnce(Config.Sounds.DetectiveMark, originPart, Config.Sounds.DetectiveMarkVolume)
+end
+
+local function clearSafeCast(player: Player)
+	safeCasts[player] = nil
+	if player.Parent then
+		if GameState.roleOf(player) == GameState.Role.Keeper then
+			player:SetAttribute(PlayerAttr.AbilityUntil, 0)
+		end
+		if player:GetAttribute(PlayerAttr.Action) == "Repair" then
+			player:SetAttribute(PlayerAttr.Action, "")
+			player:SetAttribute(PlayerAttr.ActionUntil, 0)
+		end
+	end
+end
+
+local function clearAllSafeCasts()
+	local list = {}
+	for player in safeCasts do
+		table.insert(list, player)
+	end
+	for _, player in list do
+		clearSafeCast(player)
+	end
+end
+
+-- G (Keeper): подойти к экспонату (кроме Моны Лизы) и прятать CastSeconds (2 сек) — SafeSeconds (30 сек) в сейфе.
+handlers.Safe = function(player: Player, info: { [string]: any })
+	if safeCasts[player] then
+		return
+	end
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	local exhibit = ExhibitService.findNear(root.Position, info.Range)
+	if not exhibit then
+		return
+	end
+	local endsAt = now() + info.CastSeconds
+	safeCasts[player] = { exhibit = exhibit, endsAt = endsAt, info = info }
+	player:SetAttribute(PlayerAttr.AbilityUntil, endsAt)
+	player:SetAttribute(PlayerAttr.Action, "Repair")
+	player:SetAttribute(PlayerAttr.ActionUntil, endsAt)
+end
+
+local function updateSafeCasts()
+	local t = now()
+	local completed: { { player: Player, cast: SafeCast } } = {}
+	local cancelled: { Player } = {}
+	for player, cast in safeCasts do
+		local root = rootOf(player)
+		local dist = if root then math.min((root.Position - cast.exhibit.home.Position).Magnitude, (root.Position - cast.exhibit.stand).Magnitude) else math.huge
+		if
+			not player.Parent
+			or not onShiftPhase()
+			or not RoleService.canAct(player)
+			or not ExhibitService.canSafe(cast.exhibit)
+			or dist > cast.info.Range + 3
+		then
+			table.insert(cancelled, player)
+		elseif t >= cast.endsAt then
+			table.insert(completed, { player = player, cast = cast })
+		end
+	end
+	for _, player in cancelled do
+		clearSafeCast(player)
+	end
+	for _, entry in completed do
+		clearSafeCast(entry.player)
+		if ExhibitService.putInSafe(entry.cast.exhibit, entry.cast.info.SafeSeconds) then
+			entry.player:SetAttribute(PlayerAttr.AbilityReadyAt, now() + entry.cast.info.Cooldown)
+		end
+	end
+end
+
+local function onUseAbility(player: Player, name: any, arg: any?)
 	if typeof(name) ~= "string" then
 		return
 	end
@@ -341,7 +501,7 @@ local function onUseAbility(player: Player, name: any)
 	if readyAt(player) > now() + Classes.AbilitySlack then
 		return -- ещё перезаряжается
 	end
-	handler(player, info)
+	handler(player, info, arg)
 end
 
 -- Умение сброшено: готово, ничего не действует.
@@ -355,6 +515,9 @@ end
 
 -- Утро нового дня (и первый день забега): у техников снова есть датчики.
 function AbilityService.beginDay()
+	clearAllSafeCasts()
+	clearMarks()
+	ExhibitService.clearSafes()
 	removeSensors()
 	for _, player in Players:GetPlayers() do
 		resetPlayer(player)
@@ -366,8 +529,11 @@ end
 
 function AbilityService.beginNight() end
 
--- Ночь кончилась: датчики убираются, собаки успокаиваются.
+-- Ночь кончилась: датчики и сейфы убираются, метки снимаются, собаки успокаиваются.
 function AbilityService.endNight()
+	clearAllSafeCasts()
+	clearMarks()
+	ExhibitService.clearSafes()
 	removeSensors()
 	calmDogs()
 	for _, player in Players:GetPlayers() do
@@ -402,6 +568,9 @@ function AbilityService.init(builtMap: Instance)
 	local accumulator = 0
 	local calm = true
 	RunService.Heartbeat:Connect(function(dt)
+		if next(safeCasts) ~= nil then
+			updateSafeCasts()
+		end
 		accumulator += dt
 		if accumulator < Classes.CheckSeconds then
 			return
@@ -441,6 +610,7 @@ function AbilityService.init(builtMap: Instance)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player)
+		clearSafeCast(player)
 		removeDog(player)
 		local list = connections[player]
 		if list then

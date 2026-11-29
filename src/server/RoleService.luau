@@ -43,20 +43,24 @@ local function knockedNow(player: Player): boolean
 	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
 end
 
--- Патруль в рывке (блок 5, AbilityService): атрибут AbilityUntil ещё не прошёл.
+-- Патруль или Разведчик в рывке (блок 5, этап 9 S5, AbilityService): атрибут AbilityUntil ещё не прошёл.
 local function sprintingNow(player: Player): boolean
+	local role = GameState.roleOf(player)
+	if role ~= Role.Patrol and role ~= Role.Scout then
+		return false
+	end
 	local untilTime = player:GetAttribute(PlayerAttr.AbilityUntil)
-	return GameState.roleOf(player) == Role.Patrol and typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
+	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
 end
 
 -- Скорость охранника по его состоянию (одно место на всё): смотрит камеры или сбит Громилой — стоит,
--- лежит без сил — ползёт, присел — идёт медленнее, в рывке — быстрее, иначе — обычный шаг и прыжок.
+-- лежит без сил — ползёт, присел — идёт медленнее, в рывке — быстрее, иначе — обычный шаг (у Разведчика +10%) и прыжок.
 local function refreshMovement(player: Player)
 	local humanoid = getHumanoid(player)
 	if not humanoid then
 		return
 	end
-	local speed, jump = Config.Players.WalkSpeed, Config.Players.JumpHeight
+	local speed, jump = GameState.walkSpeedFor(player), Config.Players.JumpHeight
 	if player:GetAttribute(PlayerAttr.ViewingCameras) == true or knockedNow(player) then
 		speed, jump = 0, 0
 	elseif player:GetAttribute(PlayerAttr.Downed) == true then
@@ -64,7 +68,8 @@ local function refreshMovement(player: Player)
 	elseif player:GetAttribute(PlayerAttr.Crouch) == true then
 		speed, jump = Config.Stance.CrouchSpeed, 0
 	elseif sprintingNow(player) then
-		speed = Config.Classes.Patrol.SprintSpeed
+		local info = GameState.classInfo(GameState.roleOf(player))
+		speed = if info and typeof(info.SprintSpeed) == "number" then info.SprintSpeed else Config.Classes.Patrol.SprintSpeed
 	end
 	humanoid.WalkSpeed = speed
 	humanoid.JumpHeight = jump
