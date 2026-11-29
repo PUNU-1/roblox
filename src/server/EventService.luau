@@ -203,6 +203,20 @@ local function runGoldenThief(duration: number)
 	end
 end
 
+local function runPowerSurge()
+	if BlackoutService.isOut() then
+		return
+	end
+	local canManualRestore = BlackoutService.standPoint() ~= nil
+	BlackoutService.cut()
+	if not canManualRestore then
+		waitWhileActive(Config.WeeklyEvents.AutoBlackoutSeconds)
+		if active and BlackoutService.isOut() and BlackoutService.standPoint() == nil then
+			BlackoutService.restore(true)
+		end
+	end
+end
+
 function EventService.init(map: Instance)
 	table.clear(cameraPoints)
 	local folder = map:FindFirstChild(MapSchema.CameraPoints)
@@ -219,7 +233,23 @@ end
 
 function EventService.beginNight(night: number, nightLength: number)
 	EventService.endNight()
-	local chosen = pickEvent(night)
+	local weeklyEvent = GameState.weeklyEventId(os.time())
+	local chosen: EventCandidate? = nil
+	if weeklyEvent == "GoldenWeek" and night >= Config.WeeklyEvents.GoldenFromNight and EventsCfg.List.GoldenThief.Enabled ~= false then
+		chosen = {
+			name = "GoldenThief",
+			weight = 1,
+			duration = tonumber(EventsCfg.List.GoldenThief.Duration) or 0,
+		}
+	elseif weeklyEvent == "BlackoutWeek" and night >= 2 and random:NextNumber() < Config.WeeklyEvents.BlackoutEventChance then
+		chosen = {
+			name = "PowerSurge",
+			weight = 1,
+			duration = 0,
+		}
+	else
+		chosen = pickEvent(night)
+	end
 	if not chosen then
 		return
 	end
@@ -242,6 +272,8 @@ function EventService.beginNight(night: number, nightLength: number)
 			runFalseAlarm(chosen.duration)
 		elseif chosen.name == "GoldenThief" then
 			runGoldenThief(chosen.duration)
+		elseif chosen.name == "PowerSurge" then
+			runPowerSurge()
 		end
 	end)
 end

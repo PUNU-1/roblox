@@ -133,6 +133,7 @@ GameState.set(Attr.Difficulty, Config.DifficultyLevels.Default)
 GameState.set(Attr.NightEvent, "")
 GameState.set(Attr.NightEventEndsAt, 0)
 GameState.set(Attr.NightEventHall, "")
+GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
 
 local function isDangerNearExit(): boolean
 	local limitSq = Config.Sounds.DangerDistance * Config.Sounds.DangerDistance
@@ -278,6 +279,18 @@ local function runDay(night: number): boolean
 	ArmoryService.setDayActive(true)
 	ShopService.setDayActive(true)
 	bannerRemote:FireAllClients(("DAY %d"):format(night), "info")
+	if night == 1 then
+		local weeklyId = GameState.weeklyEventId(os.time())
+		GameState.set(Attr.WeeklyEvent, weeklyId)
+		local weeklyInfo = GameState.weeklyEventInfo(weeklyId)
+		if weeklyInfo then
+			task.delay(Config.WeeklyEvents.RunBannerDelay, function()
+				if GameState.phase() == Phase.Day and GameState.get(Attr.NightNumber) == 1 and anyoneLeft() then
+					bannerRemote:FireAllClients(("WEEKLY EVENT: %s - %s"):format(tostring(weeklyInfo.Title), tostring(weeklyInfo.Rule)), "info")
+				end
+			end)
+		end
+	end
 	Audio.startMusic(Config.Sounds.DayMusic)
 	local closing = false
 	local touristsGone = false
@@ -493,6 +506,7 @@ while true do
 		team = runLobby()
 	end
 	local participants = RoleService.startRound(team)
+	GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
 	ScoreService.beginRun(participants)
 	VoteService.setRunActive(true)
 	local night = 0

@@ -76,6 +76,7 @@ local lureReadyAt = 0
 local usedPlans: { string } = {} -- названия планов этой ночи для итога («Thieves used: …»)
 local lastPlan: string? = nil
 local raidWave: number? = nil -- какая волна этой ночи — налёт (блок 4)
+local weeklyEvent = "" -- активное событие недели (этап 9, S10)
 
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
 
@@ -106,7 +107,14 @@ end
 -- Вид вора уже приходит в эту ночь.
 local function unlocked(kind: string): boolean
 	local info = typeInfo(kind)
-	return info ~= nil and (Waves.TestUnlockAll or nightNumber >= info.FromNight) and available(kind)
+	if not info then
+		return false
+	end
+	local fromNight = info.FromNight
+	if weeklyEvent == "BlackoutWeek" and kind == "Cutter" then
+		fromNight = math.min(fromNight, Config.WeeklyEvents.BlackoutCutterFromNight)
+	end
+	return (Waves.TestUnlockAll or nightNumber >= fromNight) and available(kind)
 end
 
 -- Случайный открытый вид для обычного вора волны (чаще — у кого больше Weight).
@@ -118,19 +126,25 @@ local function pickKind(ctx: Ctx, doorOnly: boolean?): string
 		return forced -- новый вид ночи дебютирует, даже если приходит не через дверь
 	end
 	local total = 0
-	local pool = {}
+	local pool: { { kind: string, weight: number } } = {}
 	for _, kind in Config.ThiefOrder do
 		local info = typeInfo(kind)
 		if info and unlocked(kind) and (not doorOnly or info.Door ~= false) then
-			table.insert(pool, kind)
-			total += info.Weight
+			local weight = info.Weight
+			if weeklyEvent == "BruteWeek" and kind == "Brute" then
+				weight *= Config.WeeklyEvents.BruteWeightMultiplier
+			elseif weeklyEvent == "BlackoutWeek" and kind == "Cutter" then
+				weight *= Config.WeeklyEvents.BlackoutCutterWeightMultiplier
+			end
+			table.insert(pool, { kind = kind, weight = weight })
+			total += weight
 		end
 	end
 	local roll = random:NextNumber() * total
-	for _, kind in pool do
-		roll -= typeInfo(kind).Weight
+	for _, item in pool do
+		roll -= item.weight
 		if roll <= 0 then
-			return kind
+			return item.kind
 		end
 	end
 	return "Pickpocket"
@@ -417,6 +431,15 @@ local function planAllowed(name: string): boolean
 	return info.Needs == nil or unlocked(info.Needs)
 end
 
+local function planWeight(name: string): number
+	if weeklyEvent == "BruteWeek" and name == "Distraction" then
+		return Config.WeeklyEvents.BruteWeightMultiplier
+	elseif weeklyEvent == "BlackoutWeek" and name == "Blackout" then
+		return Config.WeeklyEvents.BlackoutPlanWeight
+	end
+	return 1
+end
+
 -- count разных планов для волны (случайно, по возможности не тот же, что у прошлой волны).
 local function choosePlans(count: number, size: number, wave: number): { Plan }
 	local candidates: { Plan } = {}
@@ -436,7 +459,20 @@ local function choosePlans(count: number, size: number, wave: number): { Plan }
 	end
 	local chosen: { Plan } = {}
 	while #chosen < count and #candidates > 0 do
-		local picked = table.remove(candidates, random:NextInteger(1, #candidates))
+		local total = 0
+		for _, plan in candidates do
+			total += planWeight(plan.name)
+		end
+		local roll = random:NextNumber() * total
+		local pickIndex = #candidates
+		for index, plan in candidates do
+			roll -= planWeight(plan.name)
+			if roll <= 0 then
+				pickIndex = index
+				break
+			end
+		end
+		local picked = table.remove(candidates, pickIndex)
 		if picked then
 			table.insert(chosen, picked)
 		end
@@ -563,6 +599,7 @@ end
 function WaveService.beginNight(players: number, night: number, nightLength: number)
 	WaveService.endNight()
 	active = true
+	weeklyEvent = GameState.weeklyEventId(os.time())
 	nightStart = now()
 	nightNumber = math.max(1, night)
 	playerCount = math.max(1, players)
