@@ -620,30 +620,130 @@ local centerDot = Theme.new("Frame", {
 	BorderSizePixel = 0,
 	Parent = crosshair,
 })
+local HitCfg = Config.Shake.HitConfirm
+local hitHolder = Theme.new("Frame", {
+	Name = "HitConfirm",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Parent = crosshair,
+})
+local hitScale: UIScale = Theme.new("UIScale", { Scale = 1, Parent = hitHolder })
 local hitmarks: { Frame } = {}
 for index = 1, 4 do
 	local mark = Theme.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, (if index % 2 == 0 then 1 else -1) * 9, 0.5, (if index <= 2 then -1 else 1) * 9),
-		Size = UDim2.fromOffset(10, 2),
+		Position = UDim2.new(
+			0.5,
+			(if index % 2 == 0 then 1 else -1) * HitCfg.NormalOffset,
+			0.5,
+			(if index <= 2 then -1 else 1) * HitCfg.NormalOffset
+		),
+		Size = UDim2.fromOffset(HitCfg.NormalBarLength, HitCfg.NormalBarThickness),
 		Rotation = if (index == 1 or index == 4) then 45 else -45,
 		BackgroundColor3 = Colors.White,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Parent = crosshair,
+		Parent = hitHolder,
 	})
 	hitmarks[index] = mark
 end
 
-local HIT_COLORS = { hit = Colors.White, head = Color3.fromHex("FFB13B"), ko = Colors.Red, stun = Color3.fromHex("6FD3FF") }
+local koLabel = Theme.pixelLabel({
+	Name = "HitKO",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, -36),
+	Size = UDim2.fromOffset(96, 32),
+	Text = "KO",
+	TextColor3 = Colors.Red,
+	Visible = false,
+	ZIndex = 6,
+	Parent = gui,
+}, if touchOnly then 18 else 22, 2)
+local koStroke = koLabel:FindFirstChildOfClass("UIStroke")
+local koScale: UIScale = Theme.new("UIScale", { Scale = 1, Parent = koLabel })
+
+local HIT_COLORS = { hit = Colors.White, head = Colors.Red, ko = Colors.Red, stun = Color3.fromHex("6FD3FF") }
+local hitScaleTween: Tween? = nil
+local hitFadeTweens: { Tween } = {}
+local koToken = 0
+local koTweens: { Tween } = {}
+
+local function cancelTweens(list: { Tween })
+	for _, tween in list do
+		tween:Cancel()
+	end
+	table.clear(list)
+end
 
 Remotes.get(Remotes.Names.HitConfirm).OnClientEvent:Connect(function(kind)
 	local color = HIT_COLORS[kind] or Colors.White
-	for _, mark in hitmarks do
+	local big = kind == "head" or kind == "ko"
+	local barLen = if big then HitCfg.HeadBarLength else HitCfg.NormalBarLength
+	local barThick = if big then HitCfg.HeadBarThickness else HitCfg.NormalBarThickness
+	local offset = if big then HitCfg.HeadOffset else HitCfg.NormalOffset
+	local startScale = if big then HitCfg.HeadStartScale else HitCfg.NormalStartScale
+	local endScale = if big then HitCfg.HeadEndScale else HitCfg.NormalEndScale
+
+	if hitScaleTween then
+		hitScaleTween:Cancel()
+	end
+	cancelTweens(hitFadeTweens)
+
+	hitScale.Scale = startScale
+	hitScaleTween = TweenService:Create(
+		hitScale,
+		TweenInfo.new(HitCfg.SpringSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = endScale }
+	)
+	if hitScaleTween then
+		hitScaleTween:Play()
+	end
+
+	for index, mark in hitmarks do
+		mark.Position = UDim2.new(0.5, (if index % 2 == 0 then 1 else -1) * offset, 0.5, (if index <= 2 then -1 else 1) * offset)
+		mark.Size = UDim2.fromOffset(barLen, barThick)
 		mark.BackgroundColor3 = color
 		mark.BackgroundTransparency = 0
-		TweenService:Create(mark, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+		local tween = TweenService:Create(mark, TweenInfo.new(HitCfg.FadeSeconds), { BackgroundTransparency = 1 })
+		table.insert(hitFadeTweens, tween)
+		tween:Play()
 	end
+
+	if kind == "ko" then
+		koToken += 1
+		local token = koToken
+		cancelTweens(koTweens)
+		koLabel.Visible = true
+		koLabel.TextTransparency = 0
+		if koStroke then
+			koStroke.Transparency = 0
+		end
+		koScale.Scale = 1.45
+		local pop = TweenService:Create(koScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		table.insert(koTweens, pop)
+		pop:Play()
+		task.delay(HitCfg.KoHoldSeconds, function()
+			if koToken ~= token then
+				return
+			end
+			local textFade = TweenService:Create(koLabel, TweenInfo.new(HitCfg.KoFadeSeconds), { TextTransparency = 1 })
+			table.insert(koTweens, textFade)
+			textFade:Play()
+			if koStroke then
+				local strokeFade = TweenService:Create(koStroke, TweenInfo.new(HitCfg.KoFadeSeconds), { Transparency = 1 })
+				table.insert(koTweens, strokeFade)
+				strokeFade:Play()
+			end
+			task.delay(HitCfg.KoFadeSeconds, function()
+				if koToken == token then
+					koLabel.Visible = false
+				end
+			end)
+		end)
+	end
+
 	Fx.click(Config.Sounds.HitSpeed, 0.5)
 end)
 
