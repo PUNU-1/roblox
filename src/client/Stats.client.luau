@@ -42,12 +42,12 @@ type ColumnDef = {
 }
 
 local COLUMNS: { ColumnDef } = {
-	{ title = "GUARD", x = 0.00, w = 0.25, align = Enum.TextXAlignment.Left },
-	{ title = "CLASS", x = 0.25, w = 0.19, align = Enum.TextXAlignment.Left },
-	{ title = "ARRESTS", x = 0.44, w = 0.15, align = Enum.TextXAlignment.Center },
-	{ title = "MONEY", x = 0.59, w = 0.13, align = Enum.TextXAlignment.Center },
-	{ title = "REVIVES", x = 0.72, w = 0.13, align = Enum.TextXAlignment.Center },
-	{ title = "LEVEL", x = 0.85, w = 0.15, align = Enum.TextXAlignment.Center },
+	{ title = "GUARD", x = 0.00, w = 0.24, align = Enum.TextXAlignment.Left },
+	{ title = "CLASS", x = 0.24, w = 0.18, align = Enum.TextXAlignment.Left },
+	{ title = "ARRESTS", x = 0.42, w = 0.14, align = Enum.TextXAlignment.Center },
+	{ title = "MONEY", x = 0.56, w = 0.13, align = Enum.TextXAlignment.Center },
+	{ title = "REVIVES", x = 0.69, w = 0.12, align = Enum.TextXAlignment.Center },
+	{ title = "LEVEL", x = 0.81, w = 0.19, align = Enum.TextXAlignment.Center },
 }
 
 ---------------------------------------------------------------- окно и кнопка
@@ -188,6 +188,9 @@ type RowView = {
 	arrestsLabel: TextLabel,
 	moneyLabel: TextLabel,
 	revivesLabel: TextLabel,
+	prestigeBadge: Frame,
+	prestigeBox: Frame,
+	prestigeLabel: TextLabel,
 	levelLabel: TextLabel,
 	rankLabel: TextLabel,
 }
@@ -237,17 +240,82 @@ local function ensureRow(index: number): RowView
 	local revivesLabel = cellLabel(inner, COLUMNS[5], 10, Colors.Green)
 
 	local lvlCol = COLUMNS[6]
-	local levelLabel = Theme.pixelLabel({
-		Position = UDim2.new(lvlCol.x, COL_PAD, 0, 2),
-		Size = UDim2.new(lvlCol.w, -2 * COL_PAD, 0, 14),
-		TextColor3 = Colors.White,
-		TextXAlignment = lvlCol.align,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+	local levelRow = Theme.new("Frame", {
+		Name = "LevelRow",
+		Position = UDim2.new(lvlCol.x, COL_PAD, 0, 1),
+		Size = UDim2.new(lvlCol.w, -2 * COL_PAD, 0, 17),
+		BackgroundTransparency = 1,
 		ZIndex = 5,
 		Parent = inner,
+	})
+	Theme.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 4),
+		Parent = levelRow,
+	})
+	local prestigeBadge = Theme.new("Frame", {
+		Name = "PrestigeBadge",
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 16),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 5,
+		Parent = levelRow,
+	})
+	local prestigeBox = PixelIcon.box(prestigeBadge, 1, {
+		layers = { PixelIcon.Outline, Colors.Gold, Colors.Dark },
+		zIndex = 5,
+	})
+	local prestigeInner = Theme.new("Frame", {
+		Name = "Inner",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 16),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+		Parent = prestigeBadge,
+	})
+	Theme.new("UIPadding", {
+		PaddingLeft = UDim.new(0, 5),
+		PaddingRight = UDim.new(0, 5),
+		Parent = prestigeInner,
+	})
+	Theme.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 3),
+		Parent = prestigeInner,
+	})
+	local starIcon = PixelIcon.new("Favorite", false, 7)
+	starIcon.Size = UDim2.fromOffset(10, 10)
+	starIcon.LayoutOrder = 1
+	starIcon.Parent = prestigeInner
+	local prestigeLabel = Theme.pixelLabel({
+		Name = "Tag",
+		LayoutOrder = 2,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 12),
+		TextColor3 = Colors.Gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 7,
+		Parent = prestigeInner,
+	}, 8, 1)
+	local levelLabel = Theme.pixelLabel({
+		Name = "Level",
+		LayoutOrder = 2,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 14),
+		TextColor3 = Colors.White,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 5,
+		Parent = levelRow,
 	}, 10, 1)
 	local rankLabel = Theme.pixelLabel({
-		Position = UDim2.new(lvlCol.x, COL_PAD, 0, 19),
+		Position = UDim2.new(lvlCol.x, COL_PAD, 0, 20),
 		Size = UDim2.new(lvlCol.w, -2 * COL_PAD, 0, 12),
 		TextColor3 = Colors.Gray,
 		TextXAlignment = lvlCol.align,
@@ -264,6 +332,9 @@ local function ensureRow(index: number): RowView
 		arrestsLabel = arrestsLabel,
 		moneyLabel = moneyLabel,
 		revivesLabel = revivesLabel,
+		prestigeBadge = prestigeBadge,
+		prestigeBox = prestigeBox,
+		prestigeLabel = prestigeLabel,
 		levelLabel = levelLabel,
 		rankLabel = rankLabel,
 	}
@@ -310,7 +381,9 @@ refresh = function()
 		local view = ensureRow(index)
 		view.frame.Visible = true
 		local isSelf = player == localPlayer
-		PixelIcon.recolor(view.box, 2, if isSelf then Colors.Gold else Colors.Gray)
+		local prestige = math.clamp(attrNum(player, PlayerAttr.Prestige), 0, Config.Prestige.Max)
+		local prestigeColor = if prestige > 0 then Progress.prestigeColor(prestige) else Colors.Gray
+		PixelIcon.recolor(view.box, 2, if isSelf then Colors.Gold elseif prestige > 0 then prestigeColor else Colors.Gray)
 		PixelIcon.recolor(view.box, 3, if isSelf then Colors.NavyLight else Colors.Navy)
 
 		view.nameLabel.Text = if isSelf then player.DisplayName .. " (YOU)" else player.DisplayName
@@ -330,6 +403,12 @@ refresh = function()
 
 		local level = math.max(1, attrNum(player, PlayerAttr.Level))
 		local rank = Progress.rankOf(level)
+		view.prestigeBadge.Visible = prestige > 0
+		if prestige > 0 then
+			view.prestigeLabel.Text = Progress.prestigeLabel(prestige)
+			view.prestigeLabel.TextColor3 = prestigeColor
+			PixelIcon.recolor(view.prestigeBox, 2, prestigeColor)
+		end
 		view.levelLabel.Text = ("LV %d"):format(level)
 		view.rankLabel.Text = rank.Name
 		view.rankLabel.TextColor3 = rank.Color

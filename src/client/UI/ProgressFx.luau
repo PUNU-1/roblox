@@ -148,6 +148,86 @@ local function showLevelUp(level: number, rank: string, diamonds: number)
 	end)
 end
 
+local function showPrestige(prestige: number, diamonds: number)
+	levelToken += 1
+	local token = levelToken
+	local old = gui:FindFirstChild("LevelUp")
+	if old then
+		old:Destroy()
+	end
+	local big = if touchOnly then 24 else 40
+	local stepColor = Progress.prestigeColor(prestige)
+	local bonusPct = math.round(Progress.prestigeBonus(prestige) * 100)
+	local frame = Theme.new("Frame", {
+		Name = "LevelUp",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.36),
+		Size = UDim2.fromOffset(560, 190),
+		BackgroundTransparency = 1,
+		ZIndex = 25,
+		Parent = gui,
+	})
+	local scale = Theme.new("UIScale", { Scale = 0.3, Parent = frame })
+	local labels: { TextLabel } = {}
+	local function line(text: string, y: number, size: number, color: Color3)
+		local label = Theme.pixelLabel({
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, size + 4),
+			Text = text,
+			TextColor3 = color,
+			ZIndex = 26,
+			Parent = frame,
+		}, size, math.max(2, size // 8))
+		table.insert(labels, label)
+	end
+	line(("PRESTIGE %s!"):format(Progress.prestigeLabel(prestige)), 0, big, stepColor)
+	line(("XP BONUS: +%d%% FOREVER"):format(bonusPct), big + 14, if touchOnly then 12 else 16, Colors.White)
+	local y = big + 14 + (if touchOnly then 22 else 30)
+	if diamonds > 0 then
+		local text = "+" .. diamonds
+		local row = Theme.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, y),
+			Size = UDim2.fromOffset(#text * 16 + 40, 32),
+			BackgroundTransparency = 1,
+			ZIndex = 26,
+			Parent = frame,
+		})
+		local label = Theme.pixelLabel({
+			Size = UDim2.new(1, -40, 1, 0),
+			Text = text,
+			TextColor3 = Colors.Diamond,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 26,
+			Parent = row,
+		}, 16, 2)
+		table.insert(labels, label)
+		local icon = PixelIcon.new("Diamond", true, 27)
+		icon.AnchorPoint = Vector2.new(1, 0.5)
+		icon.Position = UDim2.new(1, 0, 0.5, 0)
+		icon.Size = PixelIcon.size("Diamond", 2)
+		icon.Parent = row
+	end
+	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	confetti()
+	SoundService:PlayLocalSound(sound)
+	task.delay(LEVEL_SECONDS, function()
+		if levelToken ~= token then
+			return
+		end
+		for _, label in labels do
+			TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+			local stroke = label:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				TweenService:Create(stroke, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+			end
+		end
+		task.delay(0.55, function()
+			frame:Destroy()
+		end)
+	end)
+end
+
 ---------------------------------------------------------------- полоски по очереди
 
 type Strip = { icon: string, title: string, titleColor: Color3, text: string, diamonds: number? }
@@ -304,6 +384,8 @@ function ProgressFx.start()
 					diamonds = diamonds,
 				})
 			end
+		elseif kind == "Prestige" and typeof(a) == "number" then
+			showPrestige(a, if typeof(b) == "number" then b else 0)
 		end
 	end)
 end
