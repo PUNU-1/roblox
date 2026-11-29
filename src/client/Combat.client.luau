@@ -325,7 +325,8 @@ Remotes.get(Remotes.Names.ShotFx).OnClientEvent:Connect(function(shooter, weapon
 		if typeof(point) == "Vector3" then
 			local onTarget = typeof(hits) == "table" and hits[index] == true
 			if weapon == "Taser" then
-				Fx.wire(from, point)
+				local taserHit = onTarget or (point - from).Magnitude < Config.Weapons.Taser.Range - 0.5
+				Fx.wire(from, point, nil, taserHit)
 			else
 				Fx.tracer(from, point)
 				Fx.impact(point, onTarget)
@@ -434,6 +435,7 @@ end
 ---------------------------------------------------------------- кадр
 
 local accumulator = 0
+Fx.watchThieves()
 RunService.Heartbeat:Connect(function(dt)
 	refreshDowned()
 	refreshPolice()

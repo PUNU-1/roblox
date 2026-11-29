@@ -408,7 +408,7 @@ local function shoot(kind: string)
 			onTarget = thieves ~= nil and result.Instance:IsDescendantOf(thieves)
 		end
 		if stunning then
-			Fx.wire(muzzle.Position, point)
+			Fx.wire(muzzle.Position, point, nil, result ~= nil)
 		else
 			Fx.tracer(muzzle.Position, point)
 			if result then
