@@ -492,6 +492,7 @@ local function buildFountainStub(): Stub
 	return list
 end
 local FOUNTAIN_STUB: Stub = buildFountainStub()
+MapDecor.FountainStub = FOUNTAIN_STUB
 
 -- Большая мраморная статуя на постаменте (R3): ступенчатый пьедестал, фигура в тоге со свитком и лавровым венком.
 -- Перед в −Z (y = 1.2, z = -1.56 оставлен чистым для frontPlaque).
@@ -1047,6 +1048,7 @@ local function buildPlanterTreeStub(): Stub
 	return list
 end
 local PLANTER_TREE_STUB: Stub = buildPlanterTreeStub()
+MapDecor.PlanterTreeStub = PLANTER_TREE_STUB
 
 -- Напольный светильник (R3): ступенчатое основание, точёная стойка, плиссированный абажур с рёбрами,
 -- цепочка выключателя и лампочка Bulb (сохранена для dayLight и PointLight). Низ по центру.

@@ -31,9 +31,10 @@ local MapSchema = {
 	CameraPlaque = "CameraPlaque", -- табличка под местом камеры: на ней кнопка покупки
 	AreaAttribute = "Area", -- атрибут пола: название места для надписей («CENTER HALL», «SOUTH CORRIDOR»)
 
-	-- Хаб (блок 6, место Hub): карта тоже в Workspace.Map
-	TeamPads = "TeamPads", -- папка с 5 кругами TeamPad1..TeamPad5 (атрибуты — GameState.PadAttr)
-	TeamPadPrefix = "TeamPad", -- круг N — TeamPad .. N
+	-- Хаб (блок 6, этап 9 S2): площадь перед музеем на закате, карта тоже в Workspace.Map
+	TeamPads = "TeamPads", -- папка с 4 фургонами TeamPad1..TeamPad4 (атрибуты — GameState.PadAttr)
+	TeamPadPrefix = "TeamPad", -- фургон N — TeamPad .. N
+	PoliceCars = "PoliceCars", -- две полицейские машины с мигалками на площади (анимация мигалок на клиенте)
 	HubSpawn = "HubSpawn", -- SpawnLocation в хабе
 	LeaderboardAllTime = "LeaderboardAllTime", -- доска рекордов за всё время (SurfaceGui рисует LeaderboardService)
 	LeaderboardWeekly = "LeaderboardWeekly", -- доска рекордов за неделю

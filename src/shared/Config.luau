@@ -430,48 +430,75 @@ local Config = {
 		RetryDelay = 2, -- секунд между попытками
 	},
 
-	Hub = { -- общее лобби (блок 6): 5 кругов на полу, на каждом своя команда
-		Pads = 5, -- сколько кругов
-		PadRadius = 6, -- стадов от центра круга до края (по HumanoidRootPart)
-		PadHeight = 12, -- выше этого над кругом не считается (прыжок из команды не выкидывает)
-		CountdownSeconds = 30, -- отсчёт от первого игрока в круге; создатель может нажать START раньше
-		CheckSeconds = 0.2, -- как часто сервер проверяет, кто в кругах
+	Hub = { -- общее лобби (этап 9, S2): площадь перед музеем на закате, 4 фургона охраны
+		Pads = 4, -- 4 фургона охраны (по 5 мест в каждом)
+		CountdownSeconds = 15, -- отсчёт от первого игрока в фургоне; создатель может нажать START раньше
+		CheckSeconds = 0.2, -- как часто сервер проверяет состояние фургонов
 		BlockedSeconds = 6, -- в Studio (телепорта нет) надпись висит столько, потом отсчёт сначала
 		FailedSeconds = 5, -- телепорт не удался — надпись столько, потом отсчёт сначала
-		LaunchTimeout = 20, -- команда не улетела за столько секунд — круг снова открыт
-		Color = Color3.fromHex("3BC6C1"), -- круг ждёт игроков
-		MineColor = Color3.fromHex("3FB56B"), -- твой круг
+		LaunchTimeout = 20, -- команда не улетела за столько секунд — фургон снова открыт
+		Color = Color3.fromHex("3BC6C1"), -- фургон ждёт игроков
+		MineColor = Color3.fromHex("3FB56B"), -- твой фургон
 		FullColor = Color3.fromHex("C8343A"), -- команда полная, а ты не в ней
 		FriendsColor = Color3.fromHex("8E5BC2"), -- Friends only, а ты не в команде
-		LaunchColor = Color3.fromHex("FFD23F"), -- команда улетает
+		LaunchColor = Color3.fromHex("FFD23F"), -- фургон уезжает
 		BlockedColor = Color3.fromHex("4A5266"), -- телепорт не удался или не работает в Studio
 		PulseSeconds = 1.2,
 		PulseTransparency = 0.45,
-		LightRange = 14,
-		LightBrightness = 1.5,
-		LabelHeight = 7.5, -- табличка над кругом
-		LabelMaxDistance = 110,
-		Lighting = { -- в комнате хаба всегда вечер, тёплый свет
-			ClockTime = 18,
-			Brightness = 1.5,
-			Ambient = Color3.fromRGB(125, 122, 120),
-			OutdoorAmbient = Color3.fromRGB(140, 135, 130),
+		LightRange = 16,
+		LightBrightness = 1.6,
+		LabelHeight = 6.5, -- табличка «2/5» и отсчёт над крышей фургона
+		LabelMaxDistance = 130,
+		Lighting = { -- тёплый закат на площади (S2, решение 105)
+			ClockTime = 17.8,
+			Brightness = 2.0,
+			GeographicLatitude = 32,
+			Ambient = Color3.fromRGB(145, 115, 102),
+			OutdoorAmbient = Color3.fromRGB(168, 126, 106),
+			ColorShiftTop = Color3.fromRGB(255, 185, 120),
+			ColorShiftBottom = Color3.fromRGB(115, 95, 130),
+			Atmosphere = {
+				Density = 0.24,
+				Offset = 0.1,
+				Color = Color3.fromRGB(255, 182, 128),
+				Decay = Color3.fromRGB(210, 120, 95),
+				Glare = 0.65,
+				Haze = 2.4,
+			},
+			ColorCorrection = {
+				Brightness = 0.04,
+				Contrast = 0.1,
+				Saturation = 0.14,
+				TintColor = Color3.fromRGB(255, 232, 212),
+			},
+			Bloom = {
+				Intensity = 0.35,
+				Size = 24,
+				Threshold = 1.4,
+			},
 		},
-		CeilingLight = { -- светильники на потолке хаба
-			Range = 26,
-			Brightness = 1.1,
-			Color = Color3.fromRGB(255, 232, 196),
+		StreetLight = { -- уличные фонари на площади (уже горят на закате)
+			Range = 32,
+			Brightness = 1.6,
+			Color = Color3.fromRGB(255, 212, 150),
 		},
-		MonitorLight = { -- голубой отсвет стены мониторов
-			Range = 16,
-			Brightness = 0.8,
-			Color = Color3.fromRGB(120, 190, 255),
+		PoliceFlash = { -- мигалки двух полицейских машин на площади
+			Interval = 0.35,
+			Range = 18,
+			Brightness = 2.0,
+			LowBrightness = 0.7,
 		},
-		RecStepSeconds = 0.8, -- мигание REC на мониторах
-		-- Этап 8, блок P: путь к кругам, тир и полоса препятствий (без наград: их можно накрутить)
-		PadArcRadius = 30, -- круги дугой на таком расстоянии от точки появления (до края круга — не дальше 25)
-		PadArcStep = 30, -- градусов между соседними кругами
-		GuideColor = Color3.fromHex("3BC6C1"), -- светящиеся дорожки на полу от точки появления к кругам
+		Van = { -- фургон охраны: посадка через Enter van (ProximityPrompt), двери и отъезд
+			PromptDistance = 10,
+			MaxTriggerDistance = 16, -- сервер: анти-эксплойт проверка дистанции при триггере
+			DoorSeconds = 0.35,
+			DoorOpenAngle = 105, -- градусов, на сколько распахнуты задние двери
+			DriveDistance = 12, -- метров/стадов вперёд при отъезде
+			DriveSeconds = 1.4,
+			ExitRadius = 9, -- если выпрыгнувший игрок ближе этого к центру фургона, ставим у выхода
+		},
+		RecStepSeconds = 0.8, -- мигание REC на мониторах (если присутствуют)
+		GuideColor = Color3.fromHex("3BC6C1"), -- светящиеся дорожки от точки появления к фургонам
 		Range = { -- тир: игрушечный пистолет у стойки, мишени выскакивают
 			Seconds = 30, -- сколько длится стрельба
 			Targets = 6, -- мишеней
