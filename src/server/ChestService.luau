@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local Progress = require(Shared:WaitForChild("Progress"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ProfileStore = require(script.Parent:WaitForChild("ProfileStore"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
@@ -49,6 +50,7 @@ local function give(player: Player, shown: boolean)
 		return
 	end
 	pending[player] = nil
+	local shownXp = Progress.scaleXp(chest.xp, tonumber(player:GetAttribute(GameState.PlayerAttr.Prestige)) or 0)
 	if chest.xp > 0 then
 		ProgressService.addXp(player, chest.xp)
 	end
@@ -56,7 +58,7 @@ local function give(player: Player, shown: boolean)
 		ProfileStore.addDiamonds(player, chest.diamonds)
 	end
 	if shown and player.Parent then
-		resultRemote:FireClient(player, chest.diamonds, chest.gold, chest.xp)
+		resultRemote:FireClient(player, chest.diamonds, chest.gold, shownXp)
 	end
 end
 

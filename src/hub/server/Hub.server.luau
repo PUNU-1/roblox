@@ -310,3 +310,29 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	lastPromptAt[player] = nil
 end)
+
+-- Престиж (этап 9, S9, решение 112): на 30+ уровне сбросить уровень и опыт до 1 ради звезды P1..P10,
+-- постоянного бонуса к опыту и +5 💎. Сервер проверяет частоту, телепорт и профиль в UpdateAsync.
+local prestigeResultRemote = Remotes.get(Remotes.Names.PrestigeResult)
+local prestiging: { [Player]: boolean } = {}
+local lastPrestigeAt: { [Player]: number } = {}
+Remotes.get(Remotes.Names.RequestPrestige).OnServerEvent:Connect(function(player)
+	if prestiging[player] or PadService.isLaunching(player) then
+		return
+	end
+	local now = os.clock()
+	if lastPrestigeAt[player] and now - lastPrestigeAt[player] < Config.Prestige.Cooldown then
+		return
+	end
+	lastPrestigeAt[player] = now
+	prestiging[player] = true
+	local ok, newPrestige, diamonds, message = ProgressService.prestige(player)
+	prestiging[player] = nil
+	if player.Parent then
+		prestigeResultRemote:FireClient(player, ok, newPrestige, diamonds, message)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	prestiging[player] = nil
+	lastPrestigeAt[player] = nil
+end)

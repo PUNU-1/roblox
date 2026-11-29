@@ -350,6 +350,7 @@ local function publish(player: Player, profile: Profile)
 	local progress = profile.progress
 	player:SetAttribute(PlayerAttr.Xp, progress.xp)
 	player:SetAttribute(PlayerAttr.Level, (Progress.levelOf(progress.xp)))
+	player:SetAttribute(PlayerAttr.Prestige, progress.prestige)
 	player:SetAttribute(PlayerAttr.Quests, Progress.encodeQuests(progress))
 	player:SetAttribute(PlayerAttr.Stats, Progress.encodeStats(progress))
 	player:SetAttribute(PlayerAttr.FreeTries, progress.freeTries)
@@ -1258,6 +1259,78 @@ function ProfileStore.useFreeTry(player: Player): boolean
 	unlock(profile)
 	publish(player, profile)
 	return ok and used
+end
+
+-- Престиж (этап 9, S9, решение 112): на 30+ уровне сбрасывает уровень и опыт до 1 (классы, скины и алмазы
+-- остаются), добавляет звезду P1..P10 и +5 💎 один раз за звезду внутри UpdateAsync.
+function ProfileStore.prestige(player: Player): (boolean, number, number, string)
+	local profile = profiles[player]
+	if not profile then
+		return false, 0, 0, "Try again in a moment"
+	end
+	local cfg = Config.Prestige
+	if offline or profile.status == Status.Offline then
+		local current = profile.progress.prestige
+		if current >= cfg.Max then
+			return false, current, 0, "MAX PRESTIGE REACHED"
+		end
+		local level = Progress.levelOf(profile.progress.xp)
+		if level < cfg.Level then
+			return false, current, 0, ("REACH LEVEL %d FIRST"):format(cfg.Level)
+		end
+		local nextStar = current + 1
+		profile.progress.prestige = nextStar
+		profile.progress.xp = 0
+		profile.progress.levelPaid = 1
+		profile.diamonds += cfg.DiamondsPerStar
+		publish(player, profile)
+		return true, nextStar, cfg.DiamondsPerStar, ("PRESTIGE P%d! +%d 💎 (not saved in Studio)"):format(nextStar, cfg.DiamondsPerStar)
+	end
+	if profile.status ~= Status.Ready then
+		return false, profile.progress.prestige, 0, "Profile is loading — try again in a moment"
+	end
+	if profile.progress.prestige >= cfg.Max then
+		return false, profile.progress.prestige, 0, "MAX PRESTIGE REACHED"
+	end
+	if Progress.levelOf(profile.progress.xp) < cfg.Level then
+		return false, profile.progress.prestige, 0, ("REACH LEVEL %d FIRST"):format(cfg.Level)
+	end
+
+	lock(profile)
+	local outcome = "error"
+	local newPrestige = profile.progress.prestige
+	local reward = 0
+	local ok = update(profile, function(data: Data)
+		local p = data.progress
+		if p.prestige >= cfg.Max then
+			outcome = "max"
+			newPrestige = p.prestige
+			return
+		end
+		if Progress.levelOf(p.xp) < cfg.Level then
+			outcome = "low"
+			newPrestige = p.prestige
+			return
+		end
+		outcome = "done"
+		p.prestige += 1
+		p.xp = 0
+		p.levelPaid = 1
+		data.diamonds += cfg.DiamondsPerStar
+		newPrestige = p.prestige
+		reward = cfg.DiamondsPerStar
+	end)
+	unlock(profile)
+	publish(player, profile)
+
+	if not ok then
+		return false, profile.progress.prestige, 0, "Profile is not responding — try again"
+	elseif outcome == "max" then
+		return false, newPrestige, 0, "MAX PRESTIGE REACHED"
+	elseif outcome == "low" then
+		return false, newPrestige, 0, ("REACH LEVEL %d FIRST"):format(cfg.Level)
+	end
+	return true, newPrestige, reward, ("PRESTIGE P%d! +%d 💎"):format(newPrestige, reward)
 end
 
 -- Позвать listener после каждой удачной записи профиля (прогресс по сохранённым данным; created — профиль

@@ -43,22 +43,80 @@ local PLATE_FONT = if okFont then pixelFont else Font.fromEnum(Enum.Font.Arcade)
 
 ---------------------------------------------------------------- плашка над головой
 
--- Текст и цвет плашки: «LV 7 GUARD». nil — профиль ещё не загружен (плашки нет).
-local function plateInfo(player: Player): (string?, Color3)
+-- Текст, цвет и престиж плашки: «LV 7 GUARD». nil — профиль ещё не загружен (плашки нет).
+local function plateInfo(player: Player): (string?, Color3, number)
 	local status = player:GetAttribute(PlayerAttr.ProfileStatus)
 	if status ~= Status.Ready and status ~= Status.Offline then
-		return nil, Color3.new(1, 1, 1)
+		return nil, Color3.new(1, 1, 1), 0
 	end
 	local level = tonumber(player:GetAttribute(PlayerAttr.Level)) or 1
+	local prestige = math.clamp(math.floor(tonumber(player:GetAttribute(PlayerAttr.Prestige)) or 0), 0, Config.Prestige.Max)
 	local rank = Progress.rankOf(level)
-	return ("LV %d %s"):format(level, rank.Name), rank.Color
+	return ("LV %d %s"):format(level, rank.Name), rank.Color, prestige
 end
 
-local function buildPlate(text: string, color: Color3): BillboardGui
+local STAR_ROWS = {
+	"....K....",
+	"...KhK...",
+	"KKKKKKKKK",
+	"KhhYYYYYK",
+	".KYYYYYK.",
+	"..KYYYK..",
+	"..KYKYK..",
+	".KYK.KYK.",
+	".KK...KK.",
+}
+local STAR_OUTLINE = Color3.fromHex("141420")
+
+local function buildPrestigeStar(color: Color3, cell: number): Frame
+	local cols = #STAR_ROWS[1]
+	local rows = #STAR_ROWS
+	local root = Instance.new("Frame")
+	root.Name = "PrestigeStar"
+	root.BackgroundTransparency = 1
+	root.BorderSizePixel = 0
+	root.Size = UDim2.fromOffset(cols * cell, rows * cell)
+	local highlight = color:Lerp(Color3.new(1, 1, 1), 0.45)
+	for y, row in STAR_ROWS do
+		local x = 1
+		while x <= #row do
+			local ch = string.sub(row, x, x)
+			if ch == "." then
+				x += 1
+			else
+				local run = 1
+				while x + run <= #row and string.sub(row, x + run, x + run) == ch do
+					run += 1
+				end
+				local px = Instance.new("Frame")
+				px.BorderSizePixel = 0
+				px.BackgroundColor3 = if ch == "K" then STAR_OUTLINE elseif ch == "h" then highlight else color
+				px.Position = UDim2.fromOffset((x - 1) * cell, (y - 1) * cell)
+				px.Size = UDim2.fromOffset(run * cell, cell)
+				px.Parent = root
+				x += run
+			end
+		end
+	end
+	return root
+end
+
+local function buildPlate(text: string, color: Color3, prestige: number): BillboardGui
 	local plate = Settings.Plate
+	local hasPrestige = prestige > 0
+	local prestigeColor = if hasPrestige then Progress.prestigeColor(prestige) else color
+	local prestigeTag = if hasPrestige then Progress.prestigeLabel(prestige) else ""
+	local starSize = 18
+	local tagW = if hasPrestige then #prestigeTag * plate.TextSize + 2 else 0
+	local textX = if hasPrestige then 6 + starSize + 4 + tagW + 4 else 0
+	local width = if hasPrestige
+		then textX + #text * plate.TextSize + 8
+		else #text * plate.TextSize + 16
+	local height = if hasPrestige then plate.TextSize + 14 else plate.TextSize + 10
+
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = PLATE_NAME
-	billboard.Size = UDim2.fromOffset(#text * plate.TextSize + 16, plate.TextSize + 10)
+	billboard.Size = UDim2.fromOffset(width, height)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, plate.Height, 0)
 	billboard.MaxDistance = plate.MaxDistance
 	billboard.LightInfluence = 0
@@ -71,25 +129,44 @@ local function buildPlate(text: string, color: Color3): BillboardGui
 	frame.BorderSizePixel = 0
 	frame.Parent = billboard
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = 2
+	stroke.Color = prestigeColor
+	stroke.Thickness = if hasPrestige then 3 else 2
 	stroke.LineJoinMode = Enum.LineJoinMode.Miter
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = frame
+	if hasPrestige then
+		local star = buildPrestigeStar(prestigeColor, 2)
+		star.AnchorPoint = Vector2.new(0, 0.5)
+		star.Position = UDim2.new(0, 6, 0.5, 0)
+		star.Parent = frame
+		local tagLabel = Instance.new("TextLabel")
+		tagLabel.Name = "Prestige"
+		tagLabel.Position = UDim2.fromOffset(6 + starSize + 4, 0)
+		tagLabel.Size = UDim2.new(0, tagW, 1, 0)
+		tagLabel.BackgroundTransparency = 1
+		tagLabel.FontFace = PLATE_FONT
+		tagLabel.TextSize = plate.TextSize
+		tagLabel.TextColor3 = prestigeColor
+		tagLabel.TextXAlignment = Enum.TextXAlignment.Left
+		tagLabel.Text = prestigeTag
+		tagLabel.Parent = frame
+	end
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
+	label.Position = if hasPrestige then UDim2.fromOffset(textX, 0) else UDim2.new()
+	label.Size = if hasPrestige then UDim2.new(1, -textX - 4, 1, 0) else UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.FontFace = PLATE_FONT
 	label.TextSize = plate.TextSize
 	label.TextColor3 = color
+	label.TextXAlignment = if hasPrestige then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 	label.Text = text
 	label.Parent = frame
 	return billboard
 end
 
 -- Плашка на модели (персонаж игрока; копия — у Фальшивого охранника, она не обновляется).
-local function setPlate(model: Model, text: string?, color: Color3, hideFrom: Player?)
+local function setPlate(model: Model, text: string?, color: Color3, prestige: number, hideFrom: Player?)
 	local head = model:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then
 		return
@@ -101,7 +178,7 @@ local function setPlate(model: Model, text: string?, color: Color3, hideFrom: Pl
 	if not text then
 		return
 	end
-	local plate = buildPlate(text, color)
+	local plate = buildPlate(text, color, prestige)
 	plate.PlayerToHideFrom = hideFrom
 	plate.Adornee = head
 	plate.Parent = head
@@ -112,14 +189,14 @@ local function refreshPlate(player: Player)
 	if not character then
 		return
 	end
-	local text, color = plateInfo(player)
-	setPlate(character, text, color, if hideOwnPlate then player else nil)
+	local text, color, prestige = plateInfo(player)
+	setPlate(character, text, color, prestige, if hideOwnPlate then player else nil)
 end
 
 -- Фальшивый охранник (план FakeGuard) — копия игрока, поэтому и плашка как у него: иначе его видно сразу.
 function ProgressService.attachPlate(model: Model, player: Player)
-	local text, color = plateInfo(player)
-	setPlate(model, text, color, nil)
+	local text, color, prestige = plateInfo(player)
+	setPlate(model, text, color, prestige, nil)
 end
 
 ---------------------------------------------------------------- салют и надписи
@@ -341,6 +418,19 @@ function ProgressService.addXp(player: Player, xp: number)
 	send(player, delta)
 end
 
+-- Престиж (этап 9, S9, решение 112): сброс уровня/опыта в ProfileStore, салют и надпись игроку.
+function ProgressService.prestige(player: Player): (boolean, number, number, string)
+	local ok, newPrestige, diamonds, message = ProfileStore.prestige(player)
+	if ok and player.Parent then
+		refreshPlate(player)
+		salute(player)
+		if eventRemote then
+			eventRemote:FireClient(player, "Prestige", newPrestige, diamonds)
+		end
+	end
+	return ok, newPrestige, diamonds, message
+end
+
 -- Забег кончился (GAME OVER): личный рекорд — больше всего ночей за забег (этап 6, блок H2).
 -- Возвращает userId (строкой) -> рекорд ДО этого забега (для «1 night to beat your record!»).
 -- countsForRecords = false (сложность Easy): bestRun не обновляется.
@@ -385,6 +475,9 @@ local function onPlayerAdded(player: Player)
 			end
 		end),
 		player:GetAttributeChangedSignal(PlayerAttr.Level):Connect(function()
+			refreshPlate(player)
+		end),
+		player:GetAttributeChangedSignal(PlayerAttr.Prestige):Connect(function()
 			refreshPlate(player)
 		end),
 		player:GetAttributeChangedSignal(PlayerAttr.ProfileStatus):Connect(function()
