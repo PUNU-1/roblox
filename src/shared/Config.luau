@@ -2050,7 +2050,7 @@ local Config = {
 		MorningFlashOutSeconds = 1.6,
 		MorningOverlayTransparency = 0.72,
 		MorningTitleSeconds = 3.2,
-		-- Кража Моны Лизы (PaintingStolen -> true): красная пульсирующая рамка по краям 1.5 сек + заголовок
+		-- Кража Моны Лизы (PaintingStolen -> true): красная пульсирующая рамка по краям 1.5 сек + заголовок + «замедление» (L5)
 		StolenPulseSeconds = 1.5,
 		StolenPulseSpeed = 12, -- ~3 пульса за 1.5 сек
 		StolenMinTransparency = 0.15,
@@ -2059,6 +2059,50 @@ local Config = {
 		StolenTitleSeconds = 2.5,
 		StolenShakeAmplitude = 5,
 		StolenShakeDecay = 1.2,
+		StolenSlowSeconds = 1.2, -- длительность «замедления» при краже Моны Лизы
+		StolenSlowInFraction = 0.28, -- доля времени на быстрое сужение взгляда и спад звука
+		StolenFov = 55, -- сужение с Config.Players.FieldOfView (70) до 55 и обратно
+		StolenSaturation = -0.78, -- цвет бледнеет
+		StolenContrast = 0.08,
+		StolenBrightness = -0.05,
+		StolenAudioSpeed = 0.7, -- звуки ниже (PlaybackSpeed * 0.7)
+	},
+
+	Shake = { -- тряска камеры и отметка попадания (этап 7, L5)
+		PositionScale = 0.35, -- стадов сдвига при силе 1.0
+		AngleScaleDeg = 1.6, -- градусов поворота при силе 1.0
+		Frequency = 26, -- частота колебаний (Гц)
+		LowGraphicsScale = 0.5, -- при SettingLowGraphics = true тряска в 2 раза слабее
+		KnockStrength = 1.0, -- Громила сбил охранника (KnockedAt)
+		KnockSeconds = 0.45,
+		GlassStrength = 0.55, -- рядом разбили витрину (в упор)
+		GlassSeconds = 0.32,
+		GlassMaxDistance = 30, -- дальше 30 стадов витрина камеру не трясёт
+		GlassDedupeRadius = 6, -- несколько осколков одной витрины не суммируются
+		GlassDedupeSeconds = 0.5,
+		LightningStrength = 0.4, -- молния (задание M2)
+		LightningSeconds = 0.35,
+		Weapons = {
+			Pistol = { Strength = 0.22, Seconds = 0.14 },
+			Rifle = { Strength = 0.16, Seconds = 0.11 },
+			Shotgun = { Strength = 0.6, Seconds = 0.24 },
+		},
+		HitConfirm = {
+			SpringSeconds = 0.22,
+			FadeSeconds = 0.25,
+			NormalStartScale = 1.45,
+			NormalEndScale = 1.0,
+			HeadStartScale = 1.95,
+			HeadEndScale = 1.35,
+			NormalBarLength = 10,
+			NormalBarThickness = 2,
+			HeadBarLength = 14,
+			HeadBarThickness = 3,
+			NormalOffset = 9,
+			HeadOffset = 11,
+			KoHoldSeconds = 0.65,
+			KoFadeSeconds = 0.25,
+		},
 	},
 }
 
