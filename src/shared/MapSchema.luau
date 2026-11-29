@@ -23,6 +23,7 @@ local MapSchema = {
 	LobbySpawn = "LobbySpawn", -- SpawnLocation в комнате охраны
 	StartCircle = "StartCircle", -- светящийся круг START SHIFT в лобби (прямо в Map): кто в нём — в команде
 	Skylight = "Skylight", -- стеклянный потолок над центром (стекольщики режут его в блоке 3)
+	CenterWindow = "CenterWindow", -- высокие окна в стенах центра (лунный свет ночью, этап 7 L2)
 	Balcony = "Balcony", -- пол балкона над центром
 	FuseBox = "FuseBox", -- щиток POWER в служебном коридоре (вор, который выключает свет, блок 3)
 	ArmoryRack = "ArmoryRack", -- оружейная стойка: от неё ArmoryService ставит прилавок, стол и манекен (блок 4)

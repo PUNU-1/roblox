@@ -1739,6 +1739,39 @@ local Config = {
 			AtmosphereDensity = 0.28,
 			AtmosphereColor = Color3.fromRGB(24, 30, 48),
 		},
+		AtmosphereTweenSeconds = 2, -- плавное изменение тумана (Atmosphere.Density) при смене фаз (этап 7, L2)
+		ShadowLimit = 5, -- Shadows = true только у главных ламп (4–6 шт.), у остальных false ради телефонов (L2)
+		Flicker = { -- мигание случайных ламп ночью на клиенте (этап 7, L2)
+			MinInterval = 8, -- сек между вспышками мигания
+			MaxInterval = 20,
+			MinLamps = 2, -- сколько случайных ламп мигают за раз
+			MaxLamps = 3,
+			MinPulses = 2, -- сколько раз подряд мигнёт одна лампа
+			MaxPulses = 4,
+			MinOffSeconds = 0.05, -- длительность одного мигания
+			MaxOffSeconds = 0.3,
+			MinOnSeconds = 0.05, -- пауза между миганиями внутри серии
+			MaxOnSeconds = 0.14,
+		},
+		Moonlight = { -- холодный лунный свет из окон и стеклянного потолка ночью (этап 7, L2)
+			Color = Color3.fromRGB(130, 175, 255),
+			WindowGlassColor = Color3.fromRGB(85, 125, 200),
+			WindowSpotBrightness = 2.4,
+			WindowSpotRange = 46,
+			WindowSpotAngle = 42,
+			WindowTiltDegrees = 35,
+			SkylightSpotBrightness = 1.6,
+			SkylightSpotRange = 42,
+			SkylightSpotAngle = 55,
+			SkylightTiltDegrees = 14,
+			DustRate = 3, -- редкие медленные пылинки в лунном свете
+			DustLifetimeMin = 5,
+			DustLifetimeMax = 9,
+			DustSpeedMin = 0.3,
+			DustSpeedMax = 0.8,
+			DustSize = 0.14,
+			DustTransparency = 0.65,
+		},
 		NightLamp = { -- тусклые синие дежурные лампы на стенах залов и в коридоре
 			Range = 12,
 			Brightness = 0.6,
