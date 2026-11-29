@@ -20,6 +20,7 @@
 -- Studio без доступа к API: все классы открыты, алмазы считаются в памяти и не сохраняются (статус Offline).
 
 local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -63,6 +64,7 @@ type Profile = {
 	settingsSeq: number,
 	progress: Progress.Data, -- опыт, задания, счётчики, достижения, пробные забеги (этап 6, блок H1)
 	redeemedCodes: { [string]: boolean }, -- использованные промокоды (этап 9, S4)
+	receiptIds: { string }, -- последние 50 PurchaseId (этап 9, S8)
 	inviterId: number?, -- UserId пригласившего из LaunchData при входе (этап 9, S6)
 	status: string, -- GameState.ProfileStatus
 	pending: number, -- алмазы, которые ещё не записаны в DataStore
@@ -99,6 +101,7 @@ type Data = {
 	redeemedCodes: { [string]: boolean },
 	invitedUsers: { [string]: boolean },
 	pendingInviteRewards: number,
+	receiptIds: { string },
 	econVersion: number,
 }
 
@@ -144,6 +147,8 @@ local function clean(data: any): Data
 	local redeemedCodes: { [string]: boolean } = {}
 	local invitedUsers: { [string]: boolean } = {}
 	local pendingInviteRewards = 0
+	local receiptIds: { string } = {}
+	local seenReceipts: { [string]: boolean } = {}
 	if typeof(data) == "table" then
 		tutorialOff = data.tutorialOff == true
 		settingsRaw = data.settings
@@ -188,6 +193,17 @@ local function clean(data: any): Data
 				end
 			end
 		end
+		if typeof(data.receiptIds) == "table" then
+			for _, rawId in data.receiptIds do
+				if typeof(rawId) == "string" and rawId ~= "" and #rawId <= 128 and not seenReceipts[rawId] then
+					seenReceipts[rawId] = true
+					table.insert(receiptIds, rawId)
+				end
+			end
+			while #receiptIds > Config.RobuxProducts.MaxReceiptHistory do
+				table.remove(receiptIds, 1)
+			end
+		end
 	end
 	for _, name in Config.Classes.Order do
 		if GameState.classPrice(name) <= 0 then
@@ -224,6 +240,7 @@ local function clean(data: any): Data
 		redeemedCodes = redeemedCodes,
 		invitedUsers = invitedUsers,
 		pendingInviteRewards = pendingInviteRewards,
+		receiptIds = receiptIds,
 		econVersion = econVersion,
 	}
 end
@@ -267,6 +284,10 @@ local function pack(data: Data): { [string]: any }
 	for uidKey in data.invitedUsers do
 		invited[uidKey] = true
 	end
+	local receipts = {}
+	for _, receiptId in data.receiptIds do
+		table.insert(receipts, receiptId)
+	end
 	local packed = Progress.pack(data.progress)
 	packed.diamonds = math.max(0, math.floor(data.diamonds))
 	packed.ownedClasses = classes
@@ -278,6 +299,7 @@ local function pack(data: Data): { [string]: any }
 	packed.redeemedCodes = codes
 	packed.invitedUsers = invited
 	packed.pendingInviteRewards = math.max(0, math.floor(data.pendingInviteRewards))
+	packed.receiptIds = receipts
 	packed.econVersion = data.econVersion
 	packed.settings = {
 		music = data.settings.music,
@@ -451,6 +473,7 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 	profile.settings = data.settings
 	profile.progress = data.progress
 	profile.redeemedCodes = data.redeemedCodes
+	profile.receiptIds = data.receiptIds
 	profile.status = Status.Ready
 	for _, listener in savedListeners do
 		task.spawn(listener, profile.player, Progress.copy(data.progress), created, inviteeBonus, claimedInvite)
@@ -513,6 +536,7 @@ local function newProfile(player: Player, inviterId: number?): Profile
 		settingsSeq = 0,
 		progress = data.progress,
 		redeemedCodes = data.redeemedCodes,
+		receiptIds = data.receiptIds,
 		inviterId = inviterId,
 		status = if offline then Status.Offline else Status.Loading,
 		pending = 0,
@@ -616,6 +640,9 @@ function ProfileStore.init()
 		return
 	end
 	started = true
+	MarketplaceService.ProcessReceipt = function(receiptInfo: { [string]: any }): Enum.ProductPurchaseDecision
+		return ProfileStore.processReceipt(receiptInfo)
+	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	-- Обучение вкл / выкл (этап 5, блок C): аргумент — только boolean, не чаще раза в ToggleCooldown сек
@@ -1237,6 +1264,140 @@ end
 -- только что создан, это новичок).
 function ProfileStore.onSaved(listener: SavedListener)
 	table.insert(savedListeners, listener)
+end
+
+local function robuxSuccessMessage(product: GameState.RobuxProductInfo): string
+	if product.kind == "Diamonds" then
+		return ("+%d 💎!"):format(product.amount)
+	end
+	return product.title .. " unlocked!"
+end
+
+local function appendReceiptId(list: { string }, purchaseId: string)
+	if table.find(list, purchaseId) then
+		return
+	end
+	table.insert(list, purchaseId)
+	while #list > Config.RobuxProducts.MaxReceiptHistory do
+		table.remove(list, 1)
+	end
+end
+
+-- Проверка перед открытием окна покупки Robux: профиль загружен, товар включён (ProductId > 0), класс ещё не куплен.
+function ProfileStore.canPromptRobux(player: Player, kind: any, id: any): (boolean, number, string?)
+	if typeof(kind) ~= "string" or typeof(id) ~= "string" then
+		return false, 0, "Invalid item"
+	end
+	local productId = 0
+	if kind == "Diamonds" then
+		productId = GameState.robuxDiamondProductId(id)
+	elseif kind == "Class" then
+		productId = GameState.robuxClassProductId(id)
+	else
+		return false, 0, "Invalid item"
+	end
+	if productId <= 0 then
+		return false, 0, "Coming soon!"
+	end
+	local profile = profiles[player]
+	if not profile or profile.status == Status.Loading then
+		return false, 0, "Profile is loading — try again in a moment"
+	end
+	if profile.status == Status.Error then
+		return false, 0, "Profile is not responding — try again in a moment"
+	end
+	if kind == "Class" and ProfileStore.owns(player, id) then
+		local info = GameState.classInfo(id)
+		local title = if info then tostring(info.Title) else id
+		return false, 0, title .. " is already yours"
+	end
+	return true, productId, nil
+end
+
+-- Обработка чека Developer Product (этап 9, S8):
+--  • последние 50 PurchaseId в профиле (повторный чек не начисляет второй раз);
+--  • профиль не загружен или запись не удалась -> NotProcessedYet;
+--  • PurchaseGranted только после удачной записи;
+--  • в Studio без API -> только в памяти.
+function ProfileStore.processReceipt(receiptInfo: { [string]: any }): Enum.ProductPurchaseDecision
+	if typeof(receiptInfo) ~= "table" then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local playerId = tonumber(receiptInfo.PlayerId)
+	local productId = tonumber(receiptInfo.ProductId)
+	local purchaseId = receiptInfo.PurchaseId
+	if not playerId or not productId or typeof(purchaseId) ~= "string" or purchaseId == "" or #purchaseId > 128 then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local player = Players:GetPlayerByUserId(playerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local product = GameState.robuxProduct(productId)
+	if not product then
+		warn(("[ProfileStore] Неизвестный Robux-товар ProductId=%s"):format(tostring(productId)))
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local profile = profiles[player]
+	if profile and profile.status == Status.Loading then
+		ProfileStore.waitLoaded(player, Settings.LoadWaitSeconds)
+		profile = profiles[player]
+	end
+	if not player.Parent or not profile then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if profile.status == Status.Loading or profile.status == Status.Error then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	-- Studio без доступа к API: только в памяти
+	if offline or profile.status == Status.Offline then
+		if table.find(profile.receiptIds, purchaseId) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		if product.kind == "Diamonds" then
+			profile.diamonds += product.amount
+		elseif product.kind == "Class" then
+			profile.owned[product.role] = true
+		end
+		appendReceiptId(profile.receiptIds, purchaseId)
+		publish(player, profile)
+		if player.Parent then
+			Remotes.get(Remotes.Names.StoreResult):FireClient(player, true, product.kind, product.id, robuxSuccessMessage(product))
+		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+
+	lock(profile)
+	local alreadyGranted = false
+	local ok, err = update(profile, function(data: Data)
+		alreadyGranted = false
+		if table.find(data.receiptIds, purchaseId) then
+			alreadyGranted = true
+			return
+		end
+		if product.kind == "Diamonds" then
+			data.diamonds += product.amount
+		elseif product.kind == "Class" then
+			data.owned[product.role] = true
+		end
+		appendReceiptId(data.receiptIds, purchaseId)
+	end)
+	unlock(profile)
+	publish(player, profile)
+
+	if not ok then
+		warn(("[ProfileStore] Не удалось записать Robux-покупку %s (%s): %s"):format(purchaseId, tostring(playerId), tostring(err)))
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	if not alreadyGranted and player.Parent then
+		Remotes.get(Remotes.Names.StoreResult):FireClient(player, true, product.kind, product.id, robuxSuccessMessage(product))
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
 return ProfileStore

@@ -4,6 +4,7 @@
 -- Сервер решает всё: кто в команде, когда старт, какой класс уходит в данные телепорта.
 
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -276,4 +277,36 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	skinBusy[player] = nil
 	lastSkinAt[player] = nil
+end)
+
+-- Магазин за Robux (этап 9, S8): наборы алмазов и класс сразу (ProductId = 0 скрыт).
+-- Сервер проверяет аргументы, частоту, загрузку профиля и отсутствие класса перед показом окна Roblox.
+local storeResultRemote = Remotes.get(Remotes.Names.StoreResult)
+local lastPromptAt: { [Player]: number } = {}
+Remotes.get(Remotes.Names.RequestRobuxPurchase).OnServerEvent:Connect(function(player, kind, id)
+	if typeof(kind) ~= "string" or typeof(id) ~= "string" or #kind > 20 or #id > 40 then
+		return
+	end
+	local now = os.clock()
+	if lastPromptAt[player] and now - lastPromptAt[player] < Config.RobuxProducts.PromptCooldown then
+		return
+	end
+	lastPromptAt[player] = now
+	local ok, productId, message = ProfileStore.canPromptRobux(player, kind, id)
+	if not ok then
+		if player.Parent then
+			storeResultRemote:FireClient(player, false, kind, id, message or "Unavailable")
+		end
+		return
+	end
+	local prompted, promptErr = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, productId)
+	if not prompted then
+		warn(("[Hub] PromptProductPurchase failed (%s): %s"):format(tostring(productId), tostring(promptErr)))
+		if player.Parent then
+			storeResultRemote:FireClient(player, false, kind, id, "Store is not available right now")
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastPromptAt[player] = nil
 end)
