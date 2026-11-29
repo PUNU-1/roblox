@@ -230,20 +230,29 @@ function Theme.nightClock(fraction: number): string
 	return ("%02d:%02d"):format(hour, minute)
 end
 
--- Привязывает клиентский звук к SoundGroup "Effects" (чтобы ползунок Effects в настройках управлял и им).
-function Theme.bindEffects(sound: Sound)
+local function bindSoundGroup(sound: Sound, groupName: string)
 	local SoundService = game:GetService("SoundService")
-	local existing = SoundService:FindFirstChild("Effects")
+	local existing = SoundService:FindFirstChild(groupName)
 	if existing and existing:IsA("SoundGroup") then
 		sound.SoundGroup = existing
 		return
 	end
 	task.spawn(function()
-		local group = SoundService:WaitForChild("Effects", 10)
+		local group = SoundService:WaitForChild(groupName, 10)
 		if group and group:IsA("SoundGroup") and sound.Parent then
 			sound.SoundGroup = group
 		end
 	end)
+end
+
+-- Привязывает клиентский звук к SoundGroup "Effects" (чтобы ползунок Effects в настройках управлял и им).
+function Theme.bindEffects(sound: Sound)
+	bindSoundGroup(sound, "Effects")
+end
+
+-- Привязывает клиентский звук к SoundGroup "Music" (чтобы ползунок Music в настройках управлял и им).
+function Theme.bindMusic(sound: Sound)
+	bindSoundGroup(sound, "Music")
 end
 
 return Theme
