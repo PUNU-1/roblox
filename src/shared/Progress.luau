@@ -330,6 +330,27 @@ function Progress.rollQuests(data: Data, userId: number, today: number, owned: {
 	return true
 end
 
+-- Пересчёт наград старых незавершённых заданий при переходе на экономику v2 (этап 9, S1).
+function Progress.migrateEcon(data: Data)
+	for _, q in data.quests do
+		if not q.d then
+			local info = questInfo(q.k)
+			local mapped: number? = nil
+			if info and typeof(info.Goals) == "table" and typeof(info.Rewards) == "table" then
+				local goals = info.Goals :: { number }
+				local rewards = info.Rewards :: { number }
+				for i, goal in goals do
+					if goal == q.g and typeof(rewards[i]) == "number" then
+						mapped = rewards[i]
+						break
+					end
+				end
+			end
+			q.r = mapped or math.clamp(math.ceil(q.r / Config.Diamonds.EconDivisor), 1, 3)
+		end
+	end
+end
+
 -- Текст задания для игрока: «ARREST 6 THIEVES», «PLAY A NIGHT AS OPERATOR».
 function Progress.questText(q: Quest): string
 	local info = questInfo(q.k)

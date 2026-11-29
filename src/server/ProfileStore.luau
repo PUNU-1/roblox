@@ -86,6 +86,7 @@ type Data = {
 	tutorialOff: boolean,
 	settings: PlayerSettings,
 	progress: Progress.Data,
+	econVersion: number,
 }
 
 local function snapSetting(value: any, minVal: number, maxVal: number, step: number, fallback: number): number
@@ -121,12 +122,14 @@ local function clean(data: any): Data
 	local giftDay, giftStreak = 0, 0
 	local tutorialOff = false
 	local settingsRaw: any = nil
+	local econVersion = 0
 	if typeof(data) == "table" then
 		tutorialOff = data.tutorialOff == true
 		settingsRaw = data.settings
 		diamonds = math.max(0, math.floor(tonumber(data.diamonds) or 0))
 		giftDay = math.max(0, math.floor(tonumber(data.giftDay) or 0))
 		giftStreak = math.clamp(math.floor(tonumber(data.giftStreak) or 0), 0, #Config.DailyGift.Rewards)
+		econVersion = math.max(0, math.floor(tonumber(data.econVersion) or 0))
 		if typeof(data.ownedClasses) == "table" then
 			for name, value in data.ownedClasses do
 				if value == true and GameState.classInfo(name) then
@@ -148,6 +151,7 @@ local function clean(data: any): Data
 		tutorialOff = tutorialOff,
 		settings = cleanSettings(settingsRaw),
 		progress = Progress.clean(data), -- поля прогресса лежат в той же таблице; у старых профилей их нет
+		econVersion = econVersion,
 	}
 end
 
@@ -173,6 +177,7 @@ local function pack(data: Data): { [string]: any }
 	packed.giftDay = data.giftDay
 	packed.giftStreak = data.giftStreak
 	packed.tutorialOff = data.tutorialOff
+	packed.econVersion = data.econVersion
 	packed.settings = {
 		music = data.settings.music,
 		effects = data.settings.effects,
@@ -244,6 +249,14 @@ local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean
 				-- Подарок новичку (этап 6, блок H1): только один раз — следующий UpdateAsync уже найдёт профиль
 				data.diamonds += Config.Progress.NewbieDiamonds
 				data.progress.freeTries = Config.Progress.NewbieFreeTries
+				data.econVersion = Settings.EconVersion
+			elseif data.econVersion < Settings.EconVersion then
+				-- Переход на экономику 1 💎 за ночь (этап 9, S1): старый баланс делится на 10 вверх один раз
+				if data.diamonds > 0 then
+					data.diamonds = math.ceil(data.diamonds / Settings.EconDivisor)
+				end
+				Progress.migrateEcon(data.progress)
+				data.econVersion = Settings.EconVersion
 			end
 			data.diamonds = math.max(0, data.diamonds + delta)
 			local events = Progress.apply(data.progress, sent, today, profile.userId, ownedList(data.owned))
