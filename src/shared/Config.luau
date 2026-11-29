@@ -49,7 +49,7 @@ local Config = {
 		},
 		Operator = {
 			Title = "Operator",
-			Price = 50, -- баланс: алмазов 💎 (~1–2 забега)
+			Price = 15, -- баланс: алмазов 💎 (~15 ночей)
 			Ability = "Phone", -- телефон с камерами (CameraController, RoleService)
 			AbilityTitle = "CAMERA PHONE",
 			KeyLabel = "Tab",
@@ -57,7 +57,7 @@ local Config = {
 		},
 		Technician = {
 			Title = "Technician",
-			Price = 150, -- баланс: алмазов 💎
+			Price = 30, -- баланс: алмазов 💎
 			Ability = "Sensor", -- датчик движения
 			AbilityTitle = "MOTION SENSOR",
 			KeyLabel = "G",
@@ -72,7 +72,7 @@ local Config = {
 		},
 		DogHandler = {
 			Title = "Dog Handler",
-			Price = 250, -- баланс: алмазов 💎
+			Price = 50, -- баланс: алмазов 💎
 			Ability = "Dog", -- собака ходит рядом и лает на воров (умение без клавиши)
 			AbilityTitle = "K-9 DOG",
 			KeyLabel = "",
@@ -82,7 +82,7 @@ local Config = {
 		},
 		Assault = {
 			Title = "Assault",
-			Price = 400, -- баланс: алмазов 💎 (~10 забегов)
+			Price = 80, -- баланс: алмазов 💎
 			Ability = "Tough", -- больше здоровья и меньше отдача (умение без клавиши)
 			AbilityTitle = "TOUGH",
 			KeyLabel = "",
@@ -511,9 +511,12 @@ local Config = {
 	-- Алмазы 💎 (решение 74, этап 4, блок 1): даются за игру и сохраняются навсегда (server/ProfileStore, общий
 	-- для хаба и музея). Тратятся на классы в магазине хаба (цены — Classes.<Name>.Price). Деньги забега ($) — отдельно.
 	Diamonds = {
-		PerNight = 10, -- баланс: каждому на смене за каждую пережитую ночь
-		PerArrest = 1, -- баланс: за каждый свой арест (вор, сдавшийся или оглушённый грабитель)
-		FriendsBonus = 0.25, -- этап 6, блок H2: в команде есть друг по Roblox — алмазы за ночь × (1 + это), вверх до целого
+		PerNight = 1, -- баланс (этап 9, S1): каждому на смене за каждую пережитую ночь
+		PerArrest = 0, -- баланс: за арест алмазов нет (деньги $ — Config.Money.PerArrest)
+		FriendsBonus = 1, -- этап 9, S1: +1 💎 за забег, если с другом по Roblox пережили FriendsMinNights и больше ночей
+		FriendsMinNights = 3, -- сколько ночей в забеге нужно пережить с другом по Roblox для бонуса
+		EconVersion = 2, -- версия экономики в профиле (S1: старые балансы делятся на EconDivisor один раз)
+		EconDivisor = 10, -- делитель старых балансов (округление вверх)
 		Store = "PlayerProfile_v1", -- DataStore профиля: ключ — UserId, данные { diamonds, ownedClasses }
 		Retries = 3, -- попыток каждого запроса к DataStore (Retry)
 		RetryDelay = 1.5, -- секунд между попытками (вторая — ×2)
@@ -632,7 +635,7 @@ local Config = {
 	-- Ежедневные подарки в хабе (этап 5, блок A, решение 76): 7 дней подряд, пропустил день — снова с 1-го.
 	-- День — номер дня по UTC (время сервера), хранится в профиле игрока (ProfileStore, PlayerProfile_v1).
 	DailyGift = {
-		Rewards = { 5, 10, 15, 20, 25, 30, 60 }, -- баланс: алмазы 💎 за 1-й … 7-й день подряд
+		Rewards = { 1, 1, 2, 2, 3, 3, 5 }, -- баланс (этап 9, S1): алмазы 💎 за 1-й … 7-й день подряд
 		DaySeconds = 86400, -- длина дня (новый день — в 00:00 UTC)
 	},
 
@@ -648,8 +651,8 @@ local Config = {
 		LevelBase = 25,
 		LevelPower = 1.4,
 		MaxLevel = 100,
-		LevelDiamonds = 10, -- баланс: алмазов 💎 за каждый новый уровень
-		RankDiamonds = 50, -- баланс: алмазов 💎 за новое звание (вдобавок к уровню)
+		LevelDiamonds = 0, -- баланс (этап 9, S1): алмазов 💎 за каждый новый уровень
+		RankDiamonds = 3, -- баланс (этап 9, S1): алмазов 💎 за новое звание
 		-- Звания по уровням: от какого уровня, цвет плашки над головой
 		Ranks = {
 			{ Name = "ROOKIE", Level = 1, Color = Color3.fromHex("A9B4C6") },
@@ -673,7 +676,7 @@ local Config = {
 		SaveDelay = 6, -- прогресс пишется не сразу, а через столько секунд одним UpdateAsync (Roblox: ключ — не чаще раза в 6 сек)
 		DayCheckSeconds = 60, -- раз в столько секунд сервер проверяет, не начался ли новый день (новые задания)
 		-- Подарок новичку: новый профиль сразу получает алмазы и бесплатный забег любым некупленным классом
-		NewbieDiamonds = 40,
+		NewbieDiamonds = 5,
 		NewbieFreeTries = 1,
 	},
 
@@ -683,14 +686,14 @@ local Config = {
 	Quests = {
 		PerDay = 3,
 		List = {
-			{ Kind = "Arrest", Text = "ARREST %d THIEVES", TextOne = "ARREST A THIEF", Goals = { 3, 6, 10 }, Rewards = { 15, 25, 40 } },
-			{ Kind = "Survive", Text = "SURVIVE %d NIGHTS", TextOne = "SURVIVE A NIGHT", Goals = { 2, 3, 5 }, Rewards = { 15, 25, 40 } },
-			{ Kind = "BuyWing", Text = "HELP BUY %d WINGS", TextOne = "HELP BUY A WING", Goals = { 1, 2 }, Rewards = { 20, 35 } },
-			{ Kind = "Taser", Text = "STUN %d THIEVES WITH A TASER", TextOne = "STUN A THIEF WITH A TASER", Goals = { 1, 3 }, Rewards = { 15, 30 } },
-			{ Kind = "Repair", Text = "REPAIR %d CAMERAS", TextOne = "REPAIR A CAMERA", Goals = { 1, 2 }, Rewards = { 20, 30 } },
-			{ Kind = "Revive", Text = "REVIVE %d TEAMMATES", TextOne = "REVIVE A TEAMMATE", Goals = { 1, 2 }, Rewards = { 20, 35 } },
-			{ Kind = "BuyExhibit", Text = "HELP BUY %d EXHIBITS", TextOne = "HELP BUY AN EXHIBIT", Goals = { 1, 3 }, Rewards = { 15, 30 } },
-			{ Kind = "PlayClass", Text = "PLAY %d NIGHTS AS %s", TextOne = "PLAY A NIGHT AS %s", Goals = { 1, 2 }, Rewards = { 15, 25 } },
+			{ Kind = "Arrest", Text = "ARREST %d THIEVES", TextOne = "ARREST A THIEF", Goals = { 3, 6, 10 }, Rewards = { 1, 2, 3 } },
+			{ Kind = "Survive", Text = "SURVIVE %d NIGHTS", TextOne = "SURVIVE A NIGHT", Goals = { 2, 3, 5 }, Rewards = { 1, 2, 3 } },
+			{ Kind = "BuyWing", Text = "HELP BUY %d WINGS", TextOne = "HELP BUY A WING", Goals = { 1, 2 }, Rewards = { 2, 3 } },
+			{ Kind = "Taser", Text = "STUN %d THIEVES WITH A TASER", TextOne = "STUN A THIEF WITH A TASER", Goals = { 1, 3 }, Rewards = { 1, 2 } },
+			{ Kind = "Repair", Text = "REPAIR %d CAMERAS", TextOne = "REPAIR A CAMERA", Goals = { 1, 2 }, Rewards = { 1, 2 } },
+			{ Kind = "Revive", Text = "REVIVE %d TEAMMATES", TextOne = "REVIVE A TEAMMATE", Goals = { 1, 2 }, Rewards = { 2, 3 } },
+			{ Kind = "BuyExhibit", Text = "HELP BUY %d EXHIBITS", TextOne = "HELP BUY AN EXHIBIT", Goals = { 1, 3 }, Rewards = { 1, 2 } },
+			{ Kind = "PlayClass", Text = "PLAY %d NIGHTS AS %s", TextOne = "PLAY A NIGHT AS %s", Goals = { 1, 2 }, Rewards = { 1, 2 } },
 		},
 	},
 
@@ -719,26 +722,27 @@ local Config = {
 	-- первой пережитой ночи (её не покупают — её охраняют). Собрал всех — алмазы (один раз, по сохранённым данным).
 	Collection = {
 		Thieves = { "Pickpocket", "Breaker", "Brute", "Shadow", "Miner", "Glazier", "Cutter", "FakeGuard" }, -- порядок карточек
-		ThievesDiamonds = 100, -- баланс: все карточки воров (и достижение Caught Them All)
-		ExhibitsDiamonds = 100, -- баланс: все экспонаты и Мона Лиза
+		ThievesDiamonds = 10, -- баланс (этап 9, S1): все карточки воров (и достижение Caught Them All)
+		ExhibitsDiamonds = 10, -- баланс (этап 9, S1): все экспонаты и Мона Лиза
 		MonaLisa = "MonaLisa", -- ключ карточки Моны Лизы (последняя в списке экспонатов)
 		MonaLisaTitle = "Mona Lisa",
 		MonaLisaNights = 1, -- карточка Моны Лизы — после стольких пережитых ночей
 	},
 
-	-- Сундук после ночи (этап 6, блок H2, решение 86): каждому, кто пережил ночь, на экране итога. Только бесплатно,
-	-- никогда за Robux (игроки — дети). Случай считает сервер (ChestService). Алмазов — от Low до High:
-	-- Low = LowStart + LowPerNight × (ночь − 1), High = HighStart + HighPerNight × (ночь − 1), не больше Max.
-	-- Ночь 1: 5–10, ночь 3: 9–18, ночь 6: 15–30, дальше 15+…30.
+	-- Сундук после ночи (этап 6, блок H2, решение 86; этап 9, S1): каждому, кто пережил ночь, на экране итога.
+	-- Только бесплатно, никогда за Robux (игроки — дети). Случай считает сервер (ChestService).
+	-- Внутри — опыт (XpLow..XpHigh + XpPerNight × (ночь − 1), не больше XpMax); с шансом DiamondChance ещё DiamondAmount 💎;
+	-- с шансом GoldChance — золотой сундук: GoldDiamonds 💎 и опыт × GoldXpMultiplier.
 	Chest = {
-		Min = 5,
-		Max = 30,
-		LowStart = 5, -- баланс
-		LowPerNight = 2, -- баланс
-		HighStart = 10, -- баланс
-		HighPerNight = 4, -- баланс
+		XpLow = 15, -- баланс: опыт за ночь 1
+		XpHigh = 30, -- баланс
+		XpPerNight = 5, -- +опыта за каждую следующую ночь
+		XpMax = 60, -- максимум опыта (до множителя золотого сундука)
+		DiamondChance = 0.20, -- баланс (этап 9, S1): шанс +1 💎 в обычном сундуке
+		DiamondAmount = 1,
 		GoldChance = 0.05, -- баланс: шанс золотого сундука
-		GoldMultiplier = 3, -- золотой — награда × 3
+		GoldDiamonds = 2, -- золотой — 2 💎
+		GoldXpMultiplier = 2, -- золотой — опыт × 2
 	},
 
 	-- Рекорды друзей (этап 6, блок H2, решение 86): в хабе и на GAME OVER — «Your friend X survived 9 nights — beat
