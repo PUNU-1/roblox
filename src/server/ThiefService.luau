@@ -461,7 +461,7 @@ local function startEscape(thief: Thief, exhibit: ExhibitService.Exhibit)
 	end
 	syncAnim(thief)
 	bannerRemote:FireAllClients(("THE %s IS STOLEN!"):format(string.upper(exhibit.title)), "danger")
-	Audio.alarm()
+	Audio.alarmBeep()
 end
 
 -- Что делать дальше, когда вор свободен: задание, ожидание в холле или кража.
@@ -653,6 +653,7 @@ end
 -- Вор вынес экспонат из музея (через дверь или по верёвке на крышу). Мона Лиза — игра окончена,
 -- дешёвый экспонат пропадает, вор уходит. Возвращает true, если вора уже убрали.
 local function getAway(thief: Thief, carried: ExhibitService.Exhibit): boolean
+	Audio.siren()
 	if carried.isMain then
 		thief.state = "Escaped"
 		stand(thief)

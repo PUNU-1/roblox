@@ -125,6 +125,30 @@ local bannerRemote = Remotes.get(Remotes.Names.Banner)
 local bestNights = 0 -- рекорд сервера
 GameState.set(Attr.BestNights, 0)
 GameState.set(Attr.NightNumber, 0)
+GameState.set(Attr.Danger, false)
+
+local function isDangerNearExit(): boolean
+	local limitSq = Config.Sounds.DangerDistance * Config.Sounds.DangerDistance
+	local entrances = WingService.entrances()
+	if #entrances == 0 then
+		return false
+	end
+	for _, exhibit in ExhibitService.list() do
+		local carrier = exhibit.carrier
+		if carrier and carrier.Parent then
+			local root = carrier:FindFirstChild("HumanoidRootPart")
+			local pos = if root and root:IsA("BasePart") then root.Position else carrier:GetPivot().Position
+			for _, entrance in entrances do
+				local dx = pos.X - entrance.Position.X
+				local dz = pos.Z - entrance.Position.Z
+				if dx * dx + dz * dz <= limitSq then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -305,6 +329,10 @@ local function runNight(night: number): (boolean, boolean)
 	CatchService.beginNight(night) -- кнопки Check ID на охранниках (с ночи Фальшивого охранника)
 	bannerRemote:FireAllClients(("NIGHT %d"):format(night), "danger")
 
+	local danger = false
+	local dangerCheckedAt = 0
+	GameState.set(Attr.Danger, false)
+
 	while survived and GameState.secondsLeft() > 0 do
 		if not anyoneLeft() then
 			aborted = true
@@ -316,8 +344,19 @@ local function runNight(night: number): (boolean, boolean)
 			bannerRemote:FireAllClients("ALL GUARDS ARE DOWN!", "danger")
 			break
 		end
+		local t = now()
+		if t - dangerCheckedAt >= Config.Sounds.DangerCheckSeconds then
+			dangerCheckedAt = t
+			local nextDanger = isDangerNearExit()
+			if nextDanger ~= danger then
+				danger = nextDanger
+				GameState.set(Attr.Danger, danger)
+			end
+		end
 		tick()
 	end
+
+	GameState.set(Attr.Danger, false)
 
 	escapedConnection:Disconnect()
 	robberConnection:Disconnect()
@@ -424,6 +463,7 @@ local function finishRun()
 	setLighting(Config.Lighting.Lobby)
 	MapBuilder.setDayLights(map, false)
 	GameState.set(Attr.NightNumber, 0)
+	GameState.set(Attr.Danger, false)
 end
 
 local playAgain: { Player } = {} -- кто нажал Play again: с ними новый забег без лобби (блок 6)

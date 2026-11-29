@@ -72,6 +72,20 @@ function Audio.alarm()
 	Audio.playOnce(Config.Sounds.Alarm, nil, Config.Sounds.AlarmVolume, Config.Sounds.AlarmSeconds)
 end
 
+-- Сирена 3 сек, когда экспонат вынесли из музея (этап 7, L4).
+function Audio.siren()
+	Audio.playOnce(Config.Sounds.Siren, nil, Config.Sounds.SirenVolume, Config.Sounds.SirenSeconds)
+end
+
+-- Короткий сигнал, когда вор взял экспонат (пока AlarmBeep пустой — играет Alarm).
+function Audio.alarmBeep()
+	if Config.Sounds.AlarmBeep ~= "" then
+		Audio.playOnce(Config.Sounds.AlarmBeep, nil, Config.Sounds.AlarmBeepVolume, Config.Sounds.AlarmBeepSeconds)
+	else
+		Audio.alarm()
+	end
+end
+
 -- Деньги вложены (дверь зала, постамент, защита) или турист заплатил — звук кассы рядом.
 function Audio.purchase(part: BasePart, volume: number?)
 	Audio.playOnce(Config.Sounds.Purchase, part, volume or Config.Sounds.PurchaseVolume)
@@ -84,6 +98,7 @@ function Audio.startMusic(id: string)
 	Audio.stopMusic()
 	music = Audio.create(id, nil, Config.Sounds.MusicVolume, true, "Music")
 	if music then
+		music.Name = "MuseumMusic"
 		music:Play()
 	end
 end

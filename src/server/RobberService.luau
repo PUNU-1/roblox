@@ -709,6 +709,7 @@ end
 
 -- Вынес добычу за дверь: Мона Лиза — конец игры, дешёвый экспонат пропадает. Возвращает true, если грабителя уже нет.
 local function getAway(robber: Robber, carried: ExhibitService.Exhibit): boolean
+	Audio.siren()
 	if carried.isMain then
 		robber.state = "Arrested" -- стоит на месте, пока GameLoop заканчивает ночь
 		stand(robber)
@@ -753,7 +754,7 @@ local function updateGrabber(robber: Robber)
 			if ExhibitService.take(target, model) then
 				robber.state = "Escape"
 				bannerRemote:FireAllClients(("THE %s IS STOLEN!"):format(string.upper(target.title)), "danger")
-				Audio.alarm()
+				Audio.alarmBeep()
 			else
 				ExhibitService.cancelSteal(model)
 				robber.state = "Move"
