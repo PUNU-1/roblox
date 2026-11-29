@@ -13,6 +13,7 @@ local MapSchema = {
 	Entrances = "Entrances", -- 8 точек: снаружи у наружных дверей (South, West, North, East) и в тамбурах у дверей центра (SouthCenter…), тут появляются воры и туристы, сюда убегают; какие из них входы сейчас — WingService.entrances().
 	CameraPoints = "CameraPoints", -- точки обзора камер Camera1..CameraN (атрибуты: GameState.CameraAttr)
 	CameraSpots = "CameraSpots", -- места для камер: кронштейн и табличка CAMERA SPOT, где камеру покупают (CameraSpot1..N)
+	Gates = "Gates", -- решётки оператора (блок R2): модели с атрибутами GameState.GateAttr, внутри Bars, Blocker, Lamp
 	Doors = "Doors", -- двери, которые открываются сами (модели с атрибутом Open, створки — модели с атрибутом SlideX)
 
 	-- Отдельные объекты

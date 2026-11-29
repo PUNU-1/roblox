@@ -28,6 +28,7 @@ local HeistFx = require(Server:WaitForChild("HeistFx"))
 local ThiefKinds = require(Server:WaitForChild("ThiefKinds"))
 local BlackoutService = require(Server:WaitForChild("BlackoutService"))
 local WingService = require(Server:WaitForChild("WingService"))
+local GateService = require(Server:WaitForChild("GateService"))
 
 local ThiefConfig = Config.Thief
 local Smart = Config.Smart
@@ -184,15 +185,26 @@ function ThiefService.entrances(): { BasePart }
 	return openEntrances()
 end
 
-local function nearestEntrance(position: Vector3): Vector3?
+-- Куда бежать с добычей (блок R2): ближайший выход, путь к которому не закрыт решёткой оператора.
+-- Все закрыты — ближайший выход и false (вор ждёт у решётки или сдаётся).
+local function escapeExit(position: Vector3): (Vector3?, boolean)
+	local zone = GateService.zoneOf(position)
 	local best, bestDistance = nil, math.huge
+	local blocked, blockedDistance = nil, math.huge
 	for _, entrance in openEntrances() do
 		local distance = flatDistance(entrance.Position, position)
-		if distance < bestDistance then
+		if GateService.routeBlocked(position, entrance, zone) then
+			if distance < blockedDistance then
+				blocked, blockedDistance = entrance.Position, distance
+			end
+		elseif distance < bestDistance then
 			best, bestDistance = entrance.Position, distance
 		end
 	end
-	return best
+	if best then
+		return best, true
+	end
+	return blocked, false
 end
 
 -- Дверь для вора (воры следят за охраной): у которой нет охранника ближе EntranceGuardRadius.
@@ -254,6 +266,8 @@ local function animFor(thief: Thief): string
 		return Anim.Stunned
 	elseif state == "Tackled" then
 		return Anim.Tackled
+	elseif state == "Cornered" then
+		return Anim.Surrender
 	elseif state == "Emerge" or state == "Ascend" then
 		return Anim.Climb
 	elseif state == "Roof" then
@@ -850,6 +864,19 @@ local function updateThief(thief: Thief)
 		end
 		return
 	end
+	if thief.state == "Cornered" then
+		-- Зажат решётками (блок R2): стоит с поднятыми руками, его заковывают. Охрана ушла, а выход открылся — убегает.
+		stand(thief)
+		local guardPosition, guardDistance = nearestGuard(thief.root.Position)
+		local _, open = escapeExit(thief.root.Position)
+		if open and guardDistance > Config.Gates.CornerRadius * 1.5 then
+			thief.humanoid.WalkSpeed = ThiefConfig.SneakSpeed
+			clearCuff(thief)
+			fleeFrom(thief, guardPosition)
+			syncAnim(thief)
+		end
+		return
+	end
 	if thief.state == "Tackled" then
 		-- Подкат (блок R): лежит, его заковывают; не успели — вскакивает и убегает
 		if now() >= thief.downUntil then
@@ -986,8 +1013,22 @@ local function updateThief(thief: Thief)
 		-- Стекольщик убегает к своей верёвке, остальные — к ближайшей двери
 		local special = thief.special
 		local rope = special and special.cut and special.landPoint
-		local exit = rope or nearestEntrance(position)
-		if exit and carried then
+		local exit, open = rope, true
+		if not rope then
+			exit, open = escapeExit(position)
+		end
+		if exit and carried and not open then
+			-- Все выходы закрыты решётками (блок R2): охранник рядом — сдаётся, иначе ждёт у решётки
+			local _, guardDistance = nearestGuard(position)
+			if guardDistance < Config.Gates.CornerRadius then
+				ThiefService.corner(model)
+				return
+			elseif flatDistance(position, exit) < Config.Gates.WaitDistance then
+				stand(thief)
+			else
+				moveTowards(thief, exit, speedFor(thief, ThiefConfig.CarrySpeed))
+			end
+		elseif exit and carried then
 			if flatDistance(position, exit) < ThiefConfig.EscapeReachDistance then
 				if rope and special then
 					thief.state = "Ascend" -- лезет по верёвке на крышу с добычей
@@ -1345,7 +1386,7 @@ function ThiefService.tackle(model: Model): string
 	end
 	local state = thief.state
 	if state == "Arrested" or state == "Escaped" or state == "Dig" or state == "Roof" or state == "RoofWait"
-		or state == "Tackled" or state == "Stunned" or thief.options.disguise
+		or state == "Tackled" or state == "Stunned" or state == "Cornered" or thief.options.disguise
 	then
 		return "none"
 	end
@@ -1388,10 +1429,32 @@ function ThiefService.tackle(model: Model): string
 	return "hit"
 end
 
--- Вора можно заковывать: лежит после подката или шокера (блок R).
+-- Вора можно заковывать: лежит после подката или шокера (блок R), сдался, зажатый решётками (блок R2).
 function ThiefService.isCuffable(model: Model): boolean
 	local thief = thieves[model]
-	return thief ~= nil and (thief.state == "Tackled" or thief.state == "Stunned")
+	return thief ~= nil and (thief.state == "Tackled" or thief.state == "Stunned" or thief.state == "Cornered")
+end
+
+-- Вор с добычей зажат решётками, охранник рядом (блок R2): бросает добычу (она возвращается на место) и сдаётся.
+function ThiefService.corner(model: Model)
+	local thief = thieves[model]
+	if not thief or thief.state == "Arrested" or thief.state == "Escaped" then
+		return
+	end
+	thief.state = "Cornered"
+	thief.humanoid.WalkSpeed = 0
+	stand(thief)
+	if thief.footsteps then
+		thief.footsteps:Stop()
+	end
+	ExhibitService.cancelSteal(model)
+	local carried = ExhibitService.getCarried(model)
+	if carried then
+		ExhibitService.returnHome(carried)
+	end
+	clearCuff(thief)
+	syncAnim(thief)
+	bannerRemote:FireAllClients("THIEF CORNERED — CUFF HIM!", "info")
 end
 
 ---------------------------------------------------------------- ночь

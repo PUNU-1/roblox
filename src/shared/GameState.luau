@@ -255,6 +255,17 @@ GameState.DoorAttr = {
 	Wing = "Wing", -- string, у двери центра (этап 5, блок B): крыло куплено — дверь открыта всегда (арка)
 }
 
+-- Атрибуты модели решётки (Map.Gates, блок R2). Пишет MapBuilder (Side, Kind, Camera) и GateService (остальное).
+GameState.GateAttr = {
+	Side = "Side", -- string, сторона: "South" | "West" | "North" | "East"
+	Kind = "Kind", -- string, "Center" — в двери центра, "Outer" — в наружной двери крыла
+	Camera = "Camera", -- number, из вида какой камеры её опускают
+	Closed = "Closed", -- boolean, решётка опущена (твёрдая)
+	Pending = "Pending", -- boolean, оператор нажал, решётка ждёт, пока из проёма уйдут
+	ClosedUntil = "ClosedUntil", -- number, время сервера, когда поднимется
+	ReadyAt = "ReadyAt", -- number, время сервера, когда её снова можно опустить
+}
+
 -- Атрибут GameState «зал открыт»: HallOpen_Jewelry и т.д.
 function GameState.hallOpenAttr(hall: string): string
 	return "HallOpen_" .. hall

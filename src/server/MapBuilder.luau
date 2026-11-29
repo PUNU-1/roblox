@@ -2309,6 +2309,98 @@ local function buildCameraPoints(cameraPoints: Folder, spotsFolder: Folder)
 	end
 end
 
+---------------------------------------------------------------- решётки оператора (блок R2)
+
+local GATE_METAL = hex("2B2F36")
+local GATE_LAMP_OFF = hex("4A1414")
+
+-- Решётка в проёме двери: прутья (опускают и поднимают клиенты — Gates.client, пока открыта — не видны),
+-- невидимый щит Blocker, который сервер делает твёрдым (GateService), и две лампы-мигалки над проёмом со
+-- стороны музея. Прутья — внутри толщины стены, поэтому поднятые прячутся в ней.
+local function buildGate(folder: Folder, name: string, base: CFrame, side: string, kind: string, camera: number)
+	local attr = GameState.GateAttr
+	local settings = Config.Gates
+	local gate = Instance.new("Model")
+	gate.Name = name
+	gate:SetAttribute(attr.Side, side)
+	gate:SetAttribute(attr.Kind, kind)
+	gate:SetAttribute(attr.Camera, camera)
+	gate:SetAttribute(attr.Closed, false)
+	gate:SetAttribute(attr.Pending, false)
+	local width = DOOR_HALF * 2
+	local bars = Instance.new("Model")
+	bars.Name = "Bars"
+	local count = math.floor((width - 0.5) / settings.BarSpacing)
+	for i = 0, count do
+		local x = -width / 2 + 0.25 + (width - 0.5) * i / count
+		newPart(bars, "Bar", Vector3.new(settings.BarThickness, DOOR_H - 0.1, settings.BarThickness), base * CFrame.new(x, DOOR_H / 2, 0), GATE_METAL, Enum.Material.Metal)
+		-- острый наконечник снизу
+		newPart(bars, "Tip", Vector3.new(settings.BarThickness * 0.7, 0.35, settings.BarThickness * 0.7), base * CFrame.new(x, 0.12, 0) * CFrame.Angles(0, math.pi / 4, 0), GATE_METAL, Enum.Material.Metal)
+	end
+	for _, y in { 1.4, DOOR_H / 2, DOOR_H - 0.7 } do
+		newPart(bars, "Cross", Vector3.new(width - 0.2, 0.28, 0.22), base * CFrame.new(0, y, 0), GATE_METAL, Enum.Material.Metal)
+	end
+	for _, part in bars:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Transparency = 1
+		end
+	end
+	bars.Parent = gate
+	local blocker = newPart(gate, "Blocker", Vector3.new(width, DOOR_H, 1), base * CFrame.new(0, DOOR_H / 2, 0), GATE_METAL)
+	blocker.Transparency = 1
+	blocker.CanCollide = false
+	blocker.CanQuery = false -- сквозь решётку видно: подкат и выстрелы она не останавливает
+	blocker.CanTouch = false
+	for _, x in { -1, 1 } do
+		local lamp = newPart(gate, "Lamp", Vector3.new(0.6, 0.6, 0.35), base * CFrame.new(x * (DOOR_HALF + 0.7), DOOR_H + 0.7, -0.68), GATE_LAMP_OFF, Enum.Material.Neon)
+		lamp.CanCollide = false
+		lamp.CanQuery = false
+		lamp.CanTouch = false
+		local light = Instance.new("PointLight")
+		light.Color = hex("FF3030")
+		light.Range = 12
+		light.Brightness = 2
+		light.Enabled = false
+		light.Parent = lamp
+	end
+	gate.WorldPivot = base
+	gate.Parent = folder
+end
+
+-- 8 решёток: в двери центра и в наружной двери каждого крыла. Камера: у наружной — камера входного холла
+-- этой стороны (работает, когда крыло куплено — тогда эта дверь и выход), у двери центра — ближайшая из двух
+-- камер центра.
+local function buildGates(folder: Folder)
+	local spots = cameraSpots()
+	for k = 0, 3 do
+		local T = turn(k)
+		local side = SIDE_NAMES[k]
+		local centerBase = T * CFrame.new(0, 0, CENTER.maxZ + 0.5)
+		local best, bestDistance = 1, math.huge
+		for index, spot in spots do
+			if spot.hall == GameState.Hall.Main then
+				local distance = (spot.wall - centerBase.Position).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = index, distance
+				end
+			end
+		end
+		buildGate(folder, side .. "CenterGate", centerBase, side, "Center", best)
+		local lobbyCamera = 1
+		for index, spot in spots do
+			if spot.hall == GameState.Wings[side] then
+				lobbyCamera = index
+				break
+			end
+		end
+		buildGate(folder, side .. "OuterGate", T * CFrame.new(0, 0, HALF - 0.5), side, "Outer", lobbyCamera)
+	end
+end
+
 ---------------------------------------------------------------- лобби: домик охраны
 
 -- Лобби (блок B1): просторная комната охраны 50×40, закрытая — в музей команду переносит игра.
@@ -2546,6 +2638,7 @@ function MapBuilder.build(): Instance
 	buildShellAndFacades()
 	buildEntrances(entrances)
 	buildCameraPoints(cameraPoints, cameraSpotsFolder)
+	buildGates(newFolder(map, MapSchema.Gates))
 	buildLobby(map, markers)
 	-- Стенды MUSEUM MAP — когда все комнаты уже построены
 	for k = 0, 3 do

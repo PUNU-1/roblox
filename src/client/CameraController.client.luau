@@ -574,7 +574,126 @@ local function cameraAvailable(index: number): boolean
 	return cameraOwned(index) and hallOpen(index)
 end
 
+---------------------------------------------------------------- решётки оператора (блок R2)
+
+-- У камеры, рядом с которой есть решётка (атрибут Camera у решётки), сверху кнопка LOCK GATE. Решётка опускается
+-- на Gates.CloseSeconds, перезарядка Gates.Cooldown, закрытыми — не больше Gates.MaxClosed. Всё проверяет сервер
+-- (GateService); здесь — только кнопка, обратный отсчёт и решётки на схеме (красная — закрыта).
+local GateAttr = GameState.GateAttr
+local lockGate = Remotes.get(Remotes.Names.LockGate)
+local gatesFolder = map:WaitForChild(MapSchema.Gates, 10)
+local gateModels: { Model } = {}
+local gateMarks: { [Model]: Frame } = {}
+if gatesFolder then
+	for _, gate in gatesFolder:GetChildren() do
+		if gate:IsA("Model") then
+			table.insert(gateModels, gate)
+			local blocker = gate:FindFirstChild("Blocker")
+			local center, sizeX, sizeZ = footprint(blocker or gate)
+			if center then
+				local mark = drawBox(center, math.max(sizeX, 4), math.max(sizeZ, 4), Colors.Gray)
+				mark.ZIndex = 3
+				gateMarks[gate] = mark
+			end
+		end
+	end
+end
+
+local gatePanel = Theme.new("Frame", {
+	Name = "Gates",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 104),
+	Size = UDim2.fromOffset(250, 100),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 4,
+	Parent = gui,
+})
+Theme.new("UIListLayout", {
+	Padding = UDim.new(0, 8),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Parent = gatePanel,
+})
+
+type GateButton = { gate: Model, button: PixelButton.TextButtonObject, shown: string }
+local gateButtons: { GateButton } = {}
+local gateButtonsFor = -1 -- для какой камеры сделаны кнопки
+
+local function gateNumber(gate: Model, attr: string): number
+	return tonumber(gate:GetAttribute(attr)) or 0
+end
+
+local function closedGates(): number
+	local count = 0
+	for _, gate in gateModels do
+		if gate:GetAttribute(GateAttr.Closed) == true or gate:GetAttribute(GateAttr.Pending) == true then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function gateTitle(gate: Model, many: boolean): string
+	if not many then
+		return "LOCK GATE"
+	end
+	return ("LOCK %s GATE"):format(string.upper(tostring(gate:GetAttribute(GateAttr.Side))))
+end
+
+-- Что написать на кнопке решётки и можно ли нажать
+local function gateState(gate: Model, many: boolean): (string, Color3, boolean)
+	local time = Workspace:GetServerTimeNow()
+	if gate:GetAttribute(GateAttr.Closed) == true then
+		return ("LOCKED %d"):format(math.max(0, math.ceil(gateNumber(gate, GateAttr.ClosedUntil) - time))), Colors.Red, false
+	elseif gate:GetAttribute(GateAttr.Pending) == true then
+		return "CLOSING...", Colors.Red, false
+	elseif gateNumber(gate, GateAttr.ReadyAt) > time then
+		return ("READY IN %d"):format(math.ceil(gateNumber(gate, GateAttr.ReadyAt) - time)), Colors.Gray, false
+	elseif closedGates() >= Config.Gates.MaxClosed then
+		return ("MAX %d LOCKED"):format(Config.Gates.MaxClosed), Colors.Gray, false
+	end
+	return gateTitle(gate, many), Colors.Gold, true
+end
+
+local function buildGateButtons()
+	for _, item in gateButtons do
+		item.button.root:Destroy()
+	end
+	table.clear(gateButtons)
+	gateButtonsFor = currentIndex
+	local list: { Model } = {}
+	for _, gate in gateModels do
+		if gate:GetAttribute(GateAttr.Camera) == currentIndex then
+			table.insert(list, gate)
+		end
+	end
+	for order, gate in list do
+		local many = #list > 1
+		local button = PixelButton.text({
+			name = "LockGate",
+			text = gateTitle(gate, many),
+			color = Colors.Gold,
+			textSize = 8,
+			size = UDim2.fromOffset(250, 44),
+			zIndex = 4,
+			parent = gatePanel,
+			onActivated = function()
+				local _, _, ok = gateState(gate, many)
+				if ok then
+					lockGate:FireServer(gate.Name)
+				end
+			end,
+		})
+		button.root.LayoutOrder = order
+		table.insert(gateButtons, { gate = gate, button = button, shown = "" })
+	end
+end
+
+local refreshGates: () -> ()
+
 local function refreshCameraButtons()
+	refreshGates()
 	for index, button in cameraButtons do
 		local available = cameraAvailable(index)
 		button.AutoButtonColor = available
@@ -606,6 +725,31 @@ local function refreshCameraButtons()
 			ring.Color = if owned then Colors.Dark else Colors.Gray
 			ring.Thickness = if owned then 1 else 2
 		end
+	end
+end
+
+refreshGates = function()
+	if gateButtonsFor ~= currentIndex then
+		buildGateButtons()
+	end
+	local cameraWorks = isNight() and cameraAvailable(currentIndex) and not cameraBroken(currentIndex)
+		and GameState.get(Attr.Blackout) ~= true and GameState.get(Attr.NightEvent) ~= "Storm"
+	gatePanel.Visible = cameraWorks and #gateButtons > 0
+	local many = #gateButtons > 1
+	for _, item in gateButtons do
+		local text, color, ok = gateState(item.gate, many)
+		local key = text .. tostring(ok)
+		if item.shown ~= key then
+			item.shown = key
+			item.button.setText(text)
+			item.button.setColor(color)
+			item.button.setEnabled(ok)
+		end
+	end
+	for gate, mark in gateMarks do
+		mark.BackgroundColor3 = if gate:GetAttribute(GateAttr.Closed) == true then Colors.Red
+			elseif gate:GetAttribute(GateAttr.Pending) == true then Colors.Gold
+			else Colors.Gray
 	end
 end
 
@@ -902,7 +1046,13 @@ local function openView()
 
 	local blink = 0
 	local refreshTimer = 0
+	local gateTimer = 0
 	renderConnection = RunService.Heartbeat:Connect(function(dt)
+		gateTimer += dt
+		if gateTimer > 0.2 then
+			gateTimer = 0
+			refreshGates() -- обратный отсчёт решёток
+		end
 		blink += dt
 		recDot.Visible = blink % 1 < 0.5
 		grain.BackgroundTransparency = 0.95 + math.random() * 0.04

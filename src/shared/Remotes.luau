@@ -56,6 +56,7 @@ local NAMES: { [string]: string } = {
 	RequestPrestige = "RequestPrestige", -- () сбросить уровень/опыт на 30+ уровне ради звезды P1..P10
 	-- блок R: поимка (всё проверяет CatchService)
 	Catch = "Catch", -- (action: string, target: Model) "Tackle" — подкат к вору, "Cuff" — одно нажатие наручников
+	LockGate = "LockGate", -- (gate: string) опустить решётку из вида камер (GateService проверяет фазу, камеры, лимит)
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
