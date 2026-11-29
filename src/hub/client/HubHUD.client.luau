@@ -32,6 +32,7 @@ local ClassShop = require(script.Parent:WaitForChild("ClassShop"))
 local ClassesWindow = require(script.Parent:WaitForChild("ClassesWindow"))
 local HowToPlay = require(script.Parent:WaitForChild("HowToPlay"))
 local Gifts = require(script.Parent:WaitForChild("Gifts"))
+local Codes = require(script.Parent:WaitForChild("Codes"))
 local LevelBar = require(script.Parent:WaitForChild("LevelBar"))
 local Quests = require(script.Parent:WaitForChild("Quests"))
 local Collection = require(script.Parent:WaitForChild("Collection"))
@@ -334,6 +335,14 @@ local ITEMS: { MenuItem } = {
 		action = function()
 			closeEmotesPanel()
 			Gifts.toggle()
+		end,
+	},
+	{
+		icon = "Codes",
+		label = "CODES",
+		action = function()
+			closeEmotesPanel()
+			Codes.toggle()
 		end,
 	},
 	{

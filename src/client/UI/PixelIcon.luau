@@ -923,6 +923,29 @@ Icons.Menu = {
 	palette = { K = OUTLINE, h = WHITE, g = "C9CFDB" },
 }
 
+-- Этап 9, задание S4: кнопка промокодов — золотой билет с алмазом
+Icons.Codes = {
+	rows = {
+		"................",
+		"................",
+		".KKKKKKKKKKKKKK.",
+		".KhhhhhhhhhhhhK.",
+		".KYYYYYYYYYYYYK.",
+		"KKYYYYYccYYYYYKK",
+		".KYYYYccccYYYYK.",
+		".KYYYccccccYYYK.",
+		".KYYYYccccYYYYK.",
+		"KKYYYYYccYYYYYKK",
+		".KYYYYYYYYYYYYK.",
+		".KddddddddddddK.",
+		".KKKKKKKKKKKKKK.",
+		"................",
+		"................",
+		"................",
+	},
+	palette = { K = OUTLINE, h = GOLD_LIGHT, Y = GOLD, d = GOLD_DARK, c = "5EE6E2" },
+}
+
 PixelIcon.Icons = Icons
 
 local function resolve(icon: Icon | string): Icon
