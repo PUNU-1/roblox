@@ -33,6 +33,7 @@ local Retry = require(script.Parent:WaitForChild("Retry"))
 
 local Settings = Config.Diamonds
 local Prefs = Config.Settings
+local InviteCfg = Config.Invite
 local PlayerAttr = GameState.PlayerAttr
 local Status = GameState.ProfileStatus
 
@@ -57,6 +58,7 @@ type Profile = {
 	settingsSeq: number,
 	progress: Progress.Data, -- опыт, задания, счётчики, достижения, пробные забеги (этап 6, блок H1)
 	redeemedCodes: { [string]: boolean }, -- использованные промокоды (этап 9, S4)
+	inviterId: number?, -- UserId пригласившего из LaunchData при входе (этап 9, S6)
 	status: string, -- GameState.ProfileStatus
 	pending: number, -- алмазы, которые ещё не записаны в DataStore
 	pendingProgress: Progress.Delta, -- прогресс, который ещё не записан
@@ -70,8 +72,8 @@ local inflight = 0 -- сколько запросов к DataStore идёт се
 local started = false
 local lastToggle: { [Player]: number } = {} -- когда игрок последний раз менял настройку обучения (SetTutorial)
 local lastSettingsSave: { [Player]: number } = {} -- когда игрок последний раз сохранял настройки (SaveSettings)
--- Кто хочет знать о каждой удачной записи (ProgressService: значки Roblox, «Welcome» новичку)
-type SavedListener = (player: Player, progress: Progress.Data, created: boolean) -> ()
+-- Кто хочет знать о каждой удачной записи (ProgressService: значки Roblox, «Welcome» новичку, награда за приглашение)
+type SavedListener = (player: Player, progress: Progress.Data, created: boolean, inviteeBonus: number, claimedInvite: number) -> ()
 local savedListeners: { SavedListener } = {}
 
 local function key(userId: number): string
@@ -88,6 +90,8 @@ type Data = {
 	settings: PlayerSettings,
 	progress: Progress.Data,
 	redeemedCodes: { [string]: boolean },
+	invitedUsers: { [string]: boolean },
+	pendingInviteRewards: number,
 	econVersion: number,
 }
 
@@ -126,6 +130,8 @@ local function clean(data: any): Data
 	local settingsRaw: any = nil
 	local econVersion = 0
 	local redeemedCodes: { [string]: boolean } = {}
+	local invitedUsers: { [string]: boolean } = {}
+	local pendingInviteRewards = 0
 	if typeof(data) == "table" then
 		tutorialOff = data.tutorialOff == true
 		settingsRaw = data.settings
@@ -133,6 +139,7 @@ local function clean(data: any): Data
 		giftDay = math.max(0, math.floor(tonumber(data.giftDay) or 0))
 		giftStreak = math.clamp(math.floor(tonumber(data.giftStreak) or 0), 0, #Config.DailyGift.Rewards)
 		econVersion = math.max(0, math.floor(tonumber(data.econVersion) or 0))
+		pendingInviteRewards = math.max(0, math.floor(tonumber(data.pendingInviteRewards) or 0))
 		if typeof(data.ownedClasses) == "table" then
 			for name, value in data.ownedClasses do
 				if value == true and GameState.classInfo(name) then
@@ -144,6 +151,16 @@ local function clean(data: any): Data
 			for codeKey, value in data.redeemedCodes do
 				if value == true and typeof(codeKey) == "string" and #codeKey > 0 and #codeKey <= Config.CodeSettings.MaxLength then
 					redeemedCodes[string.upper(codeKey)] = true
+				end
+			end
+		end
+		if typeof(data.invitedUsers) == "table" then
+			for uidKey, value in data.invitedUsers do
+				if value == true then
+					local uidStr = tostring(uidKey)
+					if string.match(uidStr, "^%d+$") and #uidStr <= InviteCfg.MaxUserIdDigits then
+						invitedUsers[uidStr] = true
+					end
 				end
 			end
 		end
@@ -162,6 +179,8 @@ local function clean(data: any): Data
 		settings = cleanSettings(settingsRaw),
 		progress = Progress.clean(data), -- поля прогресса лежат в той же таблице; у старых профилей их нет
 		redeemedCodes = redeemedCodes,
+		invitedUsers = invitedUsers,
+		pendingInviteRewards = pendingInviteRewards,
 		econVersion = econVersion,
 	}
 end
@@ -186,6 +205,10 @@ local function pack(data: Data): { [string]: any }
 	for codeKey in data.redeemedCodes do
 		codes[codeKey] = true
 	end
+	local invited = {}
+	for uidKey in data.invitedUsers do
+		invited[uidKey] = true
+	end
 	local packed = Progress.pack(data.progress)
 	packed.diamonds = math.max(0, math.floor(data.diamonds))
 	packed.ownedClasses = classes
@@ -193,6 +216,8 @@ local function pack(data: Data): { [string]: any }
 	packed.giftStreak = data.giftStreak
 	packed.tutorialOff = data.tutorialOff
 	packed.redeemedCodes = codes
+	packed.invitedUsers = invited
+	packed.pendingInviteRewards = math.max(0, math.floor(data.pendingInviteRewards))
 	packed.econVersion = data.econVersion
 	packed.settings = {
 		music = data.settings.music,
@@ -246,24 +271,64 @@ local function unlock(profile: Profile)
 	inflight -= 1
 end
 
+local function parseInviterId(joinData: any, selfUserId: number): number?
+	if selfUserId <= 0 or typeof(joinData) ~= "table" then
+		return nil
+	end
+	local launchData = joinData.LaunchData
+	if typeof(launchData) ~= "string" or launchData == "" then
+		return nil
+	end
+	local digits = string.match(launchData, "^%s*(%d+)%s*$")
+	if not digits or #digits > InviteCfg.MaxUserIdDigits then
+		return nil
+	end
+	local inviterId = tonumber(digits)
+	if not inviterId or inviterId <= 0 or inviterId ~= math.floor(inviterId) or inviterId == selfUserId then
+		return nil
+	end
+	return inviterId
+end
+
+local function inviteCount(invitedUsers: { [string]: boolean }): number
+	local count = 0
+	for _ in invitedUsers do
+		count += 1
+	end
+	return count
+end
+
+local grantInviterReward: (inviterId: number, inviteeUserId: number) -> ()
+
 -- Один UpdateAsync: прибавляет ещё не записанные алмазы (pending), применяет ещё не записанный прогресс
 -- (pendingProgress — уровни и задания с их алмазами, новый день заданий) и, если надо, что-то меняет (change).
--- В DataStore ещё ничего нет — это новый игрок: подарок новичку. После удачи кэш берётся из сохранённых данных.
--- Возвращает, удалось ли.
-local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean, string?)
+-- В DataStore ещё ничего нет — это новый игрок: подарок новичку (и бонус по приглашению). После удачи кэш берётся
+-- из сохранённых данных. Возвращает, удалось ли.
+local function update(profile: Profile, change: ((data: Data) -> number?)?): (boolean, string?)
 	local delta = profile.pending
 	local sent = Progress.copyDelta(profile.pendingProgress)
 	local today = GameState.dayNumber(os.time())
 	local created = false
+	local inviteeBonus = 0
+	local claimedInvite = 0
+	local invitedFromThisJoin = false
 	local attempts = if RunService:IsStudio() then 1 else Settings.Retries -- в Studio без API ошибка сразу и навсегда
 	local ok, result = Retry.call(attempts, Settings.RetryDelay, function()
 		local store = DataStoreService:GetDataStore(Settings.Store)
 		return store:UpdateAsync(key(profile.userId), function(old: any): any
 			local data = clean(old)
 			created = old == nil
+			inviteeBonus = 0
+			claimedInvite = 0
+			invitedFromThisJoin = false
 			if created then
 				-- Подарок новичку (этап 6, блок H1): только один раз — следующий UpdateAsync уже найдёт профиль
 				data.diamonds += Config.Progress.NewbieDiamonds
+				if profile.inviterId then
+					data.diamonds += InviteCfg.InviteeDiamonds
+					inviteeBonus = InviteCfg.InviteeDiamonds
+					invitedFromThisJoin = true
+				end
 				data.progress.freeTries = Config.Progress.NewbieFreeTries
 				data.econVersion = Settings.EconVersion
 			elseif data.econVersion < Settings.EconVersion then
@@ -274,11 +339,19 @@ local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean
 				Progress.migrateEcon(data.progress)
 				data.econVersion = Settings.EconVersion
 			end
+			if data.pendingInviteRewards > 0 then
+				claimedInvite += data.pendingInviteRewards
+				data.diamonds += data.pendingInviteRewards
+				data.pendingInviteRewards = 0
+			end
 			data.diamonds = math.max(0, data.diamonds + delta)
 			local events = Progress.apply(data.progress, sent, today, profile.userId, ownedList(data.owned))
 			data.diamonds += events.diamonds
 			if change then
-				change(data)
+				local extraInvite = change(data)
+				if typeof(extraInvite) == "number" and extraInvite > 0 then
+					claimedInvite += extraInvite
+				end
 			end
 			return pack(data)
 		end)
@@ -286,6 +359,8 @@ local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean
 	if not ok then
 		return false, tostring(result)
 	end
+	local inviterToReward = if invitedFromThisJoin then profile.inviterId else nil
+	profile.inviterId = nil
 	profile.pending -= delta
 	Progress.subtract(profile.pendingProgress, sent)
 	local data = clean(result)
@@ -299,7 +374,10 @@ local function update(profile: Profile, change: ((data: Data) -> ())?): (boolean
 	profile.redeemedCodes = data.redeemedCodes
 	profile.status = Status.Ready
 	for _, listener in savedListeners do
-		task.spawn(listener, profile.player, Progress.copy(data.progress), created)
+		task.spawn(listener, profile.player, Progress.copy(data.progress), created, inviteeBonus, claimedInvite)
+	end
+	if inviterToReward then
+		task.spawn(grantInviterReward, inviterToReward, profile.userId)
 	end
 	return true, nil
 end
@@ -340,7 +418,7 @@ local function sync(player: Player, profile: Profile, force: boolean?)
 	publish(player, profile)
 end
 
-local function newProfile(player: Player): Profile
+local function newProfile(player: Player, inviterId: number?): Profile
 	local data = clean(nil)
 	return {
 		player = player,
@@ -354,6 +432,7 @@ local function newProfile(player: Player): Profile
 		settingsSeq = 0,
 		progress = data.progress,
 		redeemedCodes = data.redeemedCodes,
+		inviterId = inviterId,
 		status = if offline then Status.Offline else Status.Loading,
 		pending = 0,
 		pendingProgress = Progress.newDelta(),
@@ -362,11 +441,65 @@ local function newProfile(player: Player): Profile
 	}
 end
 
+grantInviterReward = function(inviterId: number, inviteeUserId: number)
+	if offline or inviterId <= 0 or inviteeUserId <= 0 or inviterId == inviteeUserId then
+		return
+	end
+	local inviteeKey = tostring(inviteeUserId)
+	local inviterPlayer = Players:GetPlayerByUserId(inviterId)
+	local inviterProfile = if inviterPlayer then profiles[inviterPlayer] else nil
+	if inviterPlayer and inviterProfile and inviterProfile.status ~= Status.Offline then
+		lock(inviterProfile)
+		if profiles[inviterPlayer] == inviterProfile and inviterProfile.status == Status.Ready then
+			local ok = update(inviterProfile, function(data: Data): number?
+				if data.invitedUsers[inviteeKey] or inviteCount(data.invitedUsers) >= InviteCfg.MaxRewards then
+					return nil
+				end
+				data.invitedUsers[inviteeKey] = true
+				data.diamonds += InviteCfg.InviterDiamonds
+				return InviteCfg.InviterDiamonds
+			end)
+			unlock(inviterProfile)
+			publish(inviterPlayer, inviterProfile)
+			if ok then
+				return
+			end
+		else
+			unlock(inviterProfile)
+		end
+	end
+
+	-- Пригласившего нет на сервере (или профиль ещё не готов): награда ждёт в pendingInviteRewards
+	local attempts = if RunService:IsStudio() then 1 else Settings.Retries
+	inflight += 1
+	local ok, err = Retry.call(attempts, Settings.RetryDelay, function()
+		local store = DataStoreService:GetDataStore(Settings.Store)
+		return store:UpdateAsync(key(inviterId), function(old: any): any
+			if old == nil then
+				return nil -- не создаём профиль несуществующему или не игравшему игроку
+			end
+			local data = clean(old)
+			if data.invitedUsers[inviteeKey] or inviteCount(data.invitedUsers) >= InviteCfg.MaxRewards then
+				return nil
+			end
+			data.invitedUsers[inviteeKey] = true
+			data.pendingInviteRewards += InviteCfg.InviterDiamonds
+			return pack(data)
+		end)
+	end)
+	inflight -= 1
+	if not ok then
+		warn(("[ProfileStore] Не удалось начислить награду за приглашение %d (друг %d): %s"):format(inviterId, inviteeUserId, tostring(err)))
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	if profiles[player] then
 		return
 	end
-	local profile = newProfile(player)
+	local okJoin, joinData = pcall(player.GetJoinData, player)
+	local inviterId = if okJoin then parseInviterId(joinData, player.UserId) else nil
+	local profile = newProfile(player, inviterId)
 	profiles[player] = profile
 	publish(player, profile)
 	sync(player, profile)

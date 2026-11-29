@@ -36,6 +36,7 @@ local eventRemote: RemoteEvent
 local connections: { [Player]: { RBXScriptConnection } } = {}
 local wingsRun: { [Player]: number } = {} -- в сколько крыльев игрок вложил за этот забег (достижение Shop Lover)
 local badgeAsked: { [Player]: { [number]: boolean } } = {} -- какие значки Roblox уже выданы или выдаются в этот вход
+local joinedAt: { [Player]: number } = {}
 
 local okFont, pixelFont = pcall(Font.new, Config.PixelUI.Font)
 local PLATE_FONT = if okFont then pixelFont else Font.fromEnum(Enum.Font.Arcade)
@@ -224,14 +225,24 @@ end
 
 -- Профиль записан: всем достижениям из сохранённых данных с номером значка — значок Roblox.
 -- created — профиль только что создан (новичок): подарок уже в профиле, говорим о нём игроку.
-local function onSaved(player: Player, progress: Progress.Data, created: boolean)
+-- inviteeBonus — доп. алмазы новичку за приглашение; claimedInvite — награда пригласившему.
+local function onSaved(player: Player, progress: Progress.Data, created: boolean, inviteeBonus: number, claimedInvite: number)
 	if not player.Parent then
 		return
 	end
 	if created then
+		local totalDiamonds = Settings.NewbieDiamonds + inviteeBonus
 		task.delay(3, function() -- клиент успевает загрузиться и подписаться на ProgressEvent
 			if player.Parent then
-				eventRemote:FireClient(player, "Newbie", Settings.NewbieDiamonds, progress.freeTries)
+				eventRemote:FireClient(player, "Newbie", totalDiamonds, progress.freeTries)
+			end
+		end)
+	end
+	if claimedInvite > 0 then
+		local delaySec = if not joinedAt[player] or os.clock() - joinedAt[player] < 4 then 3 else 0
+		task.delay(delaySec, function()
+			if player.Parent then
+				eventRemote:FireClient(player, "InviteReward", claimedInvite)
 			end
 		end)
 	end
@@ -362,6 +373,7 @@ local function onPlayerAdded(player: Player)
 	if connections[player] then
 		return
 	end
+	joinedAt[player] = os.clock()
 	badgeAsked[player] = {}
 	connections[player] = {
 		player.CharacterAdded:Connect(function(character)
@@ -392,6 +404,7 @@ local function onPlayerRemoving(player: Player)
 	end
 	wingsRun[player] = nil
 	badgeAsked[player] = nil
+	joinedAt[player] = nil
 end
 
 -- options.hideOwnPlate — своя плашка не видна самому игроку (музей, вид от первого лица).
