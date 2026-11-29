@@ -38,6 +38,13 @@ local MapSchema = {
 	HubSpawn = "HubSpawn", -- SpawnLocation в хабе
 	LeaderboardAllTime = "LeaderboardAllTime", -- доска рекордов за всё время (SurfaceGui рисует LeaderboardService)
 	LeaderboardWeekly = "LeaderboardWeekly", -- доска рекордов за неделю
+	LeaderboardArrests = "LeaderboardArrests", -- доска арестов за всё время (этап 9, S3)
+	HubWorld = "HubWorld", -- награды в мире: сундук подарков, доска заданий, стойка LIKE THE GAME! (S3)
+	GiftChest = "DailyGiftChest",
+	QuestBoard = "QuestBoard",
+	LikeStand = "LikeStand",
+	Stalls = "VendorStalls", -- папка с ларьками продавцов (CLASSES, SKINS, STORE)
+	StallPrefix = "VendorStall_", -- модель ларька VendorStall_<Kind> с атрибутом StallKind
 	-- этап 8, блок P: игры в хабе (строит HubBuilder, оживляет HubGames)
 	HubGames = "HubGames", -- папка: тир и полоса препятствий
 	RangeGun = "RangeGun", -- деталь с кнопкой «Start range» у стойки тира

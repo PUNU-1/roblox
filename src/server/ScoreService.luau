@@ -27,6 +27,7 @@ local dayTickets = 0
 local diamondsRun: { [number]: number } = {} -- сколько алмазов каждый получил за этот забег
 local friendNights: { [number]: number } = {} -- сколько ночей забега пережил с другом по Roblox
 local friendBonusPaid: { [number]: boolean } = {} -- бонус за друга за этот забег уже выдан
+local runArrestsByUser: { [number]: number } = {} -- сколько воров арестовал каждый за весь забег (для доски в хабе)
 
 export type Results = {
 	survived: boolean,
@@ -66,6 +67,7 @@ function ScoreService.beginRun(participants: { Player })
 	table.clear(diamondsRun)
 	table.clear(friendNights)
 	table.clear(friendBonusPaid)
+	table.clear(runArrestsByUser)
 	ProgressService.runStarted(participants) -- забеги для достижения Night Owl (этап 6, блок H1)
 end
 
@@ -123,6 +125,7 @@ end
 function ScoreService.addCatch(player: Player, kind: any)
 	caughtTotal += 1
 	catchesByUser[player.UserId] = (catchesByUser[player.UserId] or 0) + 1
+	runArrestsByUser[player.UserId] = (runArrestsByUser[player.UserId] or 0) + 1
 	local reward = Config.Money.PerArrest
 	arrestMoneyByUser[player.UserId] = (arrestMoneyByUser[player.UserId] or 0) + reward
 	player:SetAttribute(GameState.PlayerAttr.Money, (tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0) + reward)
@@ -210,6 +213,13 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 		diamondsSaved = not ProfileStore.isOffline(),
 		friendsBonus = friendsBonus,
 	}
+end
+
+-- Забирает накопленные аресты за забег (для записи в RecordStore в конце забега без повторного счёта).
+function ScoreService.flushRunArrests(): { [number]: number }
+	local copy = table.clone(runArrestsByUser)
+	table.clear(runArrestsByUser)
+	return copy
 end
 
 return ScoreService

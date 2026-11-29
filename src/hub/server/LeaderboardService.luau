@@ -24,7 +24,7 @@ local MEDALS = { hex("F2C230"), hex("C9CED6"), hex("CD8A4A") } -- золото, 
 local LeaderboardService = {}
 
 type Row = { frame: Frame, medal: Frame, rank: TextLabel, names: TextLabel, nights: TextLabel }
-type Board = { scope: string, rows: { Row }, status: TextLabel }
+type Board = { kind: "teams" | "arrests", scope: string, rows: { Row }, status: TextLabel }
 
 local boards: { Board } = {}
 local nameCache: { [number]: string } = {}
@@ -60,7 +60,16 @@ local function corner(parent: Instance, radius: UDim)
 end
 
 -- Рисует пустую доску: заголовок, шапка таблицы, 10 строк, надпись поверх (загрузка, ошибка, пусто).
-local function buildBoard(part: BasePart, scope: string, title: string, footer: string): Board
+local function buildBoard(
+	part: BasePart,
+	kind: "teams" | "arrests",
+	scope: string,
+	title: string,
+	subtitle: string,
+	colHeader: string,
+	valueHeader: string,
+	footer: string
+): Board
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Leaderboard"
 	gui.Face = Enum.NormalId.Front
@@ -76,25 +85,25 @@ local function buildBoard(part: BasePart, scope: string, title: string, footer: 
 
 	label(root, { Text = title, TextColor3 = GOLD, Position = UDim2.fromScale(0.04, 0.02), Size = UDim2.fromScale(0.92, 0.11), ZIndex = 2 })
 	label(root, {
-		Text = "TOP TEAMS BY NIGHTS SURVIVED",
+		Text = subtitle,
 		TextColor3 = MARBLE,
 		Font = Enum.Font.GothamBold,
-		Position = UDim2.fromScale(0.1, 0.13),
-		Size = UDim2.fromScale(0.8, 0.045),
+		Position = UDim2.fromScale(0.08, 0.13),
+		Size = UDim2.fromScale(0.84, 0.045),
 		ZIndex = 2,
 	})
 	frame(root, UDim2.fromScale(0.04, 0.19), UDim2.fromScale(0.92, 0.006), GOLD, 2)
 	-- Шапка таблицы
 	label(root, { Text = "#", TextColor3 = GOLD, Position = UDim2.fromScale(0.05, 0.205), Size = UDim2.fromScale(0.08, 0.045), ZIndex = 2 })
 	label(root, {
-		Text = "TEAM",
+		Text = colHeader,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.fromScale(0.16, 0.205),
 		Size = UDim2.fromScale(0.5, 0.045),
 		ZIndex = 2,
 	})
-	label(root, { Text = "NIGHTS", TextColor3 = GOLD, Position = UDim2.fromScale(0.76, 0.205), Size = UDim2.fromScale(0.18, 0.045), ZIndex = 2 })
+	label(root, { Text = valueHeader, TextColor3 = GOLD, Position = UDim2.fromScale(0.76, 0.205), Size = UDim2.fromScale(0.18, 0.045), ZIndex = 2 })
 
 	local rows: { Row } = {}
 	local top, rowH = 0.26, 0.066
@@ -149,7 +158,7 @@ local function buildBoard(part: BasePart, scope: string, title: string, footer: 
 		ZIndex = 6,
 	})
 	corner(status, UDim.new(0.3, 0))
-	return { scope = scope, rows = rows, status = status }
+	return { kind = kind, scope = scope, rows = rows, status = status }
 end
 
 -- Имена игроков (DisplayName) одним запросом на всех, кого ещё не знаем.
@@ -182,21 +191,50 @@ local function showStatus(board: Board, text: string?)
 	end
 end
 
--- Перечитывает обе доски. false — хранилище недоступно.
+local function setUnavailable(board: Board, err: string?)
+	if not RunService:IsStudio() then
+		warn(("[LeaderboardService] Доска %s недоступна: %s"):format(board.scope, tostring(err)))
+	end
+	showStatus(board, if RunService:IsStudio() then "Leaderboard unavailable in Studio" else "Leaderboard unavailable — try again later")
+	for _, row in board.rows do
+		row.names.Text = ""
+		row.nights.Text = ""
+	end
+end
+
+-- Перечитывает все доски. false — хранилище недоступно.
 local function refresh(): boolean
 	local allOk = true
 	for _, board in boards do
+		if board.kind == "arrests" then
+			local entries, err = RecordStore.topArrests(Settings.Top)
+			if not entries then
+				allOk = false
+				setUnavailable(board, err)
+				continue
+			end
+			local ids = {}
+			for _, entry in entries do
+				table.insert(ids, entry.userId)
+			end
+			fetchNames(ids)
+			for index, row in board.rows do
+				local entry = entries[index]
+				if entry then
+					row.names.Text = nameCache[entry.userId] or "Guard"
+					row.nights.Text = tostring(entry.arrests)
+				else
+					row.names.Text = ""
+					row.nights.Text = ""
+				end
+			end
+			showStatus(board, if #entries == 0 then "No arrests recorded yet!" else nil)
+			continue
+		end
 		local entries, err = RecordStore.top(board.scope, Settings.Top)
 		if not entries then
 			allOk = false
-			if not RunService:IsStudio() then
-				warn(("[LeaderboardService] Доска %s недоступна: %s"):format(board.scope, tostring(err)))
-			end
-			showStatus(board, if RunService:IsStudio() then "Leaderboard unavailable in Studio" else "Leaderboard unavailable — try again later")
-			for _, row in board.rows do
-				row.names.Text = ""
-				row.nights.Text = ""
-			end
+			setUnavailable(board, err)
 			continue
 		end
 		local ids = {}
@@ -227,12 +265,40 @@ end
 
 function LeaderboardService.init(map: Instance)
 	for _, spec in {
-		{ name = MapSchema.LeaderboardAllTime, scope = "AllTime", title = "ALL TIME", footer = "Every museum shift ever" },
-		{ name = MapSchema.LeaderboardWeekly, scope = "Weekly", title = "THIS WEEK", footer = "Starts over every Monday" },
+		{
+			name = MapSchema.LeaderboardAllTime,
+			kind = "teams" :: "teams",
+			scope = "AllTime",
+			title = "ALL TIME",
+			subtitle = "TOP TEAMS BY NIGHTS SURVIVED",
+			col = "TEAM",
+			val = "NIGHTS",
+			footer = "Every museum shift ever",
+		},
+		{
+			name = MapSchema.LeaderboardWeekly,
+			kind = "teams" :: "teams",
+			scope = "Weekly",
+			title = "THIS WEEK",
+			subtitle = "TOP TEAMS BY NIGHTS SURVIVED",
+			col = "TEAM",
+			val = "NIGHTS",
+			footer = "Starts over every Monday",
+		},
+		{
+			name = MapSchema.LeaderboardArrests,
+			kind = "arrests" :: "arrests",
+			scope = "Arrests",
+			title = "TOP ARRESTS",
+			subtitle = "ALL-TIME GUARD ARRESTS",
+			col = "GUARD",
+			val = "ARRESTS",
+			footer = "Thieves & robbers caught",
+		},
 	} do
 		local part = map:FindFirstChild(spec.name, true)
 		if part and part:IsA("BasePart") then
-			table.insert(boards, buildBoard(part, spec.scope, spec.title, spec.footer))
+			table.insert(boards, buildBoard(part, spec.kind, spec.scope, spec.title, spec.subtitle, spec.col, spec.val, spec.footer))
 		else
 			warn("[LeaderboardService] Нет доски " .. spec.name)
 		end

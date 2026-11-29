@@ -35,6 +35,11 @@ export type Entry = {
 	userIds: { number },
 }
 
+export type ArrestEntry = {
+	userId: number,
+	arrests: number,
+}
+
 local function base36(value: number): string
 	local n = math.floor(value)
 	if n <= 0 then
@@ -146,6 +151,76 @@ function RecordStore.top(scope: string, count: number): ({ Entry }?, string?)
 				nights = tonumber(item.value) or 0,
 				userIds = RecordStore.decodeKey(item.key),
 			})
+		end
+	end
+	return entries, nil
+end
+
+-- Музей, конец забега: добавляет игроку аресты за забег к общему счёту за всё время (UpdateAsync).
+function RecordStore.addArrests(userId: number, count: number): boolean
+	local add = math.floor(count)
+	if userId <= 0 or add <= 0 or RunService:IsStudio() then
+		return false
+	end
+	local ok, err = Retry.call(Settings.Retries, Settings.RetryDelay, function()
+		local store = DataStoreService:GetOrderedDataStore(Settings.ArrestsStore)
+		store:UpdateAsync(tostring(userId), function(old: any): any
+			return (tonumber(old) or 0) + add
+		end)
+		return true
+	end)
+	if not ok then
+		warn(("[RecordStore] Не удалось записать аресты игрока %d: %s"):format(userId, tostring(err)))
+		return false
+	end
+	return true
+end
+
+-- То же, но асинхронно для всей команды (игровой цикл не ждёт).
+function RecordStore.addArrestsAsync(arrestsByUser: { [number]: number })
+	if RunService:IsStudio() then
+		return
+	end
+	local batch: { { userId: number, count: number } } = {}
+	for userId, count in arrestsByUser do
+		local add = math.floor(count)
+		if userId > 0 and add > 0 then
+			table.insert(batch, { userId = userId, count = add })
+		end
+	end
+	if #batch == 0 then
+		return
+	end
+	inflight += 1
+	task.spawn(function()
+		for _, item in batch do
+			pcall(RecordStore.addArrests, item.userId, item.count)
+		end
+		inflight -= 1
+	end)
+end
+
+-- Хаб: топ игроков по арестам за всё время. nil и текст ошибки — хранилище недоступно.
+function RecordStore.topArrests(count: number): ({ ArrestEntry }?, string?)
+	local attempts = if RunService:IsStudio() then 1 else Settings.Retries
+	local ok, result = Retry.call(attempts, Settings.RetryDelay, function()
+		local store = DataStoreService:GetOrderedDataStore(Settings.ArrestsStore)
+		local pages = store:GetSortedAsync(false, count)
+		return pages:GetCurrentPage()
+	end)
+	if not ok or typeof(result) ~= "table" then
+		return nil, tostring(result)
+	end
+	local entries: { ArrestEntry } = {}
+	for _, item in result do
+		if typeof(item) == "table" and typeof(item.key) == "string" then
+			local userId = tonumber(item.key)
+			if userId and userId > 0 then
+				table.insert(entries, {
+					userId = userId,
+					arrests = tonumber(item.value) or 0,
+				})
+			end
 		end
 	end
 	return entries, nil

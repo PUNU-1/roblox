@@ -335,6 +335,7 @@ local function runResults(survived: boolean, night: number): { Player }
 			table.insert(ids, player.UserId)
 		end
 		RecordStore.submitAsync(ids, nightsSurvived)
+		RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
 	end
 	-- Личный рекорд каждого (этап 6, блок H2): на GAME OVER — «1 night to beat your record!»
 	results.personalBest = if gameOver then ProgressService.runEnded(RoleService.participants(), nightsSurvived) else nil
@@ -367,6 +368,7 @@ end
 
 -- Конец забега: всех обратно в комнату охраны, музей с нуля.
 local function finishRun()
+	RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
 	ChestService.flush()
 	Audio.stopMusic()
 	VoteService.setRunActive(false)
