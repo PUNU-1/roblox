@@ -41,6 +41,8 @@ local NAMES: { [string]: string } = {
 	OpenChest = "OpenChest", -- () открыть свой сундук на экране итога; сервер сам проверяет, есть ли он
 	-- этап 6, блок J1: меню настроек (профиль)
 	SaveSettings = "SaveSettings", -- (music: number, effects: number, sensitivity: number, lowGraphics: boolean)
+	-- этап 9, S4: промокоды в хабе
+	RedeemCode = "RedeemCode", -- (code: string) ввести промокод; сервер проверяет длину, частоту, срок и профиль
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
@@ -52,6 +54,7 @@ local NAMES: { [string]: string } = {
 	ShopResult = "ShopResult", -- (ok: boolean, role: string, message: string) ответ на BuyClass
 	ShopReply = "ShopReply", -- (kind: string, category: string, id: string, text: string) ответ на ShopBuy, kind — GameState.ShopReply
 	GiftResult = "GiftResult", -- (ok: boolean, reward: number, day: number, message: string) ответ на ClaimGift
+	CodeResult = "CodeResult", -- (ok: boolean, reward: number, message: string) ответ на RedeemCode
 	HitConfirm = "HitConfirm", -- (kind: string) стрелку: попал ("hit"), в голову ("head"), грабитель упал ("ko"), шокер ("stun")
 	-- этап 6, блок H1: прогресс (хаб и музей). kind: "LevelUp" (level, rank: string — "" если звание прежнее, diamonds),
 	-- "Quest" (text, reward), "Badge" (title), "Newbie" (diamonds, freeTries), "TrialOver" (className, price);
