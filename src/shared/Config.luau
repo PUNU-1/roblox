@@ -1640,6 +1640,19 @@ local Config = {
 		-- этап 7, L1: фонарик
 		FlashlightClick = "", -- щелчок фонарика (пустой — без звука, подберёт Claude)
 		FlashlightClickVolume = 0.6,
+		-- этап 7, L4: звук (новые ID пустые — подберёт Claude, решение 94)
+		FootstepMarble = "", -- шаги игроков по мрамору (SoundId для Running в HumanoidRootPart)
+		TenseMusic = "", -- тревожная ночная музыка (когда вор с экспонатом близко к выходу)
+		DangerDistance = 25, -- стадов до выхода (WingService.entrances), чтобы включилась тревожная музыка
+		DangerCheckSeconds = 0.5, -- как часто сервер проверяет опасность у выхода
+		DangerFadeSeconds = 1.5, -- плавный переход ночная музыка ↔ тревожная музыка
+		ReverbCheckSeconds = 0.25, -- как часто клиент проверяет зал для эха
+		Siren = "", -- сирена, когда экспонат вынесли из музея
+		SirenVolume = 0.8,
+		SirenSeconds = 3,
+		AlarmBeep = "", -- короткий сигнал, когда вор взял экспонат
+		AlarmBeepVolume = 0.7,
+		AlarmBeepSeconds = 1.5,
 	},
 
 	-- Анимации воров и туристов делаются кодом на клиенте (NpcAnimator.client.luau), в Roblox ничего не загружается.
