@@ -46,6 +46,8 @@ local NAMES: { [string]: string } = {
 	-- этап 9, S7: скины за алмазы в хабе
 	BuySkin = "BuySkin", -- (category: string, skinId: string) купить скин за алмазы; сервер проверяет цену, баланс и профиль
 	EquipSkin = "EquipSkin", -- (category: string, skinId: string) надеть купленный скин (или "" для снятия значка)
+	-- этап 9, S8: покупки за Robux в хабе (STORE)
+	RequestRobuxPurchase = "RequestRobuxPurchase", -- (kind: string, id: string) открыть окно покупки Roblox после проверки сервера
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
@@ -59,6 +61,7 @@ local NAMES: { [string]: string } = {
 	GiftResult = "GiftResult", -- (ok: boolean, reward: number, day: number, message: string) ответ на ClaimGift
 	CodeResult = "CodeResult", -- (ok: boolean, reward: number, message: string) ответ на RedeemCode
 	SkinResult = "SkinResult", -- (ok: boolean, action: string, category: string, skinId: string, message: string) ответ на BuySkin / EquipSkin
+	StoreResult = "StoreResult", -- (ok: boolean, kind: string, id: string, message: string) ответ на RequestRobuxPurchase / ProcessReceipt
 	HitConfirm = "HitConfirm", -- (kind: string) стрелку: попал ("hit"), в голову ("head"), грабитель упал ("ko"), шокер ("stun")
 	-- этап 6, блок H1: прогресс (хаб и музей). kind: "LevelUp" (level, rank: string — "" если звание прежнее, diamonds),
 	-- "Quest" (text, reward), "Badge" (title), "Newbie" (diamonds, freeTries), "TrialOver" (className, price);

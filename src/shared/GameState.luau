@@ -563,6 +563,89 @@ function GameState.equippedSkin(player: Player?, category: any): string
 	return fallback
 end
 
+export type RobuxProductInfo = {
+	kind: string, -- "Diamonds" | "Class"
+	id: string, -- ключ набора ("Pack10") или имя класса ("Operator")
+	productId: number,
+	amount: number, -- количество алмазов для "Diamonds", 0 для "Class"
+	role: string, -- имя класса для "Class", "" для "Diamonds"
+	title: string,
+}
+
+local function validProductId(raw: any): number
+	local num = tonumber(raw)
+	if not num or num <= 0 or num ~= math.floor(num) then
+		return 0
+	end
+	return num
+end
+
+function GameState.robuxDiamondProductId(packKey: any): number
+	if typeof(packKey) ~= "string" then
+		return 0
+	end
+	local pack = (Config.RobuxProducts.Diamonds :: any)[packKey]
+	return if typeof(pack) == "table" then validProductId(pack.ProductId) else 0
+end
+
+function GameState.robuxClassProductId(role: any): number
+	if typeof(role) ~= "string" or GameState.classPrice(role) <= 0 then
+		return 0
+	end
+	return validProductId((Config.RobuxProducts.Classes :: any)[role])
+end
+
+function GameState.robuxProduct(productId: any): RobuxProductInfo?
+	local pid = validProductId(productId)
+	if pid <= 0 then
+		return nil
+	end
+	for _, packKey in Config.RobuxProducts.DiamondOrder do
+		local pack = (Config.RobuxProducts.Diamonds :: any)[packKey]
+		if typeof(pack) == "table" and validProductId(pack.ProductId) == pid then
+			local amount = math.max(0, math.floor(tonumber(pack.Amount) or 0))
+			if amount > 0 then
+				return {
+					kind = "Diamonds",
+					id = packKey,
+					productId = pid,
+					amount = amount,
+					role = "",
+					title = tostring(pack.Title or (amount .. " DIAMONDS")),
+				}
+			end
+		end
+	end
+	for _, role in Config.Classes.Order do
+		if GameState.classPrice(role) > 0 and GameState.robuxClassProductId(role) == pid then
+			local info = GameState.classInfo(role)
+			return {
+				kind = "Class",
+				id = role,
+				productId = pid,
+				amount = 0,
+				role = role,
+				title = if info then tostring(info.Title) else role,
+			}
+		end
+	end
+	return nil
+end
+
+function GameState.hasActiveRobuxProducts(): boolean
+	for _, packKey in Config.RobuxProducts.DiamondOrder do
+		if GameState.robuxDiamondProductId(packKey) > 0 then
+			return true
+		end
+	end
+	for _, role in Config.Classes.Order do
+		if GameState.robuxClassProductId(role) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Патронов в магазине и в запасе у оружия (Pistol, Rifle, Shotgun).
 function GameState.ammoAttr(weapon: string): string
 	return "Ammo" .. weapon

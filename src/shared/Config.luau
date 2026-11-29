@@ -747,6 +747,29 @@ local Config = {
 		KeyLabel = "J",
 	},
 
+	-- Покупки за Robux (этап 9, S8, решение 111): честные товары без случайных наград (игроки — дети).
+	-- Номера Developer Products из Creator Hub владелец вписывает сюда; товар с ProductId = 0 не показывается.
+	RobuxProducts = {
+		MaxReceiptHistory = 50, -- сколько последних PurchaseId хранить в профиле (защита от повторной выдачи)
+		PromptCooldown = 1.5, -- не чаще 1 раза в 1.5 сек на игрока
+		DiamondOrder = { "Pack10", "Pack50", "Pack150" },
+		Diamonds = {
+			Pack10 = { ProductId = 0, Amount = 10, Title = "STARTER PACK" },
+			Pack50 = { ProductId = 0, Amount = 50, Title = "GUARD PACK" },
+			Pack150 = { ProductId = 0, Amount = 150, Title = "VAULT PACK" },
+		},
+		Classes = {
+			Operator = 0,
+			Medic = 0,
+			Technician = 0,
+			Scout = 0,
+			DogHandler = 0,
+			Assault = 0,
+			Detective = 0,
+			Keeper = 0,
+		},
+	},
+
 	-- Опыт, уровни и звания (этап 6, блок H1, решение 85). Хранятся в профиле (ProfileStore, PlayerProfile_v1),
 	-- общие для хаба и музея. Считает и сохраняет только сервер (ProgressService).
 	Progress = {
