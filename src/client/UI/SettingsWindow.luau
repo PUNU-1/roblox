@@ -56,6 +56,7 @@ local current: SettingsState = {
 }
 
 local started = false
+local mobileDefaultApplied = false
 local saveDirty = false
 local flushScheduled = false
 local lastSentAt = 0
@@ -553,6 +554,27 @@ local function onAttributeReplicated()
 	end
 end
 
+-- Телефон при первом входе (N1): если сохранённых настроек ещё нет, включаем слабую графику и сохраняем.
+local function maybeApplyMobileDefault()
+	if mobileDefaultApplied or not Theme.touchOnly() then
+		return
+	end
+	local status = localPlayer:GetAttribute(PlayerAttr.ProfileStatus)
+	if status ~= GameState.ProfileStatus.Ready and status ~= GameState.ProfileStatus.Offline then
+		return
+	end
+	mobileDefaultApplied = true
+	if localPlayer:GetAttribute(PlayerAttr.SettingsSaved) == true then
+		return
+	end
+	readAttributesIntoState()
+	current.lowGraphics = true
+	commitChange()
+	if window.isOpen() then
+		refreshUI()
+	end
+end
+
 function SettingsWindow.start()
 	if started then
 		return
@@ -561,6 +583,7 @@ function SettingsWindow.start()
 	readAttributesIntoState()
 	applyAll()
 	refreshUI()
+	maybeApplyMobileDefault()
 
 	for _, attrName in {
 		PlayerAttr.SettingMusic,
@@ -570,6 +593,8 @@ function SettingsWindow.start()
 	} do
 		track(localPlayer:GetAttributeChangedSignal(attrName):Connect(onAttributeReplicated))
 	end
+	track(localPlayer:GetAttributeChangedSignal(PlayerAttr.ProfileStatus):Connect(maybeApplyMobileDefault))
+	track(localPlayer:GetAttributeChangedSignal(PlayerAttr.SettingsSaved):Connect(maybeApplyMobileDefault))
 	track(localPlayer:GetAttributeChangedSignal(PlayerAttr.TutorialOff):Connect(function()
 		if window.isOpen() then
 			refreshUI()

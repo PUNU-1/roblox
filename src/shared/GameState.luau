@@ -471,6 +471,7 @@ GameState.PlayerAttr = {
 	SettingEffects = "SettingEffects", -- number, громкость эффектов 0..1
 	SettingSensitivity = "SettingSensitivity", -- number, чувствительность камеры 0.3..2.0
 	SettingLowGraphics = "SettingLowGraphics", -- boolean, низкое качество графики
+	SettingsSaved = "SettingsSaved", -- boolean, есть ли у игрока сохранённые настройки (N1: авто-low на телефоне)
 	-- этап 9, S7: скины за алмазы (пишет ProfileStore; сохраняются навсегда)
 	OwnedSkins = "OwnedSkins", -- string, "Uniform:Navy,Uniform:Black,Badge:Star"
 	SkinUniform = "SkinUniform", -- string, выбранный цвет формы ("Navy" | "Black" | "Red" | "Green" | "Gold")

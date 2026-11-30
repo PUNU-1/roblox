@@ -452,6 +452,15 @@ local Config = {
 		WindowHeight = 472, -- 6 строк (включая INVITE FRIENDS, этап 9 S6)
 	},
 
+	Perf = { -- оптимизация для телефонов (этап 7, N1)
+		DetailTag = "Detail", -- тег CollectionService для мелких деталей ремодели
+		SmallDecorMaxSize = 2, -- мелкие украшения меньше 2 стадов: CanQuery/CanTouch/CastShadow/CanCollide = false
+		DetailMaxSize = 3, -- макс. размер детали ремодели для тега Detail
+		DetailCheckSeconds = 0.5, -- раз в сколько секунд клиент прячет/показывает Detail
+		DetailDistance = 60, -- дальше скольки стадов прятать Detail
+		DetailDistanceLow = 30, -- дальше скольки стадов прятать Detail при SettingLowGraphics = true
+	},
+
 	Lobby = { -- круг START SHIFT в комнате охраны (блок B1): встал в круг — ты в команде
 		-- В команде не больше Config.Players.Max (5) игроков
 		CircleRadius = 6, -- стадов от центра круга до края (считаем по HumanoidRootPart)

@@ -62,6 +62,7 @@ type Profile = {
 	giftStreak: number, -- какой это был день серии (1–7)
 	tutorialOff: boolean, -- игрок выключил обучение (этап 5, блок C)
 	settings: PlayerSettings, -- настройки звука, чувствительности и графики (этап 6, блок J1)
+	settingsSaved: boolean, -- сохранял ли игрок настройки хотя бы раз (этап 7, N1)
 	settingsSeq: number,
 	progress: Progress.Data, -- опыт, задания, счётчики, достижения, пробные забеги (этап 6, блок H1)
 	redeemedCodes: { [string]: boolean }, -- использованные промокоды (этап 9, S4)
@@ -98,6 +99,7 @@ type Data = {
 	giftStreak: number,
 	tutorialOff: boolean,
 	settings: PlayerSettings,
+	settingsSaved: boolean,
 	progress: Progress.Data,
 	redeemedCodes: { [string]: boolean },
 	invitedUsers: { [string]: boolean },
@@ -237,6 +239,7 @@ local function clean(data: any): Data
 		giftStreak = giftStreak,
 		tutorialOff = tutorialOff,
 		settings = cleanSettings(settingsRaw),
+		settingsSaved = typeof(settingsRaw) == "table",
 		progress = Progress.clean(data), -- поля прогресса лежат в той же таблице; у старых профилей их нет
 		redeemedCodes = redeemedCodes,
 		invitedUsers = invitedUsers,
@@ -348,6 +351,7 @@ local function publish(player: Player, profile: Profile)
 	player:SetAttribute(PlayerAttr.SettingEffects, profile.settings.effects)
 	player:SetAttribute(PlayerAttr.SettingSensitivity, profile.settings.sensitivity)
 	player:SetAttribute(PlayerAttr.SettingLowGraphics, profile.settings.lowGraphics)
+	player:SetAttribute(PlayerAttr.SettingsSaved, profile.settingsSaved)
 	local progress = profile.progress
 	player:SetAttribute(PlayerAttr.Xp, progress.xp)
 	player:SetAttribute(PlayerAttr.Level, (Progress.levelOf(progress.xp)))
@@ -522,6 +526,7 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 	profile.giftStreak = data.giftStreak
 	profile.tutorialOff = data.tutorialOff
 	profile.settings = data.settings
+	profile.settingsSaved = data.settingsSaved
 	profile.progress = data.progress
 	profile.redeemedCodes = data.redeemedCodes
 	profile.receiptIds = data.receiptIds
@@ -598,6 +603,7 @@ local function newProfile(player: Player, inviterId: number?): Profile
 		giftStreak = data.giftStreak,
 		tutorialOff = data.tutorialOff,
 		settings = data.settings,
+		settingsSaved = false,
 		settingsSeq = 0,
 		progress = data.progress,
 		redeemedCodes = data.redeemedCodes,
@@ -1212,6 +1218,7 @@ function ProfileStore.setSettings(player: Player, rawSettings: any)
 	profile.settingsSeq += 1
 	local seq = profile.settingsSeq
 	profile.settings = cleaned
+	profile.settingsSaved = true
 	publish(player, profile)
 	if offline or profile.status == Status.Offline then
 		return -- Studio без доступа к API: только в памяти
