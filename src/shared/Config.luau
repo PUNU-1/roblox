@@ -2392,6 +2392,45 @@ local Config = {
 			},
 		},
 	},
+
+	Analytics = { -- аналитика (этап 9, S12, решение 115): только сервер, в pcall
+		Currency = "Diamonds",
+		Funnel = {
+			JoinedHub = { Step = 1, Name = "JoinedHub" },
+			EnteredVan = { Step = 2, Name = "EnteredVan" },
+			Night1Started = { Step = 3, Name = "Night1Started" },
+			Night1Survived = { Step = 4, Name = "Night1Survived" },
+			Night3Survived = { Step = 5, Name = "Night3Survived" },
+			BoughtFirstClass = { Step = 6, Name = "BoughtFirstClass" },
+		},
+		Custom = {
+			NightLost = "NightLost",
+			MonaLisaStolen = "MonaLisaStolen",
+			RaidSurvived = "RaidSurvived",
+		},
+		Sources = {
+			Night = "Night",
+			GoldenThief = "GoldenThief",
+			BossMastermind = "BossMastermind",
+			Chest = "Chest",
+			GoldChest = "GoldChest",
+			DailyQuest = "DailyQuest",
+			WeeklyQuest = "WeeklyQuest",
+			LevelUp = "LevelUp",
+			Collection = "Collection",
+			DailyGift = "DailyGift",
+			CodePrefix = "Code:",
+			RobuxPrefix = "Robux:",
+			Prestige = "Prestige",
+			InviteReward = "InviteReward",
+			InviteBonus = "InviteBonus",
+			NewbieGift = "NewbieGift",
+		},
+		Sinks = {
+			ClassPrefix = "Class:",
+			SkinPrefix = "Skin:",
+		},
+	},
 }
 
 return Config

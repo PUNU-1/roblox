@@ -41,7 +41,8 @@
         "ProfileStore": { "$path": "src/server/ProfileStore.luau" },
         "ProgressService": { "$path": "src/server/ProgressService.luau" },
         "FriendService": { "$path": "src/server/FriendService.luau" },
-        "Audio": { "$path": "src/server/Audio.luau" }
+        "Audio": { "$path": "src/server/Audio.luau" },
+        "AnalyticsService": { "$path": "src/server/AnalyticsService.luau" }
       }
     },
     "StarterPlayer": {
