@@ -416,6 +416,7 @@ GameState.PlayerAttr = {
 	-- блок 4: стойка (пишет WeaponService по просьбе клиента)
 	Crouch = "Crouch", -- boolean, присел
 	Lean = "Lean", -- number, наклон: -1 влево, 0 нет, 1 вправо
+	AimPitch = "AimPitch", -- number?, наклон взгляда (радианы, ±Stance.AimPitchMax): руки с оружием у других (этап 10, решение 123)
 	-- блок 4: оружие (пишет WeaponService); патроны — атрибуты GameState.ammoAttr / reserveAttr
 	HasTaser = "HasTaser", -- boolean
 	HasPistol = "HasPistol", -- boolean

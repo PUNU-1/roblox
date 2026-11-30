@@ -647,9 +647,24 @@ local function setupRemotes()
 		stanceAt[player] = time
 		applyStance(player, crouch, lean)
 	end)
+	-- Наклон взгляда для рук с оружием у других (этап 10, решение 123): число в пределах, не чаще AimSendRate в сек
+	local aimAt: { [Player]: number } = {}
+	Remotes.get(Remotes.Names.SetAim).OnServerEvent:Connect(function(player, pitch)
+		if typeof(pitch) ~= "number" or pitch ~= pitch or not RoleService.isParticipant(player) then
+			return
+		end
+		local time = os.clock()
+		if time - (aimAt[player] or 0) < 1 / (Config.Stance.AimSendRate + 2) then
+			return
+		end
+		aimAt[player] = time
+		local max = Config.Stance.AimPitchMax
+		player:SetAttribute(PlayerAttr.AimPitch, math.round(math.clamp(pitch, -max, max) * 100) / 100)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		stanceAt[player] = nil
 		pendingStance[player] = nil
+		aimAt[player] = nil
 	end)
 	Remotes.get(Remotes.Names.Reload).OnServerEvent:Connect(reload)
 	Remotes.get(Remotes.Names.UseMedkit).OnServerEvent:Connect(useMedkit)

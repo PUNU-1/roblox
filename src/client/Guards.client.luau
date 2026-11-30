@@ -225,8 +225,8 @@ local function bump(t: number, a: number, b: number): number
 	return math.sin((t - a) / (b - a) * math.pi)
 end
 
--- Руки с оружием: автомат и дробовик — правая у рукояти, левая под цевьём, корпус чуть боком;
--- пистолет — обе руки вперёд; шокер — правая вперёд; аптечка — обе руки у груди.
+-- Руки с оружием (этап 10, решение 123): автомат и дробовик — у плеча, правая у рукояти, левая под цевьём, корпус
+-- чуть боком; пистолет и шокер — двумя руками перед собой; аптечка — обе руки у груди.
 local function armsPose(pose: Pose, weapon: string, kick: number, reload: number, heal: number)
 	if weapon == "Rifle" or weapon == "Shotgun" then
 		pose.Waist = R(0.02, 0.28, 0)
@@ -243,10 +243,14 @@ local function armsPose(pose: Pose, weapon: string, kick: number, reload: number
 		pose.LeftElbow = R(0.22 + 0.6 * reload)
 		pose.Neck = R(0.02)
 	elseif weapon == "Taser" then
-		-- Взмах при ударе (этап 8, блок O): kick — от 0 до 1 за Actions.TaserSwingSeconds
-		pose.RightShoulder = R(1.5 + 0.5 * kick, 0, -0.12 - 0.6 * kick)
-		pose.RightElbow = R(0.1 + 0.3 * kick)
+		-- Двумя руками перед собой, как пистолет; взмах при ударе (этап 8, блок O): kick — от 0 до 1 за
+		-- Actions.TaserSwingSeconds, левая рука на взмахе отпускает
+		pose.RightShoulder = R(1.5 + 0.4 * kick, 0, -0.22 - 0.5 * kick)
+		pose.RightElbow = R(0.08 + 0.3 * kick)
+		pose.LeftShoulder = R(1.45 - 0.9 * kick, 0, 0.38 - 0.2 * kick)
+		pose.LeftElbow = R(0.22 + 0.4 * kick)
 		pose.Waist = R(0, -0.25 * kick, 0)
+		pose.Neck = R(0.02)
 	elseif weapon == "Medkit" then
 		pose.RightShoulder = R(0.75 + 0.2 * heal, 0, -0.05)
 		pose.RightElbow = R(1.0 + 0.5 * heal)
@@ -405,6 +409,17 @@ local function standingPose(player: Player, _character: Model, rig: Rig, clock: 
 		end
 		if weapon == "Medkit" and healUntil > clock then
 			medkitArms(pose, math.clamp(1 - (healUntil - clock) / Weapons.Medkit.UseSeconds, 0, 1))
+		end
+		-- Этап 10, решение 123: стоя и шагом — руки по взгляду вверх-вниз, на бегу — ствол вниз-вперёд
+		if weapon ~= "Medkit" and not drawing and reloadUntil <= clock then
+			local low = math.clamp((rig.speed - Stance.LowReadySpeed) / 3, 0, 1)
+			local pitch = number(player, PlayerAttr.AimPitch) * (1 - low) + Stance.LowReadyPitch * low
+			if math.abs(pitch) > 0.01 then
+				pose.Waist = R(pitch * 0.3) * (pose.Waist or CFrame.identity)
+				pose.Neck = R(pitch * 0.3) * (pose.Neck or CFrame.identity)
+				pose.RightShoulder = R(pitch * 0.7) * (pose.RightShoulder or CFrame.identity)
+				pose.LeftShoulder = R(pitch * 0.7) * (pose.LeftShoulder or CFrame.identity)
+			end
 		end
 	end
 	if crouch then
@@ -778,7 +793,30 @@ Players.PlayerRemoving:Connect(function(player)
 	shotAt[player] = nil
 end)
 
--- Позы пишем последними перед отрисовкой кадра, после обычных анимаций Roblox (как в NpcAnimator);
--- камеру — сразу после камеры Roblox
-RunService:BindToRenderStep("GuardPoses", Enum.RenderPriority.Last.Value, step)
+-- Позы других охранников пишем в PreSimulation — сразу ПОСЛЕ обычных анимаций Roblox (Animate). Раньше писали в
+-- RenderStep, и Animator перезаписывал суставы позже в том же кадре: у других не было видно, как держат оружие,
+-- присед и действия (этап 10, решение 123). У NPC анимаций Roblox нет, им RenderStep подходит (NpcAnimator).
+-- Камеру — сразу после камеры Roblox.
+RunService.PreSimulation:Connect(step)
 RunService:BindToRenderStep("GuardCamera", Enum.RenderPriority.Camera.Value + 1, ownCamera)
+
+-- Свой наклон взгляда — серверу (для рук с оружием у других): только когда в руках оружие, не чаще AimSendRate в сек
+local aimRemote = Remotes.get(Remotes.Names.SetAim)
+local sentPitch, sentAt = 0, 0
+RunService.Heartbeat:Connect(function()
+	local camera = Workspace.CurrentCamera
+	local equipped = localPlayer:GetAttribute(PlayerAttr.Equipped)
+	if not camera or typeof(equipped) ~= "string" or equipped == "" or equipped == "Medkit" then
+		return
+	end
+	local clock = os.clock()
+	if clock - sentAt < 1 / Stance.AimSendRate then
+		return
+	end
+	local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
+	pitch = math.clamp(pitch, -Stance.AimPitchMax, Stance.AimPitchMax)
+	if math.abs(pitch - sentPitch) >= Stance.AimSendStep then
+		sentPitch, sentAt = pitch, clock
+		aimRemote:FireServer(pitch)
+	end
+end)
