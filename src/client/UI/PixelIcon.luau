@@ -1251,6 +1251,9 @@ function imageLayer(root: Frame, name: string, image: string, rotation: number, 
 	label.Size = UDim2.fromScale(1, 1)
 	label.Image = image
 	label.ScaleType = Enum.ScaleType.Fit
+	if Real.Pixelated then
+		label.ResampleMode = Enum.ResamplerMode.Pixelated -- пиксельная картинка без размытия (решение 128)
+	end
 	label.Rotation = rotation
 	label.ZIndex = zIndex
 	label.Parent = root

@@ -110,6 +110,7 @@ function PixelWindow.new(props: Props): Window
 			Image = backgroundId,
 			ImageTransparency = real.BackgroundTransparency,
 			ScaleType = Enum.ScaleType.Crop,
+			ResampleMode = if real.Pixelated then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default,
 			ZIndex = 1,
 			Parent = panel,
 		})

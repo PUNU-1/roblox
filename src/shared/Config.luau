@@ -651,8 +651,9 @@ local Config = {
 		--   * рамки кнопок и окон — скруглённые, с объёмом (градиент) и тёмной «подошвой» снизу;
 		--   * надписи — Fredoka One с толстой тёмной обводкой вместо Press Start 2P.
 		-- КАРТИНКИ ВПИСЫВАЕТ ВЛАДЕЛЕЦ: загрузи PNG в Roblox (Creator Hub или Studio -> Asset Manager -> Import) и впиши
-		-- id в виде "rbxassetid://1234567890" в Images (иконки) и Backgrounds (фоны окон). Промпты к картинкам — в
-		-- tools/nvidia/icons.json рядом с репозиторием.
+		-- id в виде "rbxassetid://1234567890" в Images (иконки) и Backgrounds (фоны окон). Решение 128: картинки
+		-- слегка пиксельные (так ошибки нейросети не заметны) — готовые промпты в tools/nvidia/prompts.txt, скачанную
+		-- картинку делает пиксельной tools/nvidia/pixelize.bat (иконка 32 × 32 «пикселя», фон 256 в ширину).
 		Real = {
 			Enabled = true, -- этап 10: мультяшный стиль везде (решение 125)
 			Font = "rbxasset://fonts/families/FredokaOne.json", -- решение 126: Fredoka One
@@ -662,6 +663,7 @@ local Config = {
 			SoleTransparency = 0.1,
 			ShadowTransparency = 0.55, -- мягкая тень под картинкой иконки
 			ShadowOffset = 0.05, -- сдвиг тени вниз-вправо (доля размера иконки)
+			Pixelated = true, -- решение 128: картинки иконок и фонов без размытия — пиксели остаются чёткими квадратами
 			Images = {
 				Shop = "", -- assets/icons/shop.png
 				Chat = "", -- chat.png
