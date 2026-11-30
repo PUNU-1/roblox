@@ -252,6 +252,7 @@ GameState.CameraAttr = {
 	Hall = "Hall", -- string, зал: камера закрытого зала не работает
 	Owned = "Owned", -- boolean, камера куплена (первая — бесплатная)
 	Broken = "Broken", -- boolean, сломал вор-взломщик
+	DisabledUntil = "DisabledUntil", -- number?, время сервера, до которого камеру временно выключил босс (S11)
 	StandPoint = "StandPoint", -- Vector3, где на полу встаёт взломщик, чтобы сломать камеру
 }
 

@@ -78,7 +78,7 @@ export type Events = {
 }
 
 -- bestRun — личный рекорд: больше всего ночей за один забег (этап 6, блок H2: «чуть-чуть не хватило», рекорды друзей)
-local STAT_NAMES = { "nights", "arrests", "revives", "runs", "raids", "wingsRun", "bestRun" }
+local STAT_NAMES = { "nights", "arrests", "revives", "runs", "raids", "wingsRun", "bestRun", "bosses" }
 
 ---------------------------------------------------------------- уровни и звания
 

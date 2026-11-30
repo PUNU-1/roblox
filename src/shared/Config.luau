@@ -860,7 +860,7 @@ local Config = {
 	-- wingsRun (больше всего крыльев за один забег, в которые игрок вложил), kinds (сколько видов воров арестовал;
 	-- Goal = 0 — все карточки воров коллекции: Collection.Thieves, с Фальшивым охранником, этап 6, блок H2).
 	Badges = {
-		Order = { "FirstArrest", "Nights5", "Nights10", "Nights20", "AllThieves", "RaidSurvivor", "Hero", "ShopLover", "NightOwl" },
+		Order = { "FirstArrest", "Nights5", "Nights10", "Nights20", "AllThieves", "RaidSurvivor", "Hero", "ShopLover", "NightOwl", "MastermindCaught" },
 		FirstArrest = { Title = "FIRST ARREST", Text = "Arrest your first thief", Stat = "arrests", Goal = 1, BadgeId = 0 },
 		Nights5 = { Title = "5 NIGHTS", Text = "Survive 5 nights", Stat = "nights", Goal = 5, BadgeId = 0 },
 		Nights10 = { Title = "10 NIGHTS", Text = "Survive 10 nights", Stat = "nights", Goal = 10, BadgeId = 0 },
@@ -870,6 +870,7 @@ local Config = {
 		Hero = { Title = "HERO", Text = "Revive 10 teammates", Stat = "revives", Goal = 10, BadgeId = 0 },
 		ShopLover = { Title = "SHOP LOVER", Text = "Help buy all 4 wings in one run", Stat = "wingsRun", Goal = 4, BadgeId = 0 },
 		NightOwl = { Title = "NIGHT OWL", Text = "Play 10 runs", Stat = "runs", Goal = 10, BadgeId = 0 },
+		MastermindCaught = { Title = "MASTERMIND CAUGHT", Text = "Arrest the Mastermind boss on Boss Night", Stat = "bosses", Goal = 1, BadgeId = 0 },
 		Retries = 3, -- попыток выдать значок Roblox (BadgeService, pcall с повтором)
 		RetryDelay = 2,
 	},
@@ -878,7 +879,7 @@ local Config = {
 	-- (вид — ThiefAttr.Kind), экспонат — когда игрок вложил деньги в его покупку (Exhibits.Slots), Мона Лиза — после
 	-- первой пережитой ночи (её не покупают — её охраняют). Собрал всех — алмазы (один раз, по сохранённым данным).
 	Collection = {
-		Thieves = { "Pickpocket", "Breaker", "Brute", "Shadow", "Miner", "Glazier", "Cutter", "FakeGuard" }, -- порядок карточек
+		Thieves = { "Pickpocket", "Breaker", "Brute", "Shadow", "Miner", "Glazier", "Cutter", "FakeGuard", "Mastermind" }, -- порядок карточек
 		ThievesDiamonds = 10, -- баланс (этап 9, S1): все карточки воров (и достижение Caught Them All)
 		ExhibitsDiamonds = 10, -- баланс (этап 9, S1): все экспонаты и Мона Лиза
 		MonaLisa = "MonaLisa", -- ключ карточки Моны Лизы (последняя в списке экспонатов)
@@ -1152,6 +1153,38 @@ local Config = {
 			WalkSpeed = 11, -- спокойный шаг охранника (до кражи)
 			WatchRadius = 30, -- крадёт, только когда ни один охранник ближе этого его не видит
 		},
+		Mastermind = { -- Босс-ночь (этап 9, S11, решение 114): каждая 10-я ночь с 2 помощниками
+			Title = "MASTERMIND",
+			FromNight = 10,
+			Weight = 0, -- обычной волной не приходит (спавнит Boss Night)
+			SpeedMul = 1.1,
+			EscapeSpeedMul = 1.25, -- убегает с добычей быстрее обычного вора
+			Door = true,
+			NoTackle = true, -- арест только после оглушения: сначала шокер (или решётки), потом наручники
+			IsBoss = true,
+			Color = Color3.fromHex("1E182A"),
+		},
+	},
+
+	Boss = { -- босс-ночь (этап 9, S11, решение 114): каждая 10-я ночь
+		EveryNights = 10, -- в 10-ю, 20-ю, 30-ю… ночь
+		BannerText = "BOSS NIGHT",
+		BannerDelay = 3.5, -- через столько секунд после начала ночи
+		PlanTitle = "Mastermind", -- строка в итоге ночи «Thieves used: …»
+		Helpers = 2, -- сколько помощников приходит вместе с боссом
+		HelperDelay = 0.6, -- задержка между появлением босса и помощников
+		Scale = 1.08,
+		Width = 1.05,
+		CameraDisableInterval = 25, -- раз в столько секунд выключает одну камеру
+		CameraDisableFirstDelay = 6, -- первое выключение по пути
+		CameraDisableSeconds = 10, -- на столько секунд выключается камера
+		StunSeconds = 8, -- шокер оглушает босса на столько секунд
+		SuitColor = Color3.fromHex("1E182A"),
+		CapeColor = Color3.fromHex("15111E"),
+		CapeLining = Color3.fromHex("8A1C2E"),
+		AccentColor = Color3.fromHex("D4A93A"),
+		RewardDiamonds = 2, -- награда всей команде за поимку босса
+		RewardXp = 100, -- опыт всей команде за поимку босса
 	},
 
 	-- Планы воров (блок 3): с Waves.PlansFromNight у каждой волны маленький план. Порядок — для выбора.
