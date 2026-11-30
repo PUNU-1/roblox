@@ -54,7 +54,8 @@ local function give(player: Player, shown: boolean)
 		ProgressService.addXp(player, chest.xp)
 	end
 	if chest.diamonds > 0 then
-		ProfileStore.addDiamonds(player, chest.diamonds)
+		local source = if chest.gold then Config.Analytics.Sources.GoldChest else Config.Analytics.Sources.Chest
+		ProfileStore.addDiamonds(player, chest.diamonds, source)
 	end
 	if shown and player.Parent then
 		resultRemote:FireClient(player, chest.diamonds, chest.gold, shownXp)

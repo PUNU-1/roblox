@@ -30,6 +30,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local AnalyticsService = require(script.Parent:WaitForChild("AnalyticsService"))
 local Retry = require(script.Parent:WaitForChild("Retry"))
 
 local Settings = Config.Diamonds
@@ -401,6 +402,44 @@ end
 
 local grantInviterReward: (inviterId: number, inviteeUserId: number) -> ()
 
+local function hasPaidClass(owned: { [string]: boolean }): boolean
+	for name, value in owned do
+		if value == true and GameState.classPrice(name) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function logProgressDiamonds(player: Player, events: Progress.Events, endingBalance: number)
+	if events.diamonds <= 0 then
+		return
+	end
+	local sources = Config.Analytics.Sources
+	local txType = Enum.AnalyticsEconomyTransactionType.Gameplay.Name
+	local levelDiamonds = #events.levels * Config.Progress.LevelDiamonds + #events.ranks * Config.Progress.RankDiamonds
+	if levelDiamonds > 0 then
+		AnalyticsService.economySource(player, levelDiamonds, endingBalance, txType, sources.LevelUp)
+	end
+	local questDiamonds = 0
+	for _, q in events.quests do
+		questDiamonds += q.r
+	end
+	if questDiamonds > 0 then
+		AnalyticsService.economySource(player, questDiamonds, endingBalance, txType, sources.DailyQuest)
+	end
+	if events.weeklyDone and events.weeklyDone.r > 0 then
+		AnalyticsService.economySource(player, events.weeklyDone.r, endingBalance, txType, sources.WeeklyQuest)
+	end
+	local collectionDiamonds = 0
+	for _, name in events.collections do
+		collectionDiamonds += if name == "thieves" then Config.Collection.ThievesDiamonds else Config.Collection.ExhibitsDiamonds
+	end
+	if collectionDiamonds > 0 then
+		AnalyticsService.economySource(player, collectionDiamonds, endingBalance, txType, sources.Collection)
+	end
+end
+
 -- Один UpdateAsync: прибавляет ещё не записанные алмазы (pending), применяет ещё не записанный прогресс
 -- (pendingProgress — уровни и задания с их алмазами, новый день заданий) и, если надо, что-то меняет (change).
 -- В DataStore ещё ничего нет — это новый игрок: подарок новичку (и бонус по приглашению). После удачи кэш берётся
@@ -412,21 +451,27 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 	local today = GameState.dayNumber(nowTime)
 	local week = GameState.weekNumber(nowTime)
 	local created = false
+	local newbieBonus = 0
 	local inviteeBonus = 0
 	local claimedInvite = 0
 	local invitedFromThisJoin = false
+	local progressEvents: Progress.Events? = nil
+	local endingDiamonds = 0
 	local attempts = if RunService:IsStudio() then 1 else Settings.Retries -- в Studio без API ошибка сразу и навсегда
 	local ok, result = Retry.call(attempts, Settings.RetryDelay, function()
 		local store = DataStoreService:GetDataStore(Settings.Store)
 		return store:UpdateAsync(key(profile.userId), function(old: any): any
 			local data = clean(old)
 			created = old == nil
+			newbieBonus = 0
 			inviteeBonus = 0
 			claimedInvite = 0
 			invitedFromThisJoin = false
+			progressEvents = nil
 			if created then
 				-- Подарок новичку (этап 6, блок H1): только один раз — следующий UpdateAsync уже найдёт профиль
 				data.diamonds += Config.Progress.NewbieDiamonds
+				newbieBonus = Config.Progress.NewbieDiamonds
 				if profile.inviterId then
 					data.diamonds += InviteCfg.InviteeDiamonds
 					inviteeBonus = InviteCfg.InviteeDiamonds
@@ -450,12 +495,14 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 			data.diamonds = math.max(0, data.diamonds + delta)
 			local events = Progress.apply(data.progress, sent, today, profile.userId, ownedList(data.owned), week)
 			data.diamonds += events.diamonds
+			progressEvents = events
 			if change then
 				local extraInvite = change(data)
 				if typeof(extraInvite) == "number" and extraInvite > 0 then
 					claimedInvite += extraInvite
 				end
 			end
+			endingDiamonds = data.diamonds
 			return pack(data)
 		end)
 	end)
@@ -479,6 +526,19 @@ local function update(profile: Profile, change: ((data: Data) -> number?)?): (bo
 	profile.redeemedCodes = data.redeemedCodes
 	profile.receiptIds = data.receiptIds
 	profile.status = Status.Ready
+	local sources = Config.Analytics.Sources
+	if newbieBonus > 0 then
+		AnalyticsService.economySource(profile.player, newbieBonus, endingDiamonds, Enum.AnalyticsEconomyTransactionType.Onboarding.Name, sources.NewbieGift)
+	end
+	if inviteeBonus > 0 then
+		AnalyticsService.economySource(profile.player, inviteeBonus, endingDiamonds, Enum.AnalyticsEconomyTransactionType.Onboarding.Name, sources.InviteBonus)
+	end
+	if claimedInvite > 0 then
+		AnalyticsService.economySource(profile.player, claimedInvite, endingDiamonds, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, sources.InviteReward)
+	end
+	if progressEvents then
+		logProgressDiamonds(profile.player, progressEvents, endingDiamonds)
+	end
 	for _, listener in savedListeners do
 		task.spawn(listener, profile.player, Progress.copy(data.progress), created, inviteeBonus, claimedInvite)
 	end
@@ -744,7 +804,7 @@ function ProfileStore.diamonds(player: Player): number
 end
 
 -- Начислить алмазы (итог ночи). Игрок видит их сразу, запись в DataStore — тут же, в фоне.
-function ProfileStore.addDiamonds(player: Player, amount: number)
+function ProfileStore.addDiamonds(player: Player, amount: number, itemSku: string?, transactionType: string?)
 	local profile = profiles[player]
 	local value = math.floor(tonumber(amount) or 0)
 	if not profile or value <= 0 then
@@ -756,6 +816,13 @@ function ProfileStore.addDiamonds(player: Player, amount: number)
 		task.spawn(sync, player, profile)
 	end
 	publish(player, profile)
+	AnalyticsService.economySource(
+		player,
+		value,
+		profile.diamonds,
+		transactionType or Enum.AnalyticsEconomyTransactionType.Gameplay.Name,
+		itemSku or Config.Analytics.Sources.Night
+	)
 end
 
 -- Купить класс за алмазы. Цена и «уже куплен» проверяются по сохранённым данным внутри UpdateAsync.
@@ -786,7 +853,9 @@ function ProfileStore.buyClass(player: Player, role: any): (boolean, string)
 
 	lock(profile)
 	local outcome = "error"
+	local hadPaidBefore = false
 	local ok = update(profile, function(data: Data)
+		hadPaidBefore = hasPaidClass(data.owned)
 		if data.owned[role] then
 			outcome = "owned"
 			return
@@ -807,6 +876,10 @@ function ProfileStore.buyClass(player: Player, role: any): (boolean, string)
 		return false, title .. " is already yours"
 	elseif outcome == "poor" then
 		return false, ("You need %d more 💎"):format(math.max(1, price - profile.diamonds))
+	end
+	AnalyticsService.economySink(player, price, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Shop.Name, Config.Analytics.Sinks.ClassPrefix .. role)
+	if not hadPaidBefore then
+		AnalyticsService.funnelStep(player, Config.Analytics.Funnel.BoughtFirstClass)
 	end
 	return true, title .. " unlocked!"
 end
@@ -851,6 +924,7 @@ function ProfileStore.buySkin(player: Player, category: any, skinId: any): (bool
 		profile.ownedSkins[category][skinId] = true
 		profile.equippedSkins[category] = skinId
 		publish(player, profile)
+		AnalyticsService.economySink(player, price, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Shop.Name, ("%s%s_%s"):format(Config.Analytics.Sinks.SkinPrefix, category, skinId))
 		return true, title .. " unlocked! (not saved in Studio)"
 	end
 	if profile.status ~= Status.Ready then
@@ -885,6 +959,7 @@ function ProfileStore.buySkin(player: Player, category: any, skinId: any): (bool
 	elseif outcome == "poor" then
 		return false, ("You need %d more 💎"):format(math.max(1, price - profile.diamonds))
 	end
+	AnalyticsService.economySink(player, price, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Shop.Name, ("%s%s_%s"):format(Config.Analytics.Sinks.SkinPrefix, category, skinId))
 	return true, title .. " unlocked!"
 end
 
@@ -963,6 +1038,7 @@ function ProfileStore.claimGift(player: Player): (boolean, number, number, strin
 		profile.giftStreak = streak
 		profile.diamonds += reward
 		publish(player, profile)
+		AnalyticsService.economySource(player, reward, profile.diamonds, Enum.AnalyticsEconomyTransactionType.TimedReward.Name, Config.Analytics.Sources.DailyGift)
 		return true, reward, streak, ("Day %d: +%d 💎 (not saved in Studio)"):format(streak, reward)
 	end
 	if profile.status ~= Status.Ready then
@@ -996,6 +1072,7 @@ function ProfileStore.claimGift(player: Player): (boolean, number, number, strin
 	elseif outcome ~= "gift" then
 		return false, 0, profile.giftStreak, "Come back tomorrow for the next gift"
 	end
+	AnalyticsService.economySource(player, reward, profile.diamonds, Enum.AnalyticsEconomyTransactionType.TimedReward.Name, Config.Analytics.Sources.DailyGift)
 	return true, reward, day, ("Day %d: +%d 💎"):format(day, reward)
 end
 
@@ -1062,6 +1139,7 @@ function ProfileStore.redeemCode(player: Player, rawCode: string): (boolean, num
 		profile.redeemedCodes[canonical] = true
 		profile.diamonds += reward
 		publish(player, profile)
+		AnalyticsService.economySource(player, reward, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, Config.Analytics.Sources.CodePrefix .. canonical)
 		return true, reward, ("+%d 💎!"):format(reward)
 	end
 	if profile.status ~= Status.Ready then
@@ -1090,6 +1168,7 @@ function ProfileStore.redeemCode(player: Player, rawCode: string): (boolean, num
 	elseif outcome == "used" then
 		return false, 0, "ALREADY USED"
 	end
+	AnalyticsService.economySource(player, reward, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, Config.Analytics.Sources.CodePrefix .. canonical)
 	return true, reward, ("+%d 💎!"):format(reward)
 end
 
@@ -1189,6 +1268,7 @@ function ProfileStore.addProgress(player: Player, delta: Progress.Delta): Progre
 		local events = Progress.apply(profile.progress, delta, today, profile.userId, ownedList(profile.owned), week)
 		profile.diamonds += events.diamonds
 		publish(player, profile)
+		logProgressDiamonds(player, events, profile.diamonds)
 		return events
 	end
 	Progress.merge(profile.pendingProgress, delta)
@@ -1295,6 +1375,7 @@ function ProfileStore.prestige(player: Player): (boolean, number, number, string
 		profile.progress.levelPaid = 1
 		profile.diamonds += cfg.DiamondsPerStar
 		publish(player, profile)
+		AnalyticsService.economySource(player, cfg.DiamondsPerStar, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, Config.Analytics.Sources.Prestige)
 		return true, nextStar, cfg.DiamondsPerStar, ("PRESTIGE P%d! +%d 💎 (not saved in Studio)"):format(nextStar, cfg.DiamondsPerStar)
 	end
 	if profile.status ~= Status.Ready then
@@ -1341,6 +1422,7 @@ function ProfileStore.prestige(player: Player): (boolean, number, number, string
 	elseif outcome == "low" then
 		return false, newPrestige, 0, ("REACH LEVEL %d FIRST"):format(cfg.Level)
 	end
+	AnalyticsService.economySource(player, reward, profile.diamonds, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, Config.Analytics.Sources.Prestige)
 	return true, newPrestige, reward, ("PRESTIGE P%d! +%d 💎"):format(newPrestige, reward)
 end
 
@@ -1442,6 +1524,7 @@ function ProfileStore.processReceipt(receiptInfo: { [string]: any }): Enum.Produ
 		if table.find(profile.receiptIds, purchaseId) then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
+		local hadPaidBefore = hasPaidClass(profile.owned)
 		if product.kind == "Diamonds" then
 			profile.diamonds += product.amount
 		elseif product.kind == "Class" then
@@ -1449,6 +1532,11 @@ function ProfileStore.processReceipt(receiptInfo: { [string]: any }): Enum.Produ
 		end
 		appendReceiptId(profile.receiptIds, purchaseId)
 		publish(player, profile)
+		if product.kind == "Diamonds" then
+			AnalyticsService.economySource(player, product.amount, profile.diamonds, Enum.AnalyticsEconomyTransactionType.IAP.Name, Config.Analytics.Sources.RobuxPrefix .. product.id)
+		elseif product.kind == "Class" and not hadPaidBefore then
+			AnalyticsService.funnelStep(player, Config.Analytics.Funnel.BoughtFirstClass)
+		end
 		if player.Parent then
 			Remotes.get(Remotes.Names.StoreResult):FireClient(player, true, product.kind, product.id, robuxSuccessMessage(product))
 		end
@@ -1457,8 +1545,10 @@ function ProfileStore.processReceipt(receiptInfo: { [string]: any }): Enum.Produ
 
 	lock(profile)
 	local alreadyGranted = false
+	local hadPaidBefore = false
 	local ok, err = update(profile, function(data: Data)
 		alreadyGranted = false
+		hadPaidBefore = hasPaidClass(data.owned)
 		if table.find(data.receiptIds, purchaseId) then
 			alreadyGranted = true
 			return
@@ -1478,6 +1568,13 @@ function ProfileStore.processReceipt(receiptInfo: { [string]: any }): Enum.Produ
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
+	if not alreadyGranted then
+		if product.kind == "Diamonds" then
+			AnalyticsService.economySource(player, product.amount, profile.diamonds, Enum.AnalyticsEconomyTransactionType.IAP.Name, Config.Analytics.Sources.RobuxPrefix .. product.id)
+		elseif product.kind == "Class" and not hadPaidBefore then
+			AnalyticsService.funnelStep(player, Config.Analytics.Funnel.BoughtFirstClass)
+		end
+	end
 	if not alreadyGranted and player.Parent then
 		Remotes.get(Remotes.Names.StoreResult):FireClient(player, true, product.kind, product.id, robuxSuccessMessage(product))
 	end

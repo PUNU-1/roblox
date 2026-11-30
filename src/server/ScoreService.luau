@@ -144,7 +144,7 @@ function ScoreService.addCatch(player: Player, kind: any, golden: boolean?, mult
 	if golden and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
 		local diamondBonus = goldenCfg.DiamondReward
 		if diamondBonus > 0 then
-			ProfileStore.addDiamonds(player, diamondBonus)
+			ProfileStore.addDiamonds(player, diamondBonus, Config.Analytics.Sources.GoldenThief)
 			goldenDiamondsByUser[player.UserId] = (goldenDiamondsByUser[player.UserId] or 0) + diamondBonus
 		end
 	end
@@ -159,7 +159,7 @@ function ScoreService.addBossReward(participants: { Player })
 	for _, player in participants do
 		if player.Parent and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
 			if diamonds > 0 then
-				ProfileStore.addDiamonds(player, diamonds)
+				ProfileStore.addDiamonds(player, diamonds, Config.Analytics.Sources.BossMastermind)
 				bossDiamondsByUser[player.UserId] = (bossDiamondsByUser[player.UserId] or 0) + diamonds
 			end
 			ProgressService.bossCaught(player)
@@ -223,7 +223,7 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 				end
 			end
 			if award > 0 then
-				ProfileStore.addDiamonds(player, award)
+				ProfileStore.addDiamonds(player, award, Config.Analytics.Sources.Night)
 			end
 			ProgressService.nightEnded(player, survived, raided == true)
 		end
