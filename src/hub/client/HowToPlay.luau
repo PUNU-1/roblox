@@ -31,8 +31,8 @@ local HowToPlay = {}
 type Element = { icon: string?, over: string?, text: string?, color: Color3?, class: string? }
 type Page = { title: string, text: string, scene: { Element } }
 
-local tackleKey = if touchOnly then "Tap TACKLE" else "Press F"
-local cuffKey = if touchOnly then "tap CUFF" else "tap F"
+local tackleKey = if touchOnly then "Tap PUSH" else "Press F"
+local cuffKey = if touchOnly then "tap ARREST" else "press F again"
 local vanKey = if touchOnly then "tap Enter van" else "press F at a van"
 local PAGES: { Page } = {
 	{
@@ -47,7 +47,7 @@ local PAGES: { Page } = {
 	},
 	{
 		title = "NIGHT",
-		text = "Thieves come through the doors. " .. tackleKey .. " near a thief to tackle him, then " .. cuffKey .. " 3 times to cuff. Stun the Brute with the taser first. Guns work only in a raid.",
+		text = "Thieves come through the doors. " .. tackleKey .. " near a thief to knock him down, then " .. cuffKey .. " to arrest. Push the Brute only from behind — or stun him with the taser. Guns work only in a raid.",
 		scene = { { icon = "Moon" }, { icon = "Thief" }, { icon = "KeyF" } },
 	},
 	{

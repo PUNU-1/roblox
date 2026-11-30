@@ -1,8 +1,10 @@
--- Поимка на экране (блок R, решение 116): подкат и наручники.
---  • Каждые 0,05 сек ищем цель: лежащий вор ближе Catch.CuffRange (подкат, шокер; сдавшийся или оглушённый грабитель) —
---    CUFF; иначе вор ближе Catch.TackleRange, которого видно (не за стеной), — TACKLE. Вор перед глазами важнее.
---  • Компьютер: F (коротко) и ЛКМ, когда в руках ничего; геймпад — X. Над целью подсказка «F TACKLE» / «F CUFF 1/3».
---  • Телефон: умная кнопка TACKLE / CUFF (Mobile.setCatchAction, SmartButton.client).
+-- Поимка на экране (блок R, решение 116; этап 10, решение 121): толчок и арест одним нажатием.
+--  • Каждые 0,05 сек ищем цель: лежащий вор ближе Catch.CuffRange (толчок, шокер; сдавшийся или оглушённый грабитель) —
+--    ARREST; иначе вор ближе Catch.TackleRange, которого видно (не за стеной), — PUSH. Вор перед глазами важнее.
+--  • Компьютер: F и ЛКМ; геймпад — X. ЛКМ с оружием в руках: лежащего рядом — арест (а не выстрел), стоящего —
+--    толчок, если огнестрел сейчас не стреляет (вне налёта). Над целью подсказка «F PUSH» / «F ARREST».
+--  • Громила и босс: толкнуть только сзади (Catch.BehindArc) или когда несёт добычу — спереди подсказка GET BEHIND!
+--  • Телефон: умная кнопка PUSH / ARREST (Mobile.setCatchAction, SmartButton.client).
 --  • Подкат: свой персонаж делает рывок к вору (LinearVelocity на Catch.TackleLungeSeconds), руки и вид — Weapons.client
 --    и Guards.client по локальному атрибуту TackleLocalAt. Попал ли — решает сервер (CatchService).
 --  • Переодетого Фальшивого охранника не предлагаем: у него кнопка Check ID, как у настоящих (иначе выдали бы его).
@@ -90,7 +92,29 @@ local function isCuffable(model: Model): boolean
 		return model:GetAttribute(ARRESTABLE) == true
 	end
 	local anim = model:GetAttribute(GameState.NpcAttr.AnimState)
-	return anim == Anim.Tackled or anim == Anim.Stunned
+	return anim == Anim.Tackled or anim == Anim.Stunned or anim == Anim.Surrender
+end
+
+-- Громила и босс (решение 121): толкнуть можно со спины (дуга Catch.BehindArc) или когда несёт добычу.
+local function pushableFromHere(model: Model, myPosition: Vector3): boolean
+	local info = (Config.ThiefTypes :: any)[model:GetAttribute(ThiefAttr.Kind)]
+	if not (info and info.NoTackle) then
+		return true
+	end
+	if model:GetAttribute(GameState.NpcAttr.AnimState) == Anim.Carry then
+		return true
+	end
+	local root = rootOf(model)
+	if not root then
+		return false
+	end
+	local look = root.CFrame.LookVector
+	local toMe = myPosition - root.Position
+	local flatLook, flatTo = Vector3.new(look.X, 0, look.Z), Vector3.new(toMe.X, 0, toMe.Z)
+	if flatLook.Magnitude < 0.01 or flatTo.Magnitude < 0.01 then
+		return false
+	end
+	return flatLook.Unit:Dot(flatTo.Unit) <= -math.cos(math.rad(Catch.BehindArc / 2))
 end
 
 local function isTackleable(model: Model): boolean
@@ -101,10 +125,12 @@ local function isTackleable(model: Model): boolean
 	if typeof(anim) == "string" and NO_TACKLE[anim] then
 		return false
 	end
-	-- Громилу подкатом не свалить: с шокером в руках кнопка остаётся TASER
-	local info = (Config.ThiefTypes :: any)[model:GetAttribute(ThiefAttr.Kind)]
-	if info and info.NoTackle and equipped() == "Taser" then
-		return false
+	-- Громилу спереди не свалить: с шокером в руках кнопка остаётся TASER
+	if equipped() == "Taser" then
+		local root = rootOf(localPlayer.Character)
+		if root and not pushableFromHere(model, root.Position) then
+			return false
+		end
 	end
 	return true
 end
@@ -135,8 +161,10 @@ local function throughSmoke(from: Vector3, to: Vector3): boolean
 	return false
 end
 
+-- Луч — к корню вора (HumanoidRootPart позы не двигают): у лежащего торс у самого пола, и луч к нему упирался в пол —
+-- оглушённого шокером нельзя было арестовать (этап 10, решение 121).
 local function visible(from: Vector3, model: Model, thieves: Instance): boolean
-	local body = model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")
+	local body = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso")
 	if not (body and body:IsA("BasePart")) then
 		return false
 	end
@@ -321,12 +349,25 @@ local function setBound(on: boolean)
 	end
 end
 
--- ЛКМ, когда в руках ничего (с оружием мышь стреляет — Weapons.client)
+-- ЛКМ толкает или арестует (решение 121), если сейчас это важнее выстрела: в руках ничего; лежащий вор рядом;
+-- огнестрел вне налёта (он всё равно не стреляет). Шокер по стоящему вору и аптечка — как раньше (Weapons.client).
+local FIREARMS = { Pistol = true, Rifle = true, Shotgun = true }
+local function mouseClaims(target: Target?): boolean
+	if not target then
+		return false
+	end
+	local kind = equipped()
+	if kind == "" or target.mode == "Cuff" then
+		return true
+	end
+	return FIREARMS[kind] == true and GameState.get(GameState.Attr.Raid) ~= true
+end
+
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 		return
 	end
-	if equipped() == "" and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+	if mouseClaims(current) and (equipped() ~= "" or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter) then
 		press()
 	end
 end)
@@ -385,8 +426,20 @@ hintLabel.Parent = hintFrame
 hint.Parent = localPlayer:WaitForChild("PlayerGui")
 
 local function cuffText(model: Model): string
+	if Catch.CuffTaps <= 1 then
+		return "ARREST"
+	end
 	local taps = tonumber(model:GetAttribute(ThiefAttr.CuffTaps)) or 0
-	return ("CUFF %d/%d"):format(math.clamp(taps, 0, Catch.CuffTaps), Catch.CuffTaps)
+	return ("ARREST %d/%d"):format(math.clamp(taps, 0, Catch.CuffTaps), Catch.CuffTaps)
+end
+
+-- Подпись толчка: Громиле спереди — «зайди сзади» (нажать всё равно можно: он оттолкнёт)
+local function pushText(model: Model): (string, boolean)
+	local root = rootOf(localPlayer.Character)
+	if root and not pushableFromHere(model, root.Position) then
+		return "GET BEHIND!", false
+	end
+	return "PUSH", true
 end
 
 ---------------------------------------------------------------- умная кнопка телефона
@@ -397,7 +450,7 @@ Mobile.setCatchAction(function(): Mobile.Action?
 		return nil
 	end
 	return {
-		label = if target.mode == "Tackle" then "TACKLE" else cuffText(target.model),
+		label = if target.mode == "Tackle" then (pushText(target.model)) else cuffText(target.model),
 		icon = "Thief",
 		press = function()
 			press()
@@ -414,6 +467,10 @@ RunService.Heartbeat:Connect(function()
 	if clock >= nextPick then
 		nextPick = clock + 0.05
 		current = pickTarget()
+		local claim = if mouseClaims(current) then true else nil
+		if localPlayer:GetAttribute(PlayerAttr.CatchClaimLocal) ~= claim then
+			localPlayer:SetAttribute(PlayerAttr.CatchClaimLocal, claim)
+		end
 	end
 	local target = current
 	if target and not target.model.Parent then
@@ -426,8 +483,9 @@ RunService.Heartbeat:Connect(function()
 		hint.Enabled = true
 		keyBox.Text = if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then "X" else "F"
 		if target.mode == "Tackle" then
-			hintLabel.Text = "TACKLE"
-			hintLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+			local text, ok = pushText(target.model)
+			hintLabel.Text = text
+			hintLabel.TextColor3 = if ok then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 150, 60)
 		else
 			hintLabel.Text = cuffText(target.model)
 			hintLabel.TextColor3 = Color3.fromRGB(255, 214, 64)

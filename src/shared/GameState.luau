@@ -169,7 +169,7 @@ GameState.ThiefAnim = {
 	Surrender = "Surrender", -- сдался: руки вверх
 	Knockout = "Knockout", -- «убит»: упал на спину со звёздочками
 	-- блок R: поимка
-	Tackled = "Tackled", -- сбит подкатом: лежит лицом вниз и барахтается, его заковывают 3 нажатиями
+	Tackled = "Tackled", -- сбит толчком: лежит лицом вниз и барахтается, его арестовывают одним нажатием (решение 121)
 	Hide = "Hide", -- блок R3: прячется за укрытием, присев, выглядывает
 	Startled = "Startled", -- блок R3: фонарик в лицо — вздрогнул и замер
 }
@@ -484,6 +484,7 @@ GameState.PlayerAttr = {
 	TackleAt = "TackleAt", -- number, время сервера, когда охранник сделал подкат (поза у других — Guards.client)
 	StumbleUntil = "StumbleUntil", -- number, промах или Громила оттолкнул: охранник спотыкается до этого времени
 	TackleLocalAt = "TackleLocalAt", -- number, ТОЛЬКО НА КЛИЕНТЕ: свой подкат (руки и вид — Weapons.client, Guards.client)
+	CatchClaimLocal = "CatchClaimLocal", -- boolean?, ТОЛЬКО НА КЛИЕНТЕ: ЛКМ сейчас толкает или арестует (Catch.client), а не стреляет (Weapons.client)
 	HitStopUntil = "HitStopUntil", -- number, ТОЛЬКО НА КЛИЕНТЕ: стоп-кадр после попавшего подката (NpcAnimator, блок R4)
 }
 

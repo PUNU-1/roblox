@@ -707,6 +707,7 @@ local Config = {
 			{ Word = "arrest", Icon = "Thief" },
 			{ Word = "tackle", Icon = "Thief" },
 			{ Word = "cuff", Icon = "Thief" },
+			{ Word = "push", Icon = "Thief" },
 			{ Word = "catch", Icon = "Thief" },
 			{ Word = "check", Icon = "Eye" },
 			{ Word = "revive", Icon = "Medkit" },
@@ -1070,7 +1071,7 @@ local Config = {
 			SpeedMul = 0.8, -- баланс: медленнее обычного вора
 			Door = true,
 			NoFlee = true, -- не убегает от охраны
-			NoTackle = true, -- блок R: подкат отталкивает, пока не оглушён шокером
+			NoTackle = true, -- решение 121: толкнуть только сзади (Catch.BehindArc) или когда несёт добычу; иначе отталкивает
 			WalkAnim = "Stomp", -- тяжёлая походка (и когда бежит)
 			RunAnim = "Stomp",
 			Scale = 1.18, -- крупнее обычного вора
@@ -1169,7 +1170,7 @@ local Config = {
 			SpeedMul = 1.1,
 			EscapeSpeedMul = 1.25, -- убегает с добычей быстрее обычного вора
 			Door = true,
-			NoTackle = true, -- арест только после оглушения: сначала шокер (или решётки), потом наручники
+			NoTackle = true, -- как Громила: толкнуть только сзади или с добычей, иначе сначала шокер (или решётки)
 			IsBoss = true,
 			Color = Color3.fromHex("1E182A"),
 		},
@@ -1433,8 +1434,9 @@ local Config = {
 		MaxDistance = 8, -- дальше кнопка Check ID пропадает, удержание сбрасывается
 		ServerDistanceSlack = 3, -- запас на задержку сети при проверке на сервере
 		HandcuffsOffset = Vector3.new(0.4, -0.2, 0.25), -- от левой кисти вора: между руками в позе ареста
-		-- Блок R (решение 116): подкат одним нажатием (F, ЛКМ без оружия, на телефоне TACKLE), потом 3 нажатия наручников
-		TackleRange = 9, -- баланс: вор ближе этого (и виден) — можно сделать подкат
+		-- Решение 121 (этап 10): нажатие на стоящего вора — толчок (PUSH), на лежащего — сразу арест (ARREST).
+		-- F, ЛКМ (с оружием в руках ЛКМ арестует лежащего рядом), на телефоне умная кнопка.
+		TackleRange = 9, -- баланс: вор ближе этого (и виден) — можно толкнуть
 		TackleCooldown = 1.5, -- баланс: подкат не чаще
 		TackleLungeSeconds = 0.2, -- рывок-подкат своего персонажа (делает клиент)
 		TackleLungeSpeed = 45, -- скорость рывка, не больше
@@ -1445,9 +1447,10 @@ local Config = {
 		MissStumble = 0.8, -- баланс: промах — охранник спотыкается на столько секунд
 		StumbleSpeed = 4, -- пока спотыкается, идёт так медленно
 		BounceSpeed = 28, -- Громила оттолкнул подкат: охранника отбрасывает назад с такой скоростью (клиент)
-		CuffTaps = 3, -- баланс: сколько раз нажать «наручники»
-		CuffWindow = 2.5, -- баланс: за сколько секунд от первого нажатия
-		CuffRange = 8, -- «наручники» — к лежащему вору ближе этого
+		CuffTaps = 1, -- решение 121: арест лежащего одним нажатием
+		CuffWindow = 2.5, -- (если CuffTaps больше 1) за сколько секунд от первого нажатия
+		CuffRange = 10, -- арест — к лежащему вору ближе этого
+		BehindArc = 120, -- решение 121: Громилу и босса можно толкнуть, если охранник в этой дуге за его спиной (градусы)
 		MaxTapsPerSecond = 12, -- сервер: нажатия чаще — не считаются
 		CuffActionSeconds = 0.35, -- одно нажатие: поза «наручники» у себя и у других (Action = "Arrest")
 		InFrontWeight = 4, -- выбор цели на клиенте: вор перед глазами важнее ближнего сбоку
@@ -2118,8 +2121,8 @@ local Config = {
 				Steps = ({
 					{ Text = "Thieves come through the doors!", Icon = "Thief", Done = "ThiefSeen" },
 					{
-						Text = "Run to the thief, press F to tackle, then tap F 3 times to cuff him",
-						TouchText = "Run to the thief, tap TACKLE, then tap CUFF 3 times",
+						Text = "F — push the thief, F again — arrest",
+						TouchText = "PUSH the thief, then ARREST",
 						Icon = "KeyF",
 						Target = "FirstThief",
 						Done = "Arrested",

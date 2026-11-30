@@ -1212,7 +1212,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 and onShift() and equipped() ~= "" then
+	-- Лежащий вор рядом (или огнестрел вне налёта у вора) — ЛКМ толкает / арестует (Catch.client), а не стреляет
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and onShift() and equipped() ~= ""
+		and localPlayer:GetAttribute(PlayerAttr.CatchClaimLocal) ~= true
+	then
 		triggerHeld = true
 	end
 end)

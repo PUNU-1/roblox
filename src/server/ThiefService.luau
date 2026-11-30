@@ -1701,11 +1701,23 @@ function ThiefService.stun(model: Model, seconds: number): boolean
 	return true
 end
 
--- Подкат охранника (блок R). "hit" — вор упал и лежит Catch.DownSeconds (его можно заковать), что нёс — роняет;
--- "bounce" — Громила оттолкнул (сначала шокер); "dodge" — только что вскочил и увернулся; "none" — нельзя
--- (арестован, сбежал, под полом, на крыше, уже лежит, переодет охранником).
--- Шахтёра, вылезающего из дыры, и Стекольщика на верёвке подкат стаскивает на пол.
-function ThiefService.tackle(model: Model): string
+-- Охранник за спиной вора: в дуге Catch.BehindArc градусов позади него (решение 121).
+local function guardBehind(thief: Thief, guardPosition: Vector3): boolean
+	local look = thief.root.CFrame.LookVector
+	local toGuard = guardPosition - thief.root.Position
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	local flatTo = Vector3.new(toGuard.X, 0, toGuard.Z)
+	if flatLook.Magnitude < 0.01 or flatTo.Magnitude < 0.01 then
+		return false
+	end
+	return flatLook.Unit:Dot(flatTo.Unit) <= -math.cos(math.rad(Config.Catch.BehindArc / 2))
+end
+
+-- Толчок охранника (блок R, решение 121). "hit" — вор упал и лежит Catch.DownSeconds (его можно арестовать), что нёс —
+-- роняет; "bounce" — Громила или босс оттолкнул (толкать только сзади или когда несёт добычу, иначе сначала шокер);
+-- "dodge" — только что вскочил и увернулся; "none" — нельзя (арестован, сбежал, под полом, на крыше, уже лежит,
+-- переодет охранником). Шахтёра, вылезающего из дыры, и Стекольщика на верёвке толчок стаскивает на пол.
+function ThiefService.tackle(model: Model, guardPosition: Vector3?): string
 	local thief = thieves[model]
 	if not thief then
 		return "none"
@@ -1717,7 +1729,10 @@ function ThiefService.tackle(model: Model): string
 		return "none"
 	end
 	if thief.info.NoTackle then
-		return "bounce"
+		local carrying = ExhibitService.getCarried(model) ~= nil
+		if not carrying and not (guardPosition and guardBehind(thief, guardPosition)) then
+			return "bounce"
+		end
 	end
 	if now() < thief.immuneUntil then
 		return "dodge"
@@ -1782,7 +1797,7 @@ function ThiefService.corner(model: Model)
 	end
 	clearCuff(thief)
 	syncAnim(thief)
-	bannerRemote:FireAllClients("THIEF CORNERED — CUFF HIM!", "info")
+	bannerRemote:FireAllClients("THIEF CORNERED — ARREST HIM!", "info")
 end
 
 ---------------------------------------------------------------- ночь

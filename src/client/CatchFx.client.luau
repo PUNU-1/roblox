@@ -272,7 +272,7 @@ Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target, 
 		CameraShake.shake(Catch.HitShake, 0.2)
 	elseif kind == "Bounce" then
 		local isBoss = typeof(target) == "Instance" and target:GetAttribute(GameState.ThiefAttr.Kind) == "Mastermind"
-		showHint(if isBoss then "MASTERMIND! STUN HIM WITH THE TASER FIRST" else "TOO STRONG! STUN HIM WITH THE TASER FIRST")
+		showHint(if isBoss then "MASTERMIND! PUSH FROM BEHIND OR USE THE TASER" else "TOO STRONG! PUSH FROM BEHIND OR USE THE TASER")
 		CameraShake.shake(Catch.HitShake * 0.7, 0.2)
 	elseif kind == "Arrest" then
 		showStamp(if typeof(value) == "number" then value else 1)

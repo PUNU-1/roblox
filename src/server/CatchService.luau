@@ -1,10 +1,11 @@
--- Поимка (блок R, решение 116): подкат и наручники вместо удержания F.
---  • Подкат: вор ближе Catch.TackleRange и виден — охранник жмёт F (ЛКМ без оружия, на телефоне TACKLE).
+-- Поимка (блок R, решение 116; этап 10, решение 121): толчок и арест одним нажатием.
+--  • Толчок (Tackle): вор ближе Catch.TackleRange и виден — охранник жмёт F (ЛКМ, на телефоне PUSH).
 --    Клиент сам делает рывок своим персонажем и шлёт Remote Catch("Tackle", вор). Сервер проверяет фазу, роль,
 --    перезарядку, расстояние (с запасом на сеть) и видимость. Попал — вор лежит Catch.DownSeconds;
---    промах (вор уже дальше или увернулся) — охранник спотыкается; Громилу без шокера не свалить — отталкивает.
---  • Наручники: пока вор лежит (подкат или шокер) или грабитель сдался / оглушён — Catch("Cuff", вор)
---    Catch.CuffTaps раза за Catch.CuffWindow секунд (нажатия от всех охранников вместе). Не чаще MaxTapsPerSecond.
+--    промах (вор уже дальше или увернулся) — охранник спотыкается; Громилу и босса спереди и сбоку не свалить —
+--    отталкивает (толкать сзади, в дуге Catch.BehindArc, или когда несёт добычу; иначе сначала шокер).
+--  • Арест: пока вор лежит (толчок или шокер) или грабитель сдался / оглушён — Catch("Cuff", вор), одно нажатие
+--    (Catch.CuffTaps = 1; если больше — нажатия от всех охранников за Catch.CuffWindow). Не чаще MaxTapsPerSecond.
 --  • Арест (блок R4): вор на коленях в наручниках просится (пузырь), монетки, штамп ARRESTED! у того, кто заковал;
 --    через Catch.ArrestShowSeconds его забирает полиция (сине-красная вспышка у клиентов). Экспонат — на место.
 --    Серия: следующий арест за Combo.Window секунд — DOUBLE / TRIPLE ARREST и деньги ×1,5 / ×2.
@@ -191,7 +192,7 @@ local function onTackle(player: Player, model: Model)
 	end
 	lastTackle[player] = time
 	player:SetAttribute(PlayerAttr.TackleAt, time)
-	local result = if distance <= reach and canSee(player, model) then ThiefService.tackle(model) else "miss"
+	local result = if distance <= reach and canSee(player, model) then ThiefService.tackle(model, playerRoot.Position) else "miss"
 	if result == "hit" then
 		Audio.playOnce(Sounds.TackleHit, thiefRoot, Sounds.TackleHitVolume, nil, Sounds.TackleHitSpeed)
 		fxRemote:FireClient(player, "Hit", model)
