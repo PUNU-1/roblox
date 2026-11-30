@@ -394,6 +394,7 @@ local NO_POWER_HINT = if not Theme.touchOnly()
 	then "The power is out: POWER box in the staff corridor (hold F)"
 	else "The power is out: POWER box in the staff corridor"
 local NO_STORM_HINT = "Storm interference — wait for the signal to return"
+local NO_JAM_HINT = ("Signal jammed by Mastermind — returns in %ds"):format(Config.Boss.CameraDisableSeconds)
 local noSignalHint = Theme.label({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.45),
@@ -559,6 +560,16 @@ local function cameraBroken(index: number): boolean
 	return point ~= nil and point:GetAttribute(CamAttr.Broken) == true
 end
 
+local function cameraDisabled(index: number): boolean
+	local point = cameraPoint(index)
+	local untilTime = point and point:GetAttribute(CamAttr.DisabledUntil)
+	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
+end
+
+local function cameraOffline(index: number): boolean
+	return cameraBroken(index) or cameraDisabled(index)
+end
+
 local function cameraOwned(index: number): boolean
 	local point = cameraPoint(index)
 	return point ~= nil and point:GetAttribute(CamAttr.Owned) == true
@@ -697,16 +708,18 @@ local function refreshCameraButtons()
 	for index, button in cameraButtons do
 		local available = cameraAvailable(index)
 		button.AutoButtonColor = available
-		button.Text = if not hallOpen(index) then "🔒" elseif not cameraOwned(index) then "$" elseif cameraBroken(index) then "✖" else tostring(index)
+		button.Text = if not hallOpen(index) then "🔒" elseif not cameraOwned(index) then "$" elseif cameraOffline(index) then "✖" else tostring(index)
 		button.BackgroundColor3 = if index == currentIndex then Colors.Gold elseif available then Colors.NavyLight else Colors.Dark
 		button.TextTransparency = if available or index == currentIndex then 0 else 0.4
 	end
 	refreshFloors()
 	local blackout = GameState.get(Attr.Blackout) == true
 	local storm = GameState.get(Attr.NightEvent) == "Storm"
-	noSignal.Visible = blackout or storm or cameraBroken(currentIndex)
+	local broken = cameraBroken(currentIndex)
+	local jammed = not broken and cameraDisabled(currentIndex)
+	noSignal.Visible = blackout or storm or broken or jammed
 	noSignalTitle.Text = if blackout then "NO POWER" else "NO SIGNAL"
-	noSignalHint.Text = if blackout then NO_POWER_HINT elseif storm then NO_STORM_HINT else NO_SIGNAL_HINT
+	noSignalHint.Text = if blackout then NO_POWER_HINT elseif storm then NO_STORM_HINT elseif jammed then NO_JAM_HINT else NO_SIGNAL_HINT
 	local falseAlarm = isNight() and GameState.get(Attr.NightEvent) == "FalseAlarm"
 	motionLabel.Visible = falseAlarm and not blackout and not storm
 	if falseAlarm then
@@ -720,7 +733,7 @@ local function refreshCameraButtons()
 		dot.TextTransparency = if owned then 0 else 0.5
 		dot.AutoButtonColor = cameraAvailable(index)
 		dot.Size = if index == currentIndex then UDim2.new(0, 20, 0, 20) else UDim2.new(0, 16, 0, 16)
-		dot.BackgroundColor3 = if index == currentIndex then Colors.Gold elseif cameraBroken(index) then Colors.Gray else Colors.Red
+		dot.BackgroundColor3 = if index == currentIndex then Colors.Gold elseif cameraOffline(index) then Colors.Gray else Colors.Red
 		if ring and ring:IsA("UIStroke") then
 			ring.Color = if owned then Colors.Dark else Colors.Gray
 			ring.Thickness = if owned then 1 else 2
@@ -732,7 +745,7 @@ refreshGates = function()
 	if gateButtonsFor ~= currentIndex then
 		buildGateButtons()
 	end
-	local cameraWorks = isNight() and cameraAvailable(currentIndex) and not cameraBroken(currentIndex)
+	local cameraWorks = isNight() and cameraAvailable(currentIndex) and not cameraOffline(currentIndex)
 		and GameState.get(Attr.Blackout) ~= true and GameState.get(Attr.NightEvent) ~= "Storm"
 	gatePanel.Visible = cameraWorks and #gateButtons > 0
 	local many = #gateButtons > 1

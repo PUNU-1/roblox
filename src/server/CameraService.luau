@@ -11,6 +11,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -99,6 +100,7 @@ end
 local function refreshCamera(camera: Camera)
 	local owned = isOwned(camera.point)
 	local broken = owned and camera.point:GetAttribute(Attr.Broken) == true
+	local disabled = owned and CameraService.isDisabled(camera.point)
 	if camera.fixPrompt then
 		camera.fixPrompt.Enabled = broken
 	end
@@ -108,12 +110,12 @@ local function refreshCamera(camera: Camera)
 		Purchase.setProgress(camera.prompt, camera.paid, Cameras.Price)
 	end
 	if camera.label then
-		camera.label.Text = if broken
+		camera.label.Text = if broken or disabled
 			then ("CAM %d\nNO SIGNAL"):format(camera.index)
 			elseif owned then ("CAM %d"):format(camera.index)
 			elseif camera.paid > 0 then ("CAMERA SPOT\n$%d / $%d"):format(camera.paid, Cameras.Price)
 			else ("CAMERA SPOT\nCAM %d"):format(camera.index)
-		camera.label.TextColor3 = if broken then Cameras.PlaqueBrokenColor elseif owned then Cameras.PlaqueOwnedColor else Cameras.PlaqueColor
+		camera.label.TextColor3 = if broken or disabled then Cameras.PlaqueBrokenColor elseif owned then Cameras.PlaqueOwnedColor else Cameras.PlaqueColor
 	end
 end
 
@@ -294,9 +296,15 @@ function CameraService.isBroken(point: BasePart): boolean
 	return point:GetAttribute(Attr.Broken) == true
 end
 
--- Камера работает: куплена, не сломана, её зал открыт, есть свет и нет грозы (блэкаут и гроза гасят камеры).
+function CameraService.isDisabled(point: BasePart): boolean
+	local untilTime = point:GetAttribute(Attr.DisabledUntil)
+	return typeof(untilTime) == "number" and untilTime > Workspace:GetServerTimeNow()
+end
+
+-- Камера работает: куплена, не сломана, не заглушена боссом, её зал открыт, есть свет и нет грозы.
 function CameraService.isWorking(point: BasePart): boolean
-	return isOwned(point) and not CameraService.isBroken(point) and GameState.isHallOpen(point:GetAttribute(Attr.Hall))
+	return isOwned(point) and not CameraService.isBroken(point) and not CameraService.isDisabled(point)
+		and GameState.isHallOpen(point:GetAttribute(Attr.Hall))
 		and GameState.get(GameState.Attr.Blackout) ~= true
 		and GameState.get(GameState.Attr.NightEvent) ~= "Storm"
 end
@@ -347,6 +355,23 @@ function CameraService.breakCamera(point: BasePart)
 	refreshRepair()
 end
 
+-- Временное отключение одной камеры (босс Mastermind, этап 9 S11): сама включается через seconds секунд.
+function CameraService.disableTemporarily(point: BasePart, seconds: number)
+	if not isOwned(point) or CameraService.isBroken(point) or seconds <= 0 then
+		return
+	end
+	local untilTime = Workspace:GetServerTimeNow() + seconds
+	point:SetAttribute(Attr.DisabledUntil, untilTime)
+	Audio.playOnce(Config.Sounds.CameraBreak, point, Config.Sounds.CameraBreakVolume)
+	refreshAll()
+	task.delay(seconds + 0.05, function()
+		if point.Parent and point:GetAttribute(Attr.DisabledUntil) == untilTime then
+			point:SetAttribute(Attr.DisabledUntil, 0)
+			refreshAll()
+		end
+	end)
+end
+
 -- Починить одну камеру (кнопка на табличке CAMERA SPOT под ней).
 local function repairOne(camera: Camera, player: Player)
 	local plaque = camera.plaque
@@ -370,6 +395,7 @@ end
 function CameraService.repairAll()
 	for _, point in points do
 		point:SetAttribute(Attr.Broken, false)
+		point:SetAttribute(Attr.DisabledUntil, 0)
 	end
 	refreshRepair()
 end
@@ -439,6 +465,7 @@ end
 
 local function setupCamera(point: BasePart, index: number, spotsFolder: Instance?)
 	point:SetAttribute(Attr.Broken, false)
+	point:SetAttribute(Attr.DisabledUntil, 0)
 	point:SetAttribute(Attr.Owned, false)
 	table.insert(points, point)
 	local camera: Camera = {

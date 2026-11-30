@@ -54,9 +54,13 @@ local function visibleFromSomeCamera(thief: Model, position: Vector3): boolean
 	local head = thief:FindFirstChild("Head")
 	local aim = if head and head:IsA("BasePart") then head.Position else position
 	local params = cameraRayParams()
+	local nowTime = Workspace:GetServerTimeNow()
 	for _, point in cameraPoints do
+		local disabledUntil = point:GetAttribute(GameState.CameraAttr.DisabledUntil)
+		local disabled = typeof(disabledUntil) == "number" and disabledUntil > nowTime
 		local working = point:GetAttribute(GameState.CameraAttr.Owned) == true
 			and point:GetAttribute(GameState.CameraAttr.Broken) ~= true
+			and not disabled
 			and GameState.isHallOpen(point:GetAttribute(GameState.CameraAttr.Hall))
 		if working then
 			local offset = aim - point.Position
