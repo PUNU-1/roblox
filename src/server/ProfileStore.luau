@@ -30,6 +30,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local PlayerSettingsMod = require(Shared:WaitForChild("PlayerSettings"))
 local AnalyticsService = require(script.Parent:WaitForChild("AnalyticsService"))
 local Retry = require(script.Parent:WaitForChild("Retry"))
 
@@ -41,12 +42,7 @@ local Status = GameState.ProfileStatus
 
 local ProfileStore = {}
 
-export type PlayerSettings = {
-	music: number,
-	effects: number,
-	sensitivity: number,
-	lowGraphics: boolean,
-}
+export type PlayerSettings = PlayerSettingsMod.PlayerSettings
 
 type OwnedSkins = { [string]: { [string]: boolean } }
 type EquippedSkins = { [string]: string }
@@ -107,32 +103,6 @@ type Data = {
 	receiptIds: { string },
 	econVersion: number,
 }
-
-local function snapSetting(value: any, minVal: number, maxVal: number, step: number, fallback: number): number
-	if typeof(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
-		return fallback
-	end
-	local clamped = math.clamp(value, minVal, maxVal)
-	local snapped = math.round(clamped / step) * step
-	return math.clamp(math.round(snapped * 100) / 100, minVal, maxVal)
-end
-
-local function cleanSettings(raw: any): PlayerSettings
-	if typeof(raw) ~= "table" then
-		return {
-			music = Prefs.DefaultMusic,
-			effects = Prefs.DefaultEffects,
-			sensitivity = Prefs.DefaultSensitivity,
-			lowGraphics = Prefs.DefaultLowGraphics,
-		}
-	end
-	return {
-		music = snapSetting(raw.music, Prefs.MinMusic, Prefs.MaxMusic, Prefs.VolumeStep, Prefs.DefaultMusic),
-		effects = snapSetting(raw.effects, Prefs.MinEffects, Prefs.MaxEffects, Prefs.VolumeStep, Prefs.DefaultEffects),
-		sensitivity = snapSetting(raw.sensitivity, Prefs.MinSensitivity, Prefs.MaxSensitivity, Prefs.SensitivityStep, Prefs.DefaultSensitivity),
-		lowGraphics = if typeof(raw.lowGraphics) == "boolean" then raw.lowGraphics else Prefs.DefaultLowGraphics,
-	}
-end
 
 -- Данные из DataStore → алмазы, классы и подарки. Чужие и сломанные поля отбрасываются.
 local function clean(data: any): Data
@@ -238,7 +208,7 @@ local function clean(data: any): Data
 		giftDay = giftDay,
 		giftStreak = giftStreak,
 		tutorialOff = tutorialOff,
-		settings = cleanSettings(settingsRaw),
+		settings = PlayerSettingsMod.clean(settingsRaw),
 		settingsSaved = typeof(settingsRaw) == "table",
 		progress = Progress.clean(data), -- поля прогресса лежат в той же таблице; у старых профилей их нет
 		redeemedCodes = redeemedCodes,
@@ -1214,7 +1184,7 @@ function ProfileStore.setSettings(player: Player, rawSettings: any)
 	if not profile then
 		return
 	end
-	local cleaned = cleanSettings(rawSettings)
+	local cleaned = PlayerSettingsMod.clean(rawSettings)
 	profile.settingsSeq += 1
 	local seq = profile.settingsSeq
 	profile.settings = cleaned
