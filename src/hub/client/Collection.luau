@@ -180,13 +180,16 @@ for _, kind in Config.Collection.Thieves do
 		color = "22305A"
 	end
 	local fromNight = if kind == "FakeGuard" then Config.Plans.FakeGuard.FromNight else (if info then info.FromNight else 1)
+	local note = if kind == "Mastermind"
+		then ("EVERY %dTH"):format(Config.Boss.EveryNights)
+		else ("NIGHT %d+"):format(tonumber(fromNight) or 1)
 	table.insert(thiefItems, {
 		key = kind,
 		icon = recolor(PixelIcon.Icons.Thief, { d = color, c = color }),
-		note = ("NIGHT %d+"):format(tonumber(fromNight) or 1),
+		note = note,
 	})
 end
-addTab("THIEVES", 4, 140, 4, thiefItems)
+addTab("THIEVES", 5, 140, 4, thiefItems)
 
 local exhibitItems = {}
 do

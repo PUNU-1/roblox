@@ -265,13 +265,14 @@ local function showStamp(count: number)
 	end)
 end
 
-Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, _target, value)
+Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target, value)
 	if kind == "Hit" then
 		localPlayer:SetAttribute(GameState.PlayerAttr.HitStopUntil, now() + Catch.HitStopSeconds)
 		fovOffset = Catch.HitFovKick
 		CameraShake.shake(Catch.HitShake, 0.2)
 	elseif kind == "Bounce" then
-		showHint("TOO STRONG! STUN HIM WITH THE TASER FIRST")
+		local isBoss = typeof(target) == "Instance" and target:GetAttribute(GameState.ThiefAttr.Kind) == "Mastermind"
+		showHint(if isBoss then "MASTERMIND! STUN HIM WITH THE TASER FIRST" else "TOO STRONG! STUN HIM WITH THE TASER FIRST")
 		CameraShake.shake(Catch.HitShake * 0.7, 0.2)
 	elseif kind == "Arrest" then
 		showStamp(if typeof(value) == "number" then value else 1)

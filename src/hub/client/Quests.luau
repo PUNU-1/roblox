@@ -429,17 +429,31 @@ badgeHint = Theme.pixelLabel({
 	Parent = badgePage,
 }, 8, 1)
 
+local badgeRows = math.max(1, math.ceil(#Config.Badges.Order / BADGE_COLUMNS))
+local badgeList = Theme.new("ScrollingFrame", {
+	Name = "BadgeList",
+	Position = UDim2.fromOffset(0, 22),
+	Size = UDim2.new(1, 0, 1, -22),
+	CanvasSize = UDim2.fromOffset(0, badgeRows * (BADGE_H + BADGE_GAP) - BADGE_GAP),
+	ScrollBarThickness = 6,
+	ScrollBarImageColor3 = Colors.Gray,
+	BorderSizePixel = 0,
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+	Parent = badgePage,
+})
+
 for index, id in Config.Badges.Order do
 	local info = (Config.Badges :: any)[id]
 	local column = (index - 1) % BADGE_COLUMNS
 	local row = (index - 1) // BADGE_COLUMNS
 	local frame = Theme.new("Frame", {
 		Name = id,
-		Position = UDim2.new(column / BADGE_COLUMNS, 4 + column * 2, 0, 22 + row * (BADGE_H + BADGE_GAP)),
-		Size = UDim2.new(1 / BADGE_COLUMNS, -BADGE_GAP, 0, BADGE_H),
+		Position = UDim2.new(column / BADGE_COLUMNS, 4 + column * 2, 0, row * (BADGE_H + BADGE_GAP)),
+		Size = UDim2.new(1 / BADGE_COLUMNS, -BADGE_GAP - 4, 0, BADGE_H),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
-		Parent = badgePage,
+		Parent = badgeList,
 	})
 	local inset = PixelWindow.box(frame, Colors.NavyLight, Colors.Gray)
 	local icon = PixelIcon.new("Medal", true, 5)

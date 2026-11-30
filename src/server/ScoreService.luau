@@ -30,6 +30,7 @@ local friendNights: { [number]: number } = {} -- сколько ночей за�
 local friendBonusPaid: { [number]: boolean } = {} -- бонус за друга за этот забег уже выдан
 local runArrestsByUser: { [number]: number } = {} -- сколько воров арестовал каждый за весь забег (для доски в хабе)
 local goldenDiamondsByUser: { [number]: number } = {} -- +1 💎 за арест Золотого вора этой ночью (этап 7, M2; этап 9, S1)
+local bossDiamondsByUser: { [number]: number } = {} -- +2 💎 всей команде за поимку босса Mastermind (этап 9, S11)
 
 export type Results = {
 	survived: boolean,
@@ -107,6 +108,7 @@ function ScoreService.beginNight(participants: { Player })
 	table.clear(arrestMoneyByUser)
 	table.clear(participantIds)
 	table.clear(goldenDiamondsByUser)
+	table.clear(bossDiamondsByUser)
 	caughtTotal = 0
 	spawnedTotal = 0
 	for _, player in participants do
@@ -149,6 +151,20 @@ function ScoreService.addCatch(player: Player, kind: any, golden: boolean?, mult
 	GameState.set(GameState.Attr.Caught, caughtTotal)
 	ProgressService.arrest(player, kind, golden) -- опыт, задание «арестуй», задание недели, достижения (этап 6, блок H1; этап 9, S10)
 	return reward
+end
+
+-- Награда всей команде за поимку босса Mastermind (этап 9, S11): +2 💎, опыт, карточка и достижение.
+function ScoreService.addBossReward(participants: { Player })
+	local diamonds = Config.Boss.RewardDiamonds
+	for _, player in participants do
+		if player.Parent and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
+			if diamonds > 0 then
+				ProfileStore.addDiamonds(player, diamonds)
+				bossDiamondsByUser[player.UserId] = (bossDiamondsByUser[player.UserId] or 0) + diamonds
+			end
+			ProgressService.bossCaught(player)
+		end
+	end
 end
 
 -- Грабителя остановили без ареста (убит или его забрала полиция, блок 4): считается пойманным, денег нет.
@@ -212,7 +228,8 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 			ProgressService.nightEnded(player, survived, raided == true)
 		end
 		local goldenBonus = goldenDiamondsByUser[userId] or 0
-		local nightDiamonds = award + goldenBonus
+		local bossBonus = bossDiamondsByUser[userId] or 0
+		local nightDiamonds = award + goldenBonus + bossBonus
 		diamondsRun[userId] = (diamondsRun[userId] or 0) + nightDiamonds
 		diamonds[key] = nightDiamonds
 		runDiamonds[key] = diamondsRun[userId]

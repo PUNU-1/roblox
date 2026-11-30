@@ -40,6 +40,7 @@ local ThiefAttr = GameState.ThiefAttr
 local PlayerAttr = GameState.PlayerAttr
 
 local fxRemote = Remotes.get(Remotes.Names.CatchFx)
+local bannerRemote = Remotes.get(Remotes.Names.Banner)
 
 local SILVER = Color3.fromHex("C9CED6")
 local HANDCUFFS_STUB: { ModelLibrary.StubPart } = {
@@ -133,7 +134,12 @@ local function completeArrest(player: Player, model: Model, robber: boolean): bo
 	end
 	local multiplier = combo.Multipliers[math.min(streak.count, #combo.Multipliers)] or 1
 	local golden = not robber and model:GetAttribute(ThiefAttr.Golden) == true
-	local reward = ScoreService.addCatch(player, model:GetAttribute(ThiefAttr.Kind), golden, multiplier)
+	local kind = model:GetAttribute(ThiefAttr.Kind)
+	local reward = ScoreService.addCatch(player, kind, golden, multiplier)
+	if not robber and kind == "Mastermind" then
+		ScoreService.addBossReward(RoleService.participants())
+		bannerRemote:FireAllClients(("MASTERMIND CAUGHT! +%d DIAMONDS"):format(Config.Boss.RewardDiamonds), "info")
+	end
 	model:SetAttribute(ThiefAttr.ArrestReward, reward)
 	model:SetAttribute(ThiefAttr.Plea, Catch.Pleas[random:NextInteger(1, #Catch.Pleas)])
 	model:SetAttribute(ThiefAttr.ArrestedBy, player.UserId) -- после суммы: «+$» у клиента сразу с бонусом серии

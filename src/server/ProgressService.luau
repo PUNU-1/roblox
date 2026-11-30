@@ -376,6 +376,15 @@ function ProgressService.arrest(player: Player, kind: any, golden: boolean?)
 	send(player, delta)
 end
 
+-- Поймали босса Mastermind (этап 9, S11): опыт, карточка коллекции и достижение MASTERMIND CAUGHT всей команде.
+function ProgressService.bossCaught(player: Player)
+	local delta = Progress.newDelta()
+	delta.xp = Config.Boss.RewardXp
+	delta.stats.bosses = 1
+	delta.kinds.Mastermind = true
+	send(player, delta)
+end
+
 -- Ночь кончилась, игрок был на смене. survived — пережили; raided — этой ночью был налёт.
 function ProgressService.nightEnded(player: Player, survived: boolean, raided: boolean)
 	local delta = Progress.newDelta()
