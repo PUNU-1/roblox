@@ -1376,14 +1376,20 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 	root.Size = UDim2.fromScale(1, 1)
 	root.ZIndex = options.zIndex or 0
 	if options.shadow then
+		-- Мультяшный стиль: тёмная «подошва» прямо под рамкой (объём), пиксельный — тень вниз-вправо
+		local real = Config.PixelUI.Real
 		local shade = Instance.new("Frame")
 		shade.Name = "Shadow"
 		shade.BackgroundTransparency = 1
-		shade.Position = UDim2.fromOffset(cell, cell)
+		shade.Position = if Realistic then UDim2.fromOffset(0, cell + 1) else UDim2.fromOffset(cell, cell)
 		shade.Size = UDim2.fromScale(1, 1)
 		shade.ZIndex = 1
 		shade.Parent = root
-		stepped(shade, cell, 0, Color3.new(0, 0, 0), Config.PixelUI.ShadowTransparency, 1, "Shade")
+		if Realistic then
+			stepped(shade, cell, 0, real.SoleColor, real.SoleTransparency, 1, "Shade")
+		else
+			stepped(shade, cell, 0, Color3.new(0, 0, 0), Config.PixelUI.ShadowTransparency, 1, "Shade")
+		end
 	end
 	for index, color in options.layers do
 		stepped(root, cell, index - 1, color, 0, index + 1, "Layer" .. index)

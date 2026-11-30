@@ -39,8 +39,9 @@ function Mobile.viewport(): Vector2
 end
 
 -- Масштаб кнопок телефона от высоты экрана (1 на экране высотой 375).
+-- Этап 10, решение 126: на 25 % меньше (Settings.UiShrink); кнопки всё равно не меньше Settings.MinTouch (compute).
 function Mobile.scale(): number
-	return math.clamp(Mobile.viewport().Y / Settings.RefHeight, Settings.MinScale, Settings.MaxScale)
+	return math.clamp(Mobile.viewport().Y / Settings.RefHeight, Settings.MinScale, Settings.MaxScale) * Settings.UiShrink
 end
 
 -- Масштаб окна под экран. На компьютере — как было всегда (отступ 12 с каждой стороны, от 0.4 до 1).
@@ -52,7 +53,8 @@ function Mobile.fitScale(width: number, height: number, area: Vector2?): number
 	end
 	local size = if area and area.X > 0 and area.Y > 0 then area else viewport
 	local margin = 2 * Settings.WindowMargin
-	return math.clamp(math.min((size.X - margin) / width, (size.Y - margin) / height), 0.3, 1)
+	-- Окна тоже на 25 % меньше (решение 126), но не меньше 0.3
+	return math.clamp(math.min((size.X - margin) / width, (size.Y - margin) / height, 1 / Settings.UiShrink) * Settings.UiShrink, 0.3, 1)
 end
 
 -- Крестик и другие кнопки окна: какой размер дать до масштаба окна, чтобы после него было не меньше пальца.
@@ -128,24 +130,35 @@ local function compute()
 	-- Прыжок мог оказаться за краем зоны (вырез экрана) — держим внутри
 	jumpPos = Vector2.new(math.clamp(jumpPos.X, 0, math.max(0, rootSize.X - jumpSize.X)), math.clamp(jumpPos.Y, 0, math.max(0, rootSize.Y - jumpSize.Y)))
 
-	local smart = Settings.SmartSize * s
+	local minTouch = Settings.MinTouch
+	local smart = math.max(minTouch, Settings.SmartSize * s)
 	local bottom = math.min(jumpPos.Y + jumpSize.Y, rootSize.Y - margin)
 	local smartCenter = Vector2.new(jumpPos.X - gap - smart / 2, bottom - smart / 2)
 	slots.Smart = { center = smartCenter, size = smart }
 
-	local wheel = Settings.WheelSize * s
+	local wheel = math.max(minTouch, Settings.WheelSize * s)
 	slots.Wheel = { center = Vector2.new(smartCenter.X, smartCenter.Y - smart / 2 - gap - wheel / 2), size = wheel }
 
 	-- Над прыжком: R, выше — умение. Правый край — не дальше отступа от края экрана.
-	local reload = Settings.ReloadSize * s
-	local ability = Settings.AbilitySize * s
+	local reload = math.max(minTouch, Settings.ReloadSize * s)
+	local ability = math.max(minTouch, Settings.AbilitySize * s)
 	local columnX = math.min(jumpPos.X + jumpSize.X / 2, rootSize.X - margin - ability / 2)
 	local reloadCenter = Vector2.new(columnX, jumpPos.Y - gap - reload / 2)
 	slots.Reload = { center = reloadCenter, size = reload }
 	slots.Ability = { center = Vector2.new(columnX, reloadCenter.Y - reload / 2 - gap - ability / 2), size = ability }
+
+	-- Присед и наклоны (этап 10, решение 126) — маленькие кнопки слева от умной кнопки:
+	--   [◀][▶]
+	--      [C][ УМНАЯ ]
+	local stance = math.max(minTouch, Settings.StanceSize * s)
+	local crouchCenter = Vector2.new(smartCenter.X - smart / 2 - gap - stance / 2, bottom - stance / 2)
+	slots.Crouch = { center = crouchCenter, size = stance }
+	slots.LeanRight = { center = Vector2.new(crouchCenter.X, crouchCenter.Y - stance - gap), size = stance }
+	slots.LeanLeft = { center = Vector2.new(crouchCenter.X - stance - gap, crouchCenter.Y - stance - gap), size = stance }
 end
 
--- Место кнопки: "Smart" | "Wheel" | "Reload" | "Ability" (центр и диаметр в пикселях внутри Mobile.gui()).
+-- Место кнопки: "Smart" | "Wheel" | "Reload" | "Ability" | "Crouch" | "LeanLeft" | "LeanRight"
+-- (центр и диаметр в пикселях внутри Mobile.gui()).
 function Mobile.slot(name: string): Slot
 	if next(slots) == nil then
 		compute()

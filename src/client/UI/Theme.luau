@@ -33,12 +33,11 @@ Theme.PixelFont = if okFont then pixelFont else Font.fromEnum(Enum.Font.Arcade)
 
 -- Реалистичный стиль в музее (Config.PixelUI.Real): хаб узнаём по его скрипту HubHUD рядом с папкой UI.
 -- В музее пиксельный шрифт заменяется гладким жирным, обводка надписей — скруглённая.
-local clientFolder = script.Parent.Parent
-local inHub = clientFolder ~= nil and clientFolder:FindFirstChild("HubHUD") ~= nil
-Theme.Realistic = Config.PixelUI.Real.Enabled and not inHub
+-- Этап 10 (решения 119, 125–126): мультяшный стиль везде — и в хабе, и в музее; шрифт Fredoka One с толстой обводкой.
+Theme.Realistic = Config.PixelUI.Real.Enabled
 if Theme.Realistic then
-	local okReal, realFont = pcall(Font.new, Config.PixelUI.Real.Font, Enum.FontWeight.Heavy)
-	Theme.PixelFont = if okReal then realFont else Font.fromEnum(Enum.Font.GothamBlack)
+	local okReal, realFont = pcall(Font.new, Config.PixelUI.Real.Font)
+	Theme.PixelFont = if okReal then realFont else Font.fromEnum(Enum.Font.FredokaOne)
 end
 local STROKE_JOIN = if Theme.Realistic then Enum.LineJoinMode.Round else Enum.LineJoinMode.Miter
 
@@ -57,9 +56,15 @@ function Theme.pixelLabel(props: { [string]: any }, size: number?, strokeThickne
 		defaults[key] = value
 	end
 	local label = Theme.new("TextLabel", defaults)
+	local real = Config.PixelUI.Real
+	-- Мультяшный стиль: обводка толще (размер / StrokeDivider, не меньше 2) и тёмно-синяя
+	local thickness = strokeThickness or math.max(1, math.floor((size or 16) / 8))
+	if Theme.Realistic then
+		thickness = math.max(2, thickness, math.floor((size or 16) / real.StrokeDivider + 0.5))
+	end
 	Theme.new("UIStroke", {
-		Color = Color3.new(0, 0, 0),
-		Thickness = strokeThickness or math.max(1, math.floor((size or 16) / 8)),
+		Color = if Theme.Realistic then real.StrokeColor else Color3.new(0, 0, 0),
+		Thickness = thickness,
 		LineJoinMode = STROKE_JOIN,
 		Parent = label,
 	})

@@ -18,7 +18,7 @@ export type TouchButton = {
 }
 
 export type Props = {
-	place: string, -- место: "Wheel" | "Reload" | "Ability" (UI/Mobile)
+	place: string, -- место: "Wheel" | "Reload" | "Ability" | "Crouch" | "LeanLeft" | "LeanRight" (UI/Mobile)
 	icon: string,
 	label: string,
 	onActivated: (() -> ())?,

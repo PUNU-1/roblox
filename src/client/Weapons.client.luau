@@ -949,7 +949,8 @@ local fireBound = false
 
 -- Кнопки на телефоне (этап 8, блок Q, раскладка «одна умная кнопка»): справа кнопка оружия (открывает колесо) и
 -- маленькая R (видна, когда в руках огнестрел и магазин не полный; пустой магазин перезаряжается сам), огонь — умная
--- кнопка (SmartButton.client), присед и наклоны — в «Меню». Нажатие вызывает те же функции, что и клавиши.
+-- кнопка (SmartButton.client). Присед и наклоны — маленькие кнопки слева от умной (этап 10, решение 126; раньше были
+-- в «Меню»). Нажатие вызывает те же функции, что и клавиши.
 local touch: { [string]: TouchButtons.TouchButton } = {}
 local stanceInMenu = false -- присед и наклоны сейчас доступны (на смене, не лежит, не смотрит камеры)
 local wheelOpen = false
@@ -970,42 +971,9 @@ if touchOnly then
 		end,
 	})
 
-	local function stanceVisible(): boolean
-		return stanceInMenu
-	end
-	MobileMenu.add({
-		id = "Crouch",
-		icon = "Crouch",
-		label = "CROUCH",
-		order = 5,
-		visible = stanceVisible,
-		text = function(): string
-			return if wantCrouch then "STAND UP" else "CROUCH"
-		end,
-		onActivated = begin(onCrouchAction, CROUCH_ACTION),
-	})
-	MobileMenu.add({
-		id = "LeanLeft",
-		icon = "ArrowLeft",
-		label = "LEAN LEFT",
-		order = 6,
-		visible = stanceVisible,
-		text = function(): string
-			return if leanLeftHeld then "LEAN OFF" else "LEAN LEFT"
-		end,
-		onActivated = begin(onLeanAction, LEAN_LEFT_ACTION),
-	})
-	MobileMenu.add({
-		id = "LeanRight",
-		icon = "ArrowRight",
-		label = "LEAN RIGHT",
-		order = 7,
-		visible = stanceVisible,
-		text = function(): string
-			return if leanRightHeld then "LEAN OFF" else "LEAN RIGHT"
-		end,
-		onActivated = begin(onLeanAction, LEAN_RIGHT_ACTION),
-	})
+	touch.Crouch = TouchButtons.new({ place = "Crouch", icon = "Crouch", label = "", onActivated = begin(onCrouchAction, CROUCH_ACTION) })
+	touch.LeanLeft = TouchButtons.new({ place = "LeanLeft", icon = "ArrowLeft", label = "", onActivated = begin(onLeanAction, LEAN_LEFT_ACTION) })
+	touch.LeanRight = TouchButtons.new({ place = "LeanRight", icon = "ArrowRight", label = "", onActivated = begin(onLeanAction, LEAN_RIGHT_ACTION) })
 
 	-- Колесо оружия: места 1–4 (только те, что есть) и «убрать», по дуге вокруг кнопки оружия вверх-влево.
 	-- Нажал — выбрал, колесо закрылось само. Нажал мимо — закрылось.
@@ -1127,6 +1095,13 @@ if touchOnly then
 		local ammo = if firearm then predictedAmmo(current) else 0
 		local canReload = info ~= nil and not reloading() and ammo < info.MagSize and reserveOf(current) > 0
 		touch.Reload.setVisible(free and canReload)
+		-- Присед и наклоны: видны на смене; включённое — золотое
+		touch.Crouch.setVisible(stanceInMenu)
+		touch.LeanLeft.setVisible(stanceInMenu)
+		touch.LeanRight.setVisible(stanceInMenu)
+		touch.Crouch.setColor(if wantCrouch then Colors.Gold else Colors.White)
+		touch.LeanLeft.setColor(if leanLeftHeld then Colors.Gold else Colors.White)
+		touch.LeanRight.setColor(if leanRightHeld then Colors.Gold else Colors.White)
 		if free and firearm and ammo <= 0 and canReload then
 			if emptySince == 0 then
 				emptySince = os.clock()

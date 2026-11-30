@@ -54,19 +54,20 @@ local touchOnly = Theme.touchOnly()
 local gui = Theme.screenGui("Tutorial", 2) -- над HUD, под окном магазина и голосованием
 
 local PLATE_CELL = 3
--- Телефон (этап 8, блок Q): плашка не шире Config.Mobile.PanelWidth экрана и в три строки (текст не уходит за край)
-local PLATE_HEIGHT = if touchOnly then 72 else 58
+-- Этап 10, решение 126: плашка в 2 раза меньше (раньше на телефоне занимала пол-экрана): одна короткая строка,
+-- показывают стрелки (шевроны по полу и стрелка над целью), текст 2–4 слова.
+local PLATE_HEIGHT = 40
 local ICON_CELL = 2 -- иконка шага 32 × 32
 
 local plate = Theme.new("Frame", {
 	Name = "StepPlate",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 64), -- под верхней строкой HUD (таймер)
-	Size = UDim2.new(if touchOnly then Config.Mobile.PanelWidth else 0.92, 0, 0, PLATE_HEIGHT),
+	Size = UDim2.new(if touchOnly then Config.Mobile.PanelWidth / 2 else 0.46, 0, 0, PLATE_HEIGHT),
 	BackgroundTransparency = 1,
 	Visible = false,
 	Parent = gui,
-}, { Theme.new("UISizeConstraint", { MaxSize = Vector2.new(780, PLATE_HEIGHT) }) })
+}, { Theme.new("UISizeConstraint", { MinSize = Vector2.new(220, PLATE_HEIGHT), MaxSize = Vector2.new(390, PLATE_HEIGHT) }) })
 local plateScale = Theme.new("UIScale", { Parent = plate })
 local _, inset = PixelIcon.box(plate, PLATE_CELL, {
 	layers = { PixelIcon.Outline, Colors.Gold, Colors.Navy },
@@ -75,8 +76,8 @@ local _, inset = PixelIcon.box(plate, PLATE_CELL, {
 
 local counterLabel = Theme.pixelLabel({
 	Name = "Counter",
-	Position = UDim2.fromOffset(inset + 6, inset),
-	Size = UDim2.new(0, 56, 1, -2 * inset),
+	Position = UDim2.fromOffset(inset + 4, inset),
+	Size = UDim2.new(0, 34, 1, -2 * inset),
 	TextColor3 = Colors.Gold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 6,
@@ -85,19 +86,21 @@ local counterLabel = Theme.pixelLabel({
 
 local textLabel = Theme.pixelLabel({
 	Name = "Text",
-	Position = UDim2.fromOffset(inset + 68, inset),
-	Size = UDim2.new(1, -(2 * inset + 68 + 48), 1, -2 * inset),
+	Position = UDim2.fromOffset(inset + 42, inset),
+	Size = UDim2.new(1, -(2 * inset + 42 + 34), 1, -2 * inset),
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
+	TextScaled = true,
 	ZIndex = 6,
 	Parent = plate,
-}, 12, 2)
+}, 14, 2)
+Theme.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 8, Parent = textLabel })
 
 local iconHolder = Theme.new("Frame", {
 	Name = "IconHolder",
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -(inset + 6), 0.5, 0),
-	Size = UDim2.fromOffset(16 * ICON_CELL, 16 * ICON_CELL),
+	Size = UDim2.fromOffset(12 * ICON_CELL, 12 * ICON_CELL),
 	BackgroundTransparency = 1,
 	ZIndex = 6,
 	Parent = plate,
@@ -123,7 +126,7 @@ local skipButton = PixelButton.text({
 	color = Colors.NavyLight,
 	textSize = 8,
 	cell = 2,
-	size = UDim2.fromOffset(if touchOnly then 90 else 118, 30),
+	size = UDim2.fromOffset(if touchOnly then 64 else 96, 24),
 	anchor = Vector2.new(1, 0),
 	position = UDim2.new(1, 0, 1, 4),
 	zIndex = 6,
@@ -149,11 +152,8 @@ local function stepText(step: Step): string
 	return string.upper(text)
 end
 
-local function fitText()
-	local camera = Workspace.CurrentCamera
-	local wide = camera ~= nil and camera.ViewportSize.X >= 1000
-	textLabel.TextSize = if wide then 12 else 8
-end
+-- Текст сам ужимается под плашку (TextScaled + UITextSizeConstraint 8–16)
+local function fitText() end
 
 ---------------------------------------------------------------- 3D: шевроны по полу и стрелка над целью
 

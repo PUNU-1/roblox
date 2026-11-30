@@ -645,16 +645,21 @@ local Config = {
 		WindowCell = 4, -- пикселей на клетку каймы окна
 		HudCell = 3, -- кнопки на экране музея (этап 5, блок D): SHOP, фразы, оружие — иконка 48 пикселей
 		-- Кнопки на телефоне (справа внизу и «Меню») — в Config.Mobile (этап 8, блок Q).
-		-- Реалистичный стиль интерфейса В МУЗЕЕ (хаб остаётся пиксельным). Включён — в музее:
-		--   * иконки — реалистичные картинки (ImageLabel) вместо пиксельных, если для иконки задан asset id ниже;
+		-- Мультяшный стиль (этап 10, решения 119 и 125–127) — и в хабе, и в музее (раньше «реалистичный» только в музее):
+		--   * иконки — картинки (ImageLabel), если для иконки задан asset id ниже в Images;
 		--     нет id — рисуется старая пиксельная иконка, ничего не ломается;
-		--   * рамки кнопок и окон — скруглённые с градиентом вместо ступенчатых пиксельных;
-		--   * надписи — гладким жирным шрифтом вместо Press Start 2P.
-		-- Картинки лежат в assets/icons/*.png: загрузи их в Roblox (Creator Hub или Studio -> Asset Manager -> Import)
-		-- и впиши сюда id в виде "rbxassetid://1234567890".
+		--   * рамки кнопок и окон — скруглённые, с объёмом (градиент) и тёмной «подошвой» снизу;
+		--   * надписи — Fredoka One с толстой тёмной обводкой вместо Press Start 2P.
+		-- КАРТИНКИ ВПИСЫВАЕТ ВЛАДЕЛЕЦ: загрузи PNG в Roblox (Creator Hub или Studio -> Asset Manager -> Import) и впиши
+		-- id в виде "rbxassetid://1234567890" в Images (иконки) и Backgrounds (фоны окон). Промпты к картинкам — в
+		-- tools/nvidia/icons.json рядом с репозиторием.
 		Real = {
-			Enabled = false, -- владелец 27.11: в музее пиксельный стиль, как в хабе (решение 83)
-			Font = "rbxasset://fonts/families/GothamSSm.json", -- гладкий шрифт надписей в музее
+			Enabled = true, -- этап 10: мультяшный стиль везде (решение 125)
+			Font = "rbxasset://fonts/families/FredokaOne.json", -- решение 126: Fredoka One
+			StrokeColor = Color3.fromHex("161B33"), -- обводка надписей — тёмно-синяя
+			StrokeDivider = 7, -- толщина обводки = размер шрифта / столько (не меньше 2)
+			SoleColor = Color3.fromHex("10142A"), -- «подошва» под кнопками и окнами
+			SoleTransparency = 0.1,
 			ShadowTransparency = 0.55, -- мягкая тень под картинкой иконки
 			ShadowOffset = 0.05, -- сдвиг тени вниз-вправо (доля размера иконки)
 			Images = {
@@ -677,7 +682,47 @@ local Config = {
 				KeyF = "", -- keyf.png
 				Check = "", -- check.png
 				Arrow = "", -- arrow.png (ArrowRight; ArrowLeft и ArrowDown — та же картинка, повёрнутая)
+				-- этап 10: остальные иконки (имена — как в UI/PixelIcon и tools/nvidia/icons.json)
+				Diamond = "",
+				Coins = "",
+				Store = "",
+				Classes = "",
+				Skins = "",
+				HowToPlay = "",
+				Gift = "",
+				Group = "",
+				Favorite = "",
+				Quests = "",
+				Medal = "",
+				Trophy = "",
+				Collection = "",
+				Exhibit = "",
+				Chest = "",
+				Codes = "",
+				Invite = "",
+				Settings = "",
+				Stats = "",
+				Emotes = "",
+				Flashlight = "",
+				Lock = "",
+				Medic = "",
+				Scout = "",
+				Detective = "",
+				Keeper = "",
+				Sun = "",
+				Eye = "",
+				Handcuffs = "",
 			},
+			-- Фоны окон (этап 10): картинка под содержимым окна, полупрозрачная. Пусто — без картинки.
+			-- Window — для всех окон, у которых нет своей; остальные — по имени окна (PixelWindow, поле name).
+			Backgrounds = {
+				Window = "",
+				Results = "",
+				Shop = "",
+				Classes = "",
+				Store = "",
+			},
+			BackgroundTransparency = 0.55, -- насколько прозрачен фон окна (текст поверх должен читаться)
 		},
 	},
 
@@ -688,6 +733,8 @@ local Config = {
 	-- и умение класса. Слева сверху, рядом с кнопками Roblox, — «Меню». Слева внизу — джойстик Roblox.
 	Mobile = {
 		RefHeight = 375, -- опорная высота экрана
+		UiShrink = 0.75, -- этап 10, решение 126: весь интерфейс на телефоне на 25 % меньше (кнопки — не меньше MinTouch)
+		StanceSize = 44, -- присед и наклоны — маленькие кнопки рядом с умной кнопкой (решение 126)
 		MinScale = 0.85, -- масштаб кнопок от высоты экрана — не меньше и не больше
 		MaxScale = 1.6,
 		Margin = 8, -- отступ от краёв безопасной зоны
@@ -2130,52 +2177,51 @@ local Config = {
 			Bounce = 1.2, -- прыгает на столько стадов
 			BounceSeconds = 0.8, -- период прыжка
 		},
-		CompleteText = "Tutorial complete! Good luck, guard",
-		SkippedText = "Tutorial skipped. Turn it on again: HOW TO PLAY in the lobby",
+		-- Этап 10, решение 126: обучение короткое — мало шагов, текст 2–4 слова, показывают стрелки (шевроны и стрелка)
+		CompleteText = "Well done, guard!",
+		SkippedText = "Tutorial off (HOW TO PLAY)",
 		Segments = {
 			{
 				Phase = "Day",
 				Night = 1,
 				Steps = ({
-					{ Text = "Welcome, guard! Protect the Mona Lisa", Icon = "Painting", Target = "MonaLisa", Done = "Near" },
+					{ Text = "Protect the Mona Lisa", Icon = "Painting", Target = "MonaLisa", Done = "Near" },
 					{
-						Text = "Tourists pay for tickets. Open the shop: press B",
-						TouchText = "Tourists pay for tickets. Open the shop: tap SHOP",
+						Text = "B — open the shop",
+						TouchText = "Open the SHOP",
 						Icon = "Shop",
 						Target = "ShopCounter",
 						Done = "ShopOpened",
 					},
-					{ Text = "Buy a camera or an exhibit", Icon = "Shop", Done = "Bought", Seconds = 15 },
+					{ Text = "Buy something", Icon = "Shop", Done = "Bought", Seconds = 15 },
 					{
 						Role = "Operator",
-						Text = "Press Tab - your phone shows the cameras",
-						TouchText = "Tap the PHONE button - it shows the cameras",
+						Text = "Tab — cameras",
+						TouchText = "Tap PHONE",
 						Icon = "Phone",
 						Done = "PhoneOpened",
 					},
 					{
 						Role = "Technician",
-						Text = "Press G to place a motion sensor",
-						TouchText = "Tap the SENSOR button to place a motion sensor",
+						Text = "G — place a sensor",
+						TouchText = "Tap SENSOR",
 						Icon = "Sensor",
 						Done = "SensorPlaced",
 					},
-					{ Text = "Night is coming - stay near the Mona Lisa", Icon = "Moon", Target = "MonaLisa", Done = "Info" },
 				} :: { TutorialStep }),
 			},
 			{
 				Phase = "Night",
 				Night = 1,
 				Steps = ({
-					{ Text = "Thieves come through the doors!", Icon = "Thief", Done = "ThiefSeen" },
+					{ Text = "Thieves are coming!", Icon = "Thief", Done = "ThiefSeen" },
 					{
-						Text = "F — push the thief, F again — arrest",
-						TouchText = "PUSH the thief, then ARREST",
+						Text = "F — push, F — arrest",
+						TouchText = "PUSH, then ARREST",
 						Icon = "KeyF",
 						Target = "FirstThief",
 						Done = "Arrested",
 					},
-					{ Text = "Don't let them carry the Mona Lisa out!", Icon = "Painting", Done = "Info", Seconds = 6 },
 				} :: { TutorialStep }),
 			},
 			{
@@ -2183,15 +2229,15 @@ local Config = {
 				Night = 2,
 				Steps = ({
 					{
-						Text = "Buy a wing - thieves will walk longer. Hold F at the boarded wall",
-						TouchText = "Buy a wing - thieves will walk longer. Hold the button at the boarded wall",
+						Text = "Buy a wing",
+						TouchText = "Buy a wing",
 						Icon = "Shop",
 						Target = "WingWall",
 						Done = "WingOpen",
 					},
 					{
-						Text = "Buy a taser: press B, Weapons tab",
-						TouchText = "Buy a taser: tap SHOP, Weapons tab",
+						Text = "Buy a taser",
+						TouchText = "Buy a taser",
 						Icon = "Shop",
 						Target = "TaserSeller",
 						Done = "HasTaser",

@@ -95,6 +95,27 @@ function PixelWindow.new(props: Props): Window
 		Parent = panel,
 	}, 24, 3)
 
+	-- Фон окна картинкой (этап 10): Config.PixelUI.Real.Backgrounds по имени окна, иначе общий Window; пусто — без фона
+	local real = Config.PixelUI.Real
+	local backgroundId = real.Backgrounds[props.name]
+	if typeof(backgroundId) ~= "string" or backgroundId == "" then
+		backgroundId = real.Backgrounds.Window
+	end
+	if Theme.Realistic and typeof(backgroundId) == "string" and backgroundId ~= "" then
+		local background = Theme.new("ImageLabel", {
+			Name = "Background",
+			Position = UDim2.fromOffset(inset, inset),
+			Size = UDim2.new(1, -2 * inset, 1, -2 * inset),
+			BackgroundTransparency = 1,
+			Image = backgroundId,
+			ImageTransparency = real.BackgroundTransparency,
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 1,
+			Parent = panel,
+		})
+		Theme.new("UICorner", { CornerRadius = UDim.new(0, 2 * cell), Parent = background })
+	end
+
 	local content = Theme.new("Frame", {
 		Name = "Content",
 		Position = UDim2.fromOffset(inset, inset + TITLE_H),
