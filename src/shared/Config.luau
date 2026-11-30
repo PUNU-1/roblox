@@ -650,10 +650,9 @@ local Config = {
 		--     нет id — рисуется старая пиксельная иконка, ничего не ломается;
 		--   * рамки кнопок и окон — скруглённые, с объёмом (градиент) и тёмной «подошвой» снизу;
 		--   * надписи — Fredoka One с толстой тёмной обводкой вместо Press Start 2P.
-		-- КАРТИНКИ ВПИСЫВАЕТ ВЛАДЕЛЕЦ: загрузи PNG в Roblox (Creator Hub или Studio -> Asset Manager -> Import) и впиши
-		-- id в виде "rbxassetid://1234567890" в Images (иконки) и Backgrounds (фоны окон). Решение 128: картинки
-		-- слегка пиксельные (так ошибки нейросети не заметны) — готовые промпты в tools/nvidia/prompts.txt, скачанную
-		-- картинку делает пиксельной tools/nvidia/pixelize.bat (иконка 32 × 32 «пикселя», фон 256 в ширину).
+		-- Картинки (решение 128) сгенерированы в Meta AI и загружены 30.11; id — в Images (иконки) и Backgrounds (фоны окон).
+		-- Пустое поле — пиксельная иконка из кода (оружие, перезарядка, присед, клавиши, стрелки). Новая картинка: загрузить PNG
+		-- в Roblox и вписать "rbxassetid://1234567890".
 		Real = {
 			Enabled = true, -- этап 10: мультяшный стиль везде (решение 125)
 			Font = "rbxasset://fonts/families/FredokaOne.json", -- решение 126: Fredoka One
@@ -663,66 +662,66 @@ local Config = {
 			SoleTransparency = 0.1,
 			ShadowTransparency = 0.55, -- мягкая тень под картинкой иконки
 			ShadowOffset = 0.05, -- сдвиг тени вниз-вправо (доля размера иконки)
-			Pixelated = true, -- решение 128: картинки иконок и фонов без размытия — пиксели остаются чёткими квадратами
+			Pixelated = false, -- картинки Meta AI большие и уже пиксельные: обычное сглаживание, иначе при уменьшении рябят
 			Images = {
-				Shop = "", -- assets/icons/shop.png
-				Chat = "", -- chat.png
-				Dash = "", -- dash.png
-				Sensor = "", -- sensor.png
-				Phone = "", -- phone.png
+				Shop = "rbxassetid://91067767811309",
+				Chat = "rbxassetid://112337336522430",
+				Dash = "rbxassetid://89422113431798",
+				Sensor = "rbxassetid://109241504054718",
+				Phone = "rbxassetid://106867914753148",
 				Pistol = "", -- pistol.png
 				Rifle = "", -- rifle.png
 				Shotgun = "", -- shotgun.png
 				Taser = "", -- taser.png
-				Medkit = "", -- medkit.png
+				Medkit = "rbxassetid://112537906124853",
 				Reload = "", -- reload.png
 				Crouch = "", -- crouch.png
-				Fire = "", -- fire.png
-				Painting = "", -- painting.png
-				Moon = "", -- moon.png
-				Thief = "", -- thief.png
+				Fire = "rbxassetid://117746902871276",
+				Painting = "rbxassetid://140094308547845",
+				Moon = "rbxassetid://83096012010606",
+				Thief = "rbxassetid://115286621584516",
 				KeyF = "", -- keyf.png
 				Check = "", -- check.png
 				Arrow = "", -- arrow.png (ArrowRight; ArrowLeft и ArrowDown — та же картинка, повёрнутая)
 				-- этап 10: остальные иконки (имена — как в UI/PixelIcon и tools/nvidia/icons.json)
-				Diamond = "",
-				Coins = "",
-				Store = "",
-				Classes = "",
-				Skins = "",
-				HowToPlay = "",
-				Gift = "",
-				Group = "",
-				Favorite = "",
-				Quests = "",
-				Medal = "",
-				Trophy = "",
-				Collection = "",
-				Exhibit = "",
-				Chest = "",
-				Codes = "",
-				Invite = "",
-				Settings = "",
-				Stats = "",
-				Emotes = "",
-				Flashlight = "",
-				Lock = "",
-				Medic = "",
-				Scout = "",
-				Detective = "",
-				Keeper = "",
-				Sun = "",
-				Eye = "",
-				Handcuffs = "",
+				Diamond = "rbxassetid://98391679761306",
+				Coins = "rbxassetid://122996222724811",
+				Store = "rbxassetid://135553873323800",
+				Classes = "rbxassetid://137228985322260",
+				Skins = "rbxassetid://121036980264265",
+				HowToPlay = "rbxassetid://94688930148583",
+				Gift = "rbxassetid://126226983902572",
+				Group = "rbxassetid://100487479195534",
+				Favorite = "rbxassetid://96273473372878",
+				Quests = "rbxassetid://118710580263360",
+				Medal = "rbxassetid://123239950904690",
+				Trophy = "rbxassetid://131888770388690",
+				Collection = "rbxassetid://92812745418937",
+				Exhibit = "rbxassetid://100712148723099",
+				Chest = "rbxassetid://123356853452797",
+				Codes = "rbxassetid://102946825967810",
+				Invite = "rbxassetid://140393202341456",
+				Settings = "rbxassetid://85226371004712",
+				Stats = "rbxassetid://88699126372846",
+				Emotes = "rbxassetid://90178153016609",
+				Flashlight = "rbxassetid://101631064943460",
+				Lock = "rbxassetid://119475235233572",
+				Medic = "rbxassetid://100233247158958",
+				Scout = "rbxassetid://107736366438674",
+				Detective = "rbxassetid://122266132868308",
+				Keeper = "rbxassetid://133652267254009",
+				Sun = "rbxassetid://126358781540332",
+				Eye = "rbxassetid://100039668297370",
+				Handcuffs = "rbxassetid://118886932603781",
 			},
 			-- Фоны окон (этап 10): картинка под содержимым окна, полупрозрачная. Пусто — без картинки.
 			-- Window — для всех окон, у которых нет своей; остальные — по имени окна (PixelWindow, поле name).
 			Backgrounds = {
-				Window = "",
-				Results = "",
-				Shop = "",
-				Classes = "",
-				Store = "",
+				Window = "rbxassetid://96388042213962",
+				Results = "rbxassetid://103807657167297",
+				Shop = "rbxassetid://108586266012452",
+				Classes = "rbxassetid://91622648886433",
+				Store = "rbxassetid://73783839352819",
 			},
 			BackgroundTransparency = 0.55, -- насколько прозрачен фон окна (текст поверх должен читаться)
 		},
