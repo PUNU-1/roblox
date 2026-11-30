@@ -8,6 +8,7 @@
 # Нужны программы (как поставить — scripts/README.md):
 #   rojo      — в PATH (версия 7.7 или новее)
 #   luau-lsp  — в PATH, или в scripts/.tools/ (luau-lsp или luau-lsp.exe), или путь в переменной LUAU_LSP
+#   lune      — (необязательно) в PATH, или в scripts/.tools/, или в переменной LUNE для автотестов (tests/)
 # Типы Roblox лежат в репозитории: scripts/globalTypes.d.luau.
 
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -53,3 +54,26 @@ grep -v "didChangeWatchedFiles\|Loading definitions" "$BUILD/hub-analyze.log"
 echo "hub analyze exit: $HCODE"
 
 echo "analyze exit: $((CODE | HCODE))"
+
+# Автотесты логики (Lune): если lune не установлен — пропускаем без ошибки
+LUNE_BIN="${LUNE:-}"
+if [ -z "$LUNE_BIN" ]; then
+	if command -v lune >/dev/null 2>&1; then
+		LUNE_BIN=lune
+	elif [ -x "$DIR/.tools/lune.exe" ]; then
+		LUNE_BIN="$DIR/.tools/lune.exe"
+	elif [ -x "$DIR/.tools/lune" ]; then
+		LUNE_BIN="$DIR/.tools/lune"
+	fi
+fi
+
+TCODE=0
+if [ -n "$LUNE_BIN" ]; then
+	"$LUNE_BIN" run tests/init.luau
+	TCODE=$?
+	echo "tests exit: $TCODE"
+else
+	echo "tests skipped (lune not installed)"
+fi
+
+exit $((CODE | HCODE | TCODE))
