@@ -679,6 +679,64 @@ local function fakeGuard(player: Player?): Model?
 	return model
 end
 
+-- 8. Босс Mastermind (этап 9, S11): цилиндр с лентой, маска с моноклем, высокий воротник и плащ с подкладкой, фрак.
+local function mastermind(): Model?
+	local boss = Config.Boss
+	local suit = boss.SuitColor
+	local model = ThiefKinds.rig({
+		head = SKIN,
+		torso = suit,
+		arms = suit,
+		legs = DARK,
+		scale = boss.Scale,
+		width = boss.Width,
+	})
+	if not model then
+		return nil
+	end
+	local h = sizeOf(model, "Head")
+	local hatAndMask: { StubPart } = {
+		part("MaskBand", Vector3.new(h.X * 1.07, h.Y * 0.28, h.Z * 1.07), CFrame.new(0, h.Y * 0.03, 0), DARK, M.Fabric),
+		wedge("MaskBridge", Vector3.new(h.X * 0.22, h.Y * 0.14, 0.12), CFrame.new(0, -h.Y * 0.08, -h.Z * 0.54) * CFrame.Angles(math.pi, 0, 0), DARK, M.Fabric),
+		part("BrowL", Vector3.new(h.X * 0.22, 0.04, 0.04), CFrame.new(-h.X * 0.18, h.Y * 0.16, -h.Z * 0.55) * CFrame.Angles(0, 0, -0.22), DARK),
+		part("BrowR", Vector3.new(h.X * 0.22, 0.04, 0.04), CFrame.new(h.X * 0.18, h.Y * 0.16, -h.Z * 0.55) * CFrame.Angles(0, 0, 0.22), DARK),
+		part("MustacheL", Vector3.new(h.X * 0.22, 0.05, 0.04), CFrame.new(-h.X * 0.1, -h.Y * 0.22, -h.Z * 0.52) * CFrame.Angles(0, 0, 0.18), DARK),
+		part("MustacheR", Vector3.new(h.X * 0.22, 0.05, 0.04), CFrame.new(h.X * 0.1, -h.Y * 0.22, -h.Z * 0.52) * CFrame.Angles(0, 0, -0.18), DARK),
+		cyl("MonocleRim", Vector3.new(0.05, h.X * 0.26, h.X * 0.26), CFrame.new(h.X * 0.18, h.Y * 0.03, -h.Z * 0.57) * ALONG_Z, boss.AccentColor, M.Metal),
+		cyl("HatBrim", Vector3.new(0.08, h.X * 1.65, h.Z * 1.65), CFrame.new(0, h.Y * 0.48, 0) * ALONG_Y, DARK, M.Fabric),
+		cyl("HatCrown", Vector3.new(h.Y * 0.95, h.X * 1.12, h.Z * 1.12), CFrame.new(0, h.Y * 0.96, 0) * ALONG_Y, DARK, M.Fabric),
+		cyl("HatBand", Vector3.new(0.18, h.X * 1.15, h.Z * 1.15), CFrame.new(0, h.Y * 0.6, 0) * ALONG_Y, boss.CapeLining, M.Fabric),
+		cyl("HatTrim", Vector3.new(0.05, h.X * 1.17, h.Z * 1.17), CFrame.new(0, h.Y * 0.68, 0) * ALONG_Y, boss.AccentColor, M.Metal),
+	}
+	eyes(hatAndMask, h, h.Y * 0.03, -h.Z * 0.55)
+	ThiefKinds.attach(model, "Head", "thief_mastermind_hat_01", hatAndMask, CFrame.identity)
+
+	local t = sizeOf(model, "UpperTorso")
+	local capeAngle = CFrame.Angles(-0.16, 0, 0)
+	ThiefKinds.attach(model, "UpperTorso", "thief_mastermind_cloak_01", {
+		wedge("ShirtV", Vector3.new(t.X * 0.44, t.Y * 0.85, 0.06), CFrame.new(0, t.Y * 0.05, -t.Z * 0.51) * CFrame.Angles(math.pi, 0, 0), WHITE, M.Fabric),
+		part("Cravat", Vector3.new(t.X * 0.16, t.Y * 0.52, 0.07), CFrame.new(0, t.Y * 0.1, -t.Z * 0.53), boss.CapeLining, M.Fabric),
+		ball("TiePin", 0.12, CFrame.new(0, t.Y * 0.25, -t.Z * 0.56), boss.AccentColor, M.Metal),
+		part("CollarBack", Vector3.new(t.X * 0.92, t.Y * 0.44, 0.1), CFrame.new(0, t.Y * 0.62, t.Z * 0.45) * CFrame.Angles(-0.22, 0, 0), boss.CapeColor, M.Fabric),
+		part("CollarL", Vector3.new(0.1, t.Y * 0.36, t.Z * 0.62), CFrame.new(-t.X * 0.46, t.Y * 0.58, t.Z * 0.16) * CFrame.Angles(0, 0, 0.22), boss.CapeColor, M.Fabric),
+		part("CollarR", Vector3.new(0.1, t.Y * 0.36, t.Z * 0.62), CFrame.new(t.X * 0.46, t.Y * 0.58, t.Z * 0.16) * CFrame.Angles(0, 0, -0.22), boss.CapeColor, M.Fabric),
+		part("CapeOuter", Vector3.new(t.X * 1.48, t.Y * 2.25, 0.09), CFrame.new(0, -t.Y * 0.55, t.Z * 0.68) * capeAngle, boss.CapeColor, M.Fabric),
+		part("CapeLining", Vector3.new(t.X * 1.38, t.Y * 2.15, 0.05), CFrame.new(0, -t.Y * 0.55, t.Z * 0.63) * capeAngle, boss.CapeLining, M.Fabric),
+		cyl("ClaspL", Vector3.new(0.06, 0.22, 0.22), CFrame.new(-t.X * 0.34, t.Y * 0.36, -t.Z * 0.54) * ALONG_Z, boss.AccentColor, M.Metal),
+		cyl("ClaspR", Vector3.new(0.06, 0.22, 0.22), CFrame.new(t.X * 0.34, t.Y * 0.36, -t.Z * 0.54) * ALONG_Z, boss.AccentColor, M.Metal),
+	}, CFrame.identity)
+
+	local l = sizeOf(model, "LowerTorso")
+	ThiefKinds.attach(model, "LowerTorso", "thief_mastermind_belt_01", {
+		part("Belt", Vector3.new(l.X * 1.06, math.max(0.28, l.Y * 0.7), l.Z * 1.08), CFrame.identity, DARK, M.Leather),
+		part("Buckle", Vector3.new(0.32, 0.22, 0.08), CFrame.new(0, 0, -l.Z * 0.56), boss.AccentColor, M.Metal),
+	}, CFrame.identity)
+
+	gloves(model, "thief_mastermind_glove_01", WHITE, M.Fabric, suit)
+	boots(model, "thief_mastermind_boot_01", DARK, boss.AccentColor)
+	return model
+end
+
 local BUILDERS: { [string]: () -> Model? } = {
 	Pickpocket = pickpocket,
 	Breaker = breaker,
@@ -687,6 +745,7 @@ local BUILDERS: { [string]: () -> Model? } = {
 	Miner = miner,
 	Glazier = glazier,
 	Cutter = cutter,
+	Mastermind = mastermind,
 }
 
 -- Модель вора этого вида (ещё не в мире). disguise — чьей копией будет Фальшивый охранник;

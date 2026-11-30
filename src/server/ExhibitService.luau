@@ -905,9 +905,10 @@ local function guardDistance(position: Vector3, guards: { Vector3 }): number
 end
 
 -- Цель вора (блок 3: воры следят за охраной). guards — где стоят охранники.
---  mode = "Main"  — только Мона Лиза (если её уже снимают или несут — экспонат подальше от охраны);
---  mode = "Cheap" — дешёвый экспонат подальше от Моны Лизы (приманка уводит туда охрану);
---  mode = nil     — чаще Мона Лиза, если рядом с ней нет охраны, иначе экспонат, рядом с которым охраны нет.
+--  mode = "Main"      — только Мона Лиза (если её уже снимают или несут — экспонат подальше от охраны);
+--  mode = "Cheap"     — дешёвый экспонат подальше от Моны Лизы (приманка уводит туда охрану);
+--  mode = "Expensive" — самый дорогой экспонат, НЕ Мона Лиза (босс Mastermind, этап 9 S11);
+--  mode = nil         — чаще Мона Лиза, если рядом с ней нет охраны, иначе экспонат, рядом с которым охраны нет.
 -- avoid — экспонаты, которые уже выбрали другие воры (шахтёры вылезают у разных экспонатов).
 function ExhibitService.pickTarget(thief: Model?, mode: string?, guards: { Vector3 }?, avoid: { Exhibit }?): Exhibit?
 	local guardList = guards or {}
@@ -944,6 +945,18 @@ function ExhibitService.pickTarget(thief: Model?, mode: string?, guards: { Vecto
 			local distance = (exhibit.home.Position - home).Magnitude
 			if distance > bestDistance then
 				best, bestDistance = exhibit, distance
+			end
+		end
+		return best
+	end
+	if mode == "Expensive" then
+		local best, bestPrice, bestDistance = nil, -1, -1
+		for _, exhibit in others do
+			local info = (ExhibitConfig.Kinds :: any)[exhibit.id]
+			local price = if info and typeof(info.Price) == "number" then info.Price else 0
+			local distance = guardDistance(exhibit.stand, guardList)
+			if price > bestPrice or (price == bestPrice and distance > bestDistance) then
+				best, bestPrice, bestDistance = exhibit, price, distance
 			end
 		end
 		return best
