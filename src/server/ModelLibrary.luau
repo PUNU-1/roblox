@@ -234,6 +234,7 @@ ModelLibrary.Groups = {
 	Guards = "Guards",
 	Thieves = "Thieves",
 	Tourists = "Tourists",
+	GuardWall = "GuardWall", -- невидимые стены в наружных дверях (решение 122): сталкиваются только с охраной
 }
 
 function ModelLibrary.setupCollisionGroups()
@@ -247,6 +248,10 @@ function ModelLibrary.setupCollisionGroups()
 	PhysicsService:CollisionGroupSetCollidable(groups.Tourists, groups.Guards, false)
 	PhysicsService:CollisionGroupSetCollidable(groups.Tourists, groups.Thieves, false)
 	PhysicsService:CollisionGroupSetCollidable(groups.Thieves, groups.Thieves, false)
+	-- Стена для охраны: воры, туристы, полиция и лучи (у RaycastParams группа Default) проходят насквозь
+	for _, other in { "Default", groups.Thieves, groups.Tourists, groups.GuardWall } do
+		PhysicsService:CollisionGroupSetCollidable(groups.GuardWall, other, false)
+	end
 end
 
 function ModelLibrary.setCollisionGroup(root: Instance, group: string)

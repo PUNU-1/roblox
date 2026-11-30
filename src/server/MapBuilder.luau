@@ -2216,6 +2216,25 @@ local function buildEntrances(entrances: Folder)
 	-- Точки снаружи у каждой двери: тут появляются воры и туристы, сюда убегают воры. Туристы уходят за дверь
 	-- (атрибуты DoorPoint / DoorOutward) и тают, как только её прошли.
 	-- Какие из них сейчас входы — решает WingService.entrances() (у двери центра или в конце крыла).
+	-- В каждой наружной двери — невидимая стена только для охраны (этап 10, решение 122): охрана не выходит на улицу.
+	-- Группа GuardWall (ModelLibrary) не сталкивается с ворами, туристами и лучами; пути ворам она не портит (PassThrough).
+	local walls = newFolder(entrances.Parent :: Instance, MapSchema.GuardWalls)
+	for k = 0, 3 do
+		local T = turn(k)
+		local wall = Instance.new("Part")
+		wall.Name = SIDE_NAMES[k] .. "GuardWall"
+		wall.Size = Vector3.new(DOOR_HALF * 2 + 1, DOOR_H + 1, WALL_T)
+		wall.CFrame = T * CFrame.new(0, (DOOR_H + 1) / 2, HALF + WALL_T / 2)
+		wall.Anchored = true
+		wall.Transparency = 1
+		wall.CanTouch = false
+		wall.CastShadow = false
+		wall.CollisionGroup = ModelLibrary.Groups.GuardWall
+		local modifier = Instance.new("PathfindingModifier")
+		modifier.PassThrough = true
+		modifier.Parent = wall
+		wall.Parent = walls
+	end
 	for k = 0, 3 do
 		local T = turn(k)
 		local position = T * Vector3.new(0, 3, HALF + 11)

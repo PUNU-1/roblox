@@ -484,10 +484,54 @@ local function setupRemotes()
 	end)
 end
 
+-- Охрана не выходит на улицу (этап 10, решение 122): двери закрыты невидимыми стенами (MapBuilder), а если охранник
+-- всё-таки оказался снаружи (застрял, сбило с ног) — возвращаем его внутрь у ближайшего открытого входа.
+local function keepInside()
+	local cfg = Config.GuardWall
+	while true do
+		task.wait(cfg.CheckSeconds)
+		if not isRoundPhase() then
+			continue
+		end
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not (root and root:IsA("BasePart")) or player:GetAttribute(PlayerAttr.InRound) ~= true then
+				continue
+			end
+			local position = root.Position
+			if math.max(math.abs(position.X), math.abs(position.Z)) <= cfg.MuseumHalf then
+				continue
+			end
+			local best: CFrame? = nil
+			local bestDistance = math.huge
+			local folder = map:FindFirstChild(MapSchema.Entrances)
+			for _, marker in (if folder then folder:GetChildren() else {}) do
+				local door = marker:GetAttribute(GameState.EntranceAttr.DoorPoint)
+				local outward = marker:GetAttribute(GameState.EntranceAttr.DoorOutward)
+				if typeof(door) == "Vector3" and typeof(outward) == "Vector3" and math.abs(door.X) + math.abs(door.Z) > cfg.MuseumHalf - 10
+					and GameState.isEntranceOpen(marker)
+				then
+					local inside = door - outward * cfg.InsideOffset + Vector3.new(0, 3, 0)
+					local distance = (inside - position).Magnitude
+					if distance < bestDistance then
+						best, bestDistance = CFrame.lookAt(inside, inside - outward), distance
+					end
+				end
+			end
+			best = best or markerCFrame(MapSchema.PatrolSpawn)
+			if best then
+				moveCharacter(player, best)
+			end
+		end
+	end
+end
+
 function RoleService.init(builtMap: Instance)
 	map = builtMap
 	setupConsole()
 	setupRemotes()
+	task.spawn(keepInside)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do

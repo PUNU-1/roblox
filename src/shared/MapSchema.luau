@@ -21,6 +21,7 @@ local MapSchema = {
 	PaintingSpot = "PaintingSpot", -- где висит картина (для возврата)
 	PaintingLight = "PaintingLight", -- подсветка картины
 	PatrolSpawn = "PatrolSpawn", -- куда переносит охрану: перед Моной Лизой
+	GuardWalls = "GuardWalls", -- невидимые стены в наружных дверях: только для охраны (этап 10, решение 122)
 	LobbySpawn = "LobbySpawn", -- SpawnLocation в комнате охраны
 	StartCircle = "StartCircle", -- светящийся круг START SHIFT в лобби (прямо в Map): кто в нём — в команде
 	Skylight = "Skylight", -- стеклянный потолок над центром (стекольщики режут его в блоке 3)
