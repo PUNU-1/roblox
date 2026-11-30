@@ -46,6 +46,7 @@ local RecordStore = require(Server:WaitForChild("RecordStore"))
 local Audio = require(Server:WaitForChild("Audio"))
 local ProfileStore = require(Server:WaitForChild("ProfileStore"))
 local ProgressService = require(Server:WaitForChild("ProgressService"))
+local AnalyticsService = require(Server:WaitForChild("AnalyticsService"))
 local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = require(Server:WaitForChild("ShopService"))
 local ChestService = require(Server:WaitForChild("ChestService"))
@@ -339,15 +340,20 @@ local function runNight(night: number): (boolean, boolean)
 	AbilityService.beginNight()
 	local participants = RoleService.participants()
 	ScoreService.beginNight(participants)
+	if night == 1 then
+		AnalyticsService.funnelStepForPlayers(participants, Config.Analytics.Funnel.Night1Started)
+	end
 	Audio.startMusic(Config.Sounds.NightMusic)
 
-	local survived, aborted = true, false
+	local survived, aborted, monaLisaEscaped = true, false, false
 	local escapedConnection = ThiefService.Escaped.Event:Connect(function()
 		survived = false
+		monaLisaEscaped = true
 	end)
 	-- Грабитель налёта вынес Мону Лизу — тоже конец (блок 4)
 	local robberConnection = RobberService.Escaped.Event:Connect(function()
 		survived = false
+		monaLisaEscaped = true
 	end)
 	ThiefService.beginNight(night)
 	RobberService.beginNight()
@@ -399,6 +405,20 @@ local function runNight(night: number): (boolean, boolean)
 	AbilityService.endNight() -- датчики убираются, собаки успокаиваются
 	WeaponService.endNight() -- оружие из рук
 	Audio.stopMusic()
+	if not aborted then
+		local activeGuards = RoleService.participants()
+		local nightField = { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = ("Night%d"):format(night) }
+		if monaLisaEscaped then
+			AnalyticsService.customForPlayers(activeGuards, Config.Analytics.Custom.MonaLisaStolen, night, nightField)
+		end
+		if not survived then
+			AnalyticsService.customForPlayers(activeGuards, Config.Analytics.Custom.NightLost, night, nightField)
+		elseif night == 1 then
+			AnalyticsService.funnelStepForPlayers(activeGuards, Config.Analytics.Funnel.Night1Survived)
+		elseif night == 3 then
+			AnalyticsService.funnelStepForPlayers(activeGuards, Config.Analytics.Funnel.Night3Survived)
+		end
+	end
 	return survived, aborted
 end
 
@@ -410,6 +430,10 @@ local function runResults(survived: boolean, night: number): { Player }
 	setPhase(Phase.Results, if gameOver then Config.GameOver.ChoiceSeconds else Config.Phases.ResultsSeconds)
 	-- Был ли этой ночью налёт (достижение Raid Survivor)
 	local raided = table.find(WaveService.usedPlans(), Config.Raid.Title) ~= nil
+	if survived and raided then
+		local nightField = { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = ("Night%d"):format(night) }
+		AnalyticsService.customForPlayers(RoleService.participants(), Config.Analytics.Custom.RaidSurvived, night, nightField)
+	end
 	local results = ScoreService.finish(survived, raided)
 	local countsForRecords = Difficulty.countsForRecords(GameState.get(Attr.Difficulty))
 	local nightsSurvived = if survived then night else night - 1
