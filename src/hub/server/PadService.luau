@@ -19,6 +19,7 @@ local PlayerAttr = GameState.PlayerAttr
 local Settings = Config.Hub
 
 local Teleporter = require(script.Parent:WaitForChild("Teleporter"))
+local AnalyticsService = require(script.Parent:WaitForChild("AnalyticsService"))
 
 local STUDIO_TEXT = Teleporter.StudioText
 
@@ -396,6 +397,7 @@ local function trySeatPlayer(pad: Pad, player: Player)
 	pad.joinedAt[player] = now()
 	setPlayerPad(player, pad.index)
 	seat:Sit(humanoid)
+	AnalyticsService.funnelStep(player, Config.Analytics.Funnel.EnteredVan)
 	if pad.endsAt == 0 then
 		pad.endsAt = now() + Settings.CountdownSeconds
 	end

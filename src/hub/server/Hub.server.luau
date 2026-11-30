@@ -27,6 +27,7 @@ local ProfileStore = require(Server:WaitForChild("ProfileStore"))
 local ProgressService = require(Server:WaitForChild("ProgressService"))
 local FriendService = require(Server:WaitForChild("FriendService"))
 local Audio = require(Server:WaitForChild("Audio"))
+local AnalyticsService = require(Server:WaitForChild("AnalyticsService"))
 
 local PlayerAttr = GameState.PlayerAttr
 
@@ -179,6 +180,7 @@ end)
 local connections: { [Player]: { RBXScriptConnection } } = {}
 
 local function onPlayerAdded(player: Player)
+	AnalyticsService.funnelStep(player, Config.Analytics.Funnel.JoinedHub)
 	-- Вид от третьего лица (решение 75): обычная камера Roblox, мышь свободна. В музее — от первого лица.
 	local camera = Config.Hub.Camera
 	player.CameraMode = Enum.CameraMode.Classic
