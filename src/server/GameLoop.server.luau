@@ -103,7 +103,10 @@ AbilityService.init(map) -- умения классов: рывок, датчи�
 WeaponService.addTargets({
 	owns = ThiefService.isThief,
 	stun = function(model: Model)
-		return ThiefService.stun(model, Config.Weapons.Taser.StunThief)
+		local seconds = if model:GetAttribute(GameState.ThiefAttr.Kind) == "Mastermind"
+			then Config.Boss.StunSeconds
+			else Config.Weapons.Taser.StunThief
+		return ThiefService.stun(model, seconds)
 	end,
 })
 TrapService.init(map)

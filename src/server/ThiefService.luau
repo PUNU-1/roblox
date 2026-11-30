@@ -131,6 +131,7 @@ type Thief = {
 	scareReadyAt: number,
 	smokeUsed: boolean,
 	vanishReadyAt: number,
+	jamReadyAt: number, -- босс Mastermind: когда снова выключит камеру (S11)
 	standing: boolean,
 	footsteps: Sound?,
 	connections: { RBXScriptConnection },
@@ -420,6 +421,9 @@ end
 
 local function speedFor(thief: Thief, base: number): number
 	local speed = base * speedMultiplier * (thief.info.SpeedMul or 1)
+	if thief.state == "Escape" and thief.info.EscapeSpeedMul then
+		speed *= thief.info.EscapeSpeedMul
+	end
 	if thief.options.golden then
 		speed *= Config.Events.List.GoldenThief.SpeedMultiplier
 	end
@@ -1167,6 +1171,15 @@ local function updateThief(thief: Thief)
 	if updateSenses(thief, ThiefConfig.UpdateSeconds) then
 		return
 	end
+	if thief.info.IsBoss and SENSE_STATES[thief.state] and now() >= thief.jamReadyAt then
+		local camera = CameraService.nearestWorking(thief.root.Position)
+		if camera then
+			CameraService.disableTemporarily(camera, Config.Boss.CameraDisableSeconds)
+			thief.jamReadyAt = now() + Config.Boss.CameraDisableInterval
+		else
+			thief.jamReadyAt = now() + 2
+		end
+	end
 	local model = thief.model
 	local position = thief.root.Position
 	local carried = ExhibitService.getCarried(model)
@@ -1175,7 +1188,7 @@ local function updateThief(thief: Thief)
 	-- Выбираем, что делать
 	if carried then
 		thief.state = "Escape"
-	elseif mainBusy and mainBusy ~= model and BLOCK_STATES[thief.state] and not thief.options.disguise then
+	elseif mainBusy and mainBusy ~= model and BLOCK_STATES[thief.state] and not thief.options.disguise and not thief.info.IsBoss then
 		thief.state = "Block"
 	elseif thief.state == "Block" or thief.state == "Escape" then
 		thief.state = nextState(thief)
@@ -1554,6 +1567,7 @@ function ThiefService.spawnSpecial(options: Options): Model?
 		scareReadyAt = 0,
 		smokeUsed = false,
 		vanishReadyAt = now() + random:NextNumber(4, ThiefConfig.VanishCooldown),
+		jamReadyAt = now() + Config.Boss.CameraDisableFirstDelay,
 		standing = false,
 		footsteps = nil,
 		connections = {},

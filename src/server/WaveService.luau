@@ -38,6 +38,7 @@ export type Handle = {
 	model: Model?, -- модель, когда вор вошёл
 	spawned: boolean, -- очередь до него дошла (model может быть nil, если вор не собрался)
 	notBefore: number, -- не входить раньше этого времени
+	priority: boolean?, -- босс-ночь (S11): входит вне обычной очереди
 }
 
 -- Состояние одной волны (одного плана в волне). Планы хранят своё в data.
@@ -76,6 +77,7 @@ local lureReadyAt = 0
 local usedPlans: { string } = {} -- названия планов этой ночи для итога («Thieves used: …»)
 local lastPlan: string? = nil
 local raidWave: number? = nil -- какая волна этой ночи — налёт (блок 4)
+local bossWave: number? = nil -- какая волна этой ночи — босс Mastermind (этап 9, S11)
 local weeklyEvent = "" -- активное событие недели (этап 9, S10)
 
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
@@ -193,9 +195,26 @@ end
 
 ---------------------------------------------------------------- очередь воров
 
-local function enqueue(options: ThiefService.Options, delay: number?): Handle
-	local handle: Handle = { options = options, model = nil, spawned = false, notBefore = now() + (delay or 0) }
-	table.insert(queue, handle)
+local function enqueue(options: ThiefService.Options, delay: number?, priority: boolean?): Handle
+	local handle: Handle = {
+		options = options,
+		model = nil,
+		spawned = false,
+		notBefore = now() + (delay or 0),
+		priority = priority,
+	}
+	if priority then
+		local insertAt = #queue + 1
+		for i, existing in queue do
+			if not existing.priority then
+				insertAt = i
+				break
+			end
+		end
+		table.insert(queue, insertAt, handle)
+	else
+		table.insert(queue, handle)
+	end
 	return handle
 end
 
@@ -211,9 +230,10 @@ local function processQueue()
 	local index = 1
 	while index <= #queue and active do
 		local handle = queue[index]
+		local limit = maxAlive + (if handle.priority then 1 + Config.Boss.Helpers else 0)
 		if time < handle.notBefore then
 			index += 1
-		elseif ThiefService.aliveCount() >= maxAlive then
+		elseif ThiefService.aliveCount() >= limit then
 			break
 		else
 			table.remove(queue, index)
@@ -488,8 +508,34 @@ local function rememberPlan(plan: Plan)
 	end
 end
 
+-- Босс-ночь (этап 9, S11): Mastermind и 2 помощника выходят вместе.
+local function startBossWave(index: number)
+	local bossCfg = Config.Boss
+	if not table.find(usedPlans, bossCfg.PlanTitle) then
+		table.insert(usedPlans, bossCfg.PlanTitle)
+	end
+	local entrance = Api.entrance()
+	enqueue({
+		kind = "Mastermind",
+		target = "Expensive",
+		plan = bossCfg.PlanTitle,
+	}, 0, true)
+	local ctx = newCtx(index, bossCfg.Helpers, Basic :: any)
+	for helperIndex = 1, bossCfg.Helpers do
+		enqueue({
+			kind = pickKind(ctx, true),
+			entrance = entrance,
+			plan = bossCfg.PlanTitle,
+		}, helperIndex * bossCfg.HelperDelay, true)
+	end
+end
+
 -- Волна: ночь 1 и дебют нового вида — без плана; иначе 1 план (большая волна — 2–3 плана, воры делятся).
 local function startWave(index: number, wave: Wave, forceKind: string?)
+	if index == bossWave then
+		startBossWave(index)
+		return
+	end
 	if index == raidWave then
 		-- Налёт вместо воров этой волны: игроки × 3 вооружённых грабителя через одну дверь
 		RobberService.startRaid(playerCount)
@@ -640,6 +686,23 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 	local fresh = newKinds(nightNumber)
 	if raidWave == 1 and #fresh > 0 then
 		raidWave = if #waves >= 2 then 2 else nil -- первая волна — дебют нового вора
+	end
+	bossWave = nil
+	local bossCfg = Config.Boss
+	if nightNumber % bossCfg.EveryNights == 0 and #waves > 0 then
+		bossWave = if #waves >= 2 then 2 else 1
+		if raidWave == bossWave then
+			if #waves >= 3 then
+				raidWave = if bossWave == 2 then 3 else 2
+			else
+				raidWave = nil
+			end
+		end
+		task.delay(bossCfg.BannerDelay, function()
+			if active then
+				bannerRemote:FireAllClients(bossCfg.BannerText, "danger")
+			end
+		end)
 	end
 	announce(fresh)
 	thread = task.spawn(loop, waves, fresh)
