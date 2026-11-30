@@ -42,7 +42,8 @@
         "ProgressService": { "$path": "src/server/ProgressService.luau" },
         "FriendService": { "$path": "src/server/FriendService.luau" },
         "Audio": { "$path": "src/server/Audio.luau" },
-        "AnalyticsService": { "$path": "src/server/AnalyticsService.luau" }
+        "AnalyticsService": { "$path": "src/server/AnalyticsService.luau" },
+        "MapOptimizer": { "$path": "src/server/MapOptimizer.luau" }
       }
     },
     "StarterPlayer": {
@@ -55,7 +56,8 @@
         "Client": {
           "$path": "src/hub/client",
           "UI": { "$path": "src/client/UI" },
-          "DogAnimator": { "$path": "src/client/DogAnimator.luau" }
+          "DogAnimator": { "$path": "src/client/DogAnimator.luau" },
+          "PerfDetails": { "$path": "src/client/PerfDetails.client.luau" }
         }
       }
     }

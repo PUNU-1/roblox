@@ -28,6 +28,7 @@ local ProgressService = require(Server:WaitForChild("ProgressService"))
 local FriendService = require(Server:WaitForChild("FriendService"))
 local Audio = require(Server:WaitForChild("Audio"))
 local AnalyticsService = require(Server:WaitForChild("AnalyticsService"))
+local MapOptimizer = require(Server:WaitForChild("MapOptimizer"))
 
 local PlayerAttr = GameState.PlayerAttr
 
@@ -74,6 +75,8 @@ local map, pads = HubBuilder.build()
 PadService.init(pads)
 LeaderboardService.init(map) -- доска рекордов: топ-10 команд за всё время и за неделю
 HubGames.init(map) -- тир и полоса препятствий (этап 8, блок P), без наград
+MapOptimizer.apply(map)
+MapOptimizer.logCounts(map)
 
 -- Доска события недели на площади (этап 9, S10): сервер считает неделю UTC по os.time() и обновляет текст
 local function formatWeekLeft(seconds: number): string
