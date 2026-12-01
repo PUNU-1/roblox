@@ -1384,7 +1384,72 @@ export type BoxOptions = {
 	shadow: boolean?, -- тень на 1 клетку вниз-вправо
 	bevel: boolean?, -- светлая полоска сверху и тёмная снизу внутри заливки (кнопки)
 	zIndex: number?, -- ZIndex всей рамки среди соседей (по умолчанию 0 — под содержимым)
+	-- Этап 11, U7 (решение 138): рамка картинкой Meta AI, режется на 9 частей. Пусто — рамка кодом, как раньше.
+	image: string?,
+	slice: Rect?, -- SliceCenter картинки (углы не растягиваются)
+	sliceScale: number?, -- SliceScale: углы на экране = пиксели картинки × это
+	button: boolean?, -- кнопка: PixelIcon.recolor меняет картинку на кнопку ближайшего цвета
 }
+
+---------------------------------------------------------------- картинки Meta AI (этап 11, U7)
+
+local function hasImage(id: any): boolean
+	return typeof(id) == "string" and id ~= ""
+end
+
+-- Картинка, которая режется на 9 частей, на весь parent.
+function PixelIcon.slice(parent: Instance, image: string, slice: Rect, scale: number, zIndex: number?): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.Name = "Image"
+	label.BackgroundTransparency = 1
+	label.BorderSizePixel = 0
+	label.Size = UDim2.fromScale(1, 1)
+	label.Image = image
+	label.ScaleType = Enum.ScaleType.Slice
+	label.SliceCenter = slice
+	label.SliceScale = scale
+	label.ZIndex = zIndex or 1
+	label.Parent = parent
+	return label
+end
+
+-- Кнопка-картинка ближайшего цвета (зелёная, красная, синяя, жёлтая, серая); nil — картинки нет.
+local BUTTON_COLORS: { { color: Color3, key: string } } = {
+	{ color = Color3.fromHex("3FB56B"), key = "Green" },
+	{ color = Color3.fromHex("C8343A"), key = "Red" },
+	{ color = Color3.fromHex("2E4170"), key = "Blue" },
+	{ color = Color3.fromHex("1E2A44"), key = "Blue" },
+	{ color = Color3.fromHex("3BC6C1"), key = "Blue" },
+	{ color = Color3.fromHex("8E5BC2"), key = "Blue" },
+	{ color = Color3.fromHex("D4A93A"), key = "Yellow" },
+	{ color = Color3.fromHex("FFD23F"), key = "Yellow" },
+	{ color = Color3.fromHex("8A93A6"), key = "Gray" },
+	{ color = Color3.fromHex("4A5266"), key = "Gray" },
+}
+function PixelIcon.buttonImage(fill: Color3): string?
+	local best, bestDistance = "Blue", math.huge
+	for _, entry in BUTTON_COLORS do
+		local c = entry.color
+		local distance = (c.R - fill.R) ^ 2 + (c.G - fill.G) ^ 2 + (c.B - fill.B) ^ 2
+		if distance < bestDistance then
+			best, bestDistance = entry.key, distance
+		end
+	end
+	local id = (Real.Buttons :: any)[best]
+	return if hasImage(id) then id else nil
+end
+
+-- Плашка HUD картинкой (Money / Timer / Diamonds) на весь parent; nil — картинки нет (всё как раньше).
+function PixelIcon.plate(parent: Instance, kind: string, zIndex: number?): ImageLabel?
+	local frames = Real.Frames :: any
+	local id = frames[kind]
+	if not (Realistic and hasImage(id)) then
+		return nil
+	end
+	local label = PixelIcon.slice(parent, id, frames.PlateSlice, frames.PlateSliceScale, zIndex)
+	label.Name = "Plate"
+	return label
+end
 
 -- Пиксельная рамка на весь parent: снаружи внутрь слои по клетке, углы ступеньками. Возвращает Frame рамки и
 -- отступ заливки от края в пикселях (содержимое ставь внутрь этого отступа).
@@ -1395,6 +1460,16 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 	root.BorderSizePixel = 0
 	root.Size = UDim2.fromScale(1, 1)
 	root.ZIndex = options.zIndex or 0
+	local image, slice = options.image, options.slice
+	if Realistic and image and hasImage(image) and slice then
+		-- Этап 11, U7: рамка картинкой Meta AI (9 частей); отступ содержимого — толщина её края на экране
+		local scale = options.sliceScale or 0.12
+		local label = PixelIcon.slice(root, image, slice, scale, (options.zIndex or 0) + 1)
+		label.ResampleMode = if Real.Pixelated then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default
+		root:SetAttribute("SliceButton", options.button == true)
+		root.Parent = parent
+		return root, math.max(2, math.floor(math.min(slice.Min.X, slice.Min.Y) * scale + 0.5))
+	end
 	if options.shadow then
 		-- Мультяшный стиль: тёмная «подошва» прямо под рамкой (объём), пиксельный — тень вниз-вправо
 		local real = Config.PixelUI.Real
@@ -1481,6 +1556,15 @@ end
 
 -- Перекрасить заливку рамки (кнопка поменяла цвет): последний слой и полоски bevel.
 function PixelIcon.recolor(box: Frame, layerCount: number, fill: Color3)
+	if box:GetAttribute("SliceButton") == true then
+		-- кнопка-картинка: та же кнопка ближайшего цвета (серая — выключена)
+		local label = box:FindFirstChild("Image")
+		local id = PixelIcon.buttonImage(fill)
+		if label and label:IsA("ImageLabel") and id then
+			label.Image = id
+		end
+		return
+	end
 	for _, part in box:GetChildren() do
 		if part:IsA("Frame") then
 			if part.Name == "Layer" .. layerCount then

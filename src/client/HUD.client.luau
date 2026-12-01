@@ -184,7 +184,22 @@ local moneyFrame = Theme.new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = gui,
 })
-local moneyLabel = Theme.label({ Size = UDim2.fromScale(1, 1), TextColor3 = Colors.Gold, Text = "$0", TextXAlignment = Enum.TextXAlignment.Right, MaxTextSize = 24, Parent = moneyFrame })
+local moneyLabel = Theme.label({ Size = UDim2.fromScale(1, 1), TextColor3 = Colors.Gold, Text = "$0", TextXAlignment = Enum.TextXAlignment.Right, MaxTextSize = 24, ZIndex = 3, Parent = moneyFrame })
+-- Этап 11, U7: плашки денег и таймера картинками Meta AI (пусто — без плашки, как раньше)
+local moneyPlate = PixelIcon.plate(moneyFrame, "Money", 1)
+if moneyPlate then
+	moneyPlate.Position = UDim2.fromOffset(-6, -6)
+	moneyPlate.Size = UDim2.new(1, 12, 1, 12)
+	local coins = PixelIcon.new("Coins", true, 3)
+	coins.AnchorPoint = Vector2.new(0, 0.5)
+	coins.Position = UDim2.new(0, 2, 0.5, 0)
+	coins.Size = UDim2.fromOffset(30, 30)
+	coins.Parent = moneyFrame
+end
+local timerPlate = PixelIcon.plate(topBar, "Timer", 1)
+if timerPlate then
+	topLabel.ZIndex = 3
+end
 Theme.padding(6).Parent = moneyFrame
 moneyFrame.Visible = not TOUCH_TOP -- телефон: деньги — в строке сверху по центру
 Theme.pixelize(topLabel, moneyLabel)

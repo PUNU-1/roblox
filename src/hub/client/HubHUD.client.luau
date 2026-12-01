@@ -166,6 +166,19 @@ refreshFriendLine()
 ---------------------------------------------------------------- алмазы 💎 (этап 4, блок 1)
 -- Справа вверху: пиксельный алмаз и число (сохраняются навсегда). В Studio без доступа к API — пометка.
 
+-- Этап 11, U7: плашка алмазов картинкой Meta AI под иконкой и числом (пусто — без плашки)
+local diamondPlateHolder = Theme.new("Frame", {
+	Name = "DiamondPlate",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -8, 0, 12),
+	Size = UDim2.fromOffset(200, 52),
+	BackgroundTransparency = 1,
+	ZIndex = 1,
+	Parent = gui,
+})
+if not PixelIcon.plate(diamondPlateHolder, "Diamonds", 1) then
+	diamondPlateHolder:Destroy()
+end
 local diamondIcon = PixelIcon.new("Diamond", true, 2)
 diamondIcon.AnchorPoint = Vector2.new(1, 0)
 diamondIcon.Position = UDim2.new(1, -16, 0, 10)

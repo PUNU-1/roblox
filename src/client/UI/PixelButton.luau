@@ -385,11 +385,18 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		ZIndex = z,
 	})
 	local scale = Theme.new("UIScale", { Parent = root })
+	-- Этап 11, U7: кнопка картинкой Meta AI ближайшего цвета (9 частей); нет картинки — рамка кодом
+	local buttons = Settings.Real.Buttons
+	local height = if root.Size.Y.Offset > 0 then root.Size.Y.Offset else 48
 	local box, inset = PixelIcon.box(root, cell, {
 		layers = { PixelIcon.Outline, fill },
 		bevel = true,
 		shadow = true,
 		zIndex = z,
+		image = PixelIcon.buttonImage(fill),
+		slice = buttons.Slice,
+		sliceScale = math.clamp(height * buttons.SliceScale / 48, 0.05, 0.25),
+		button = true,
 	})
 	local label = Theme.pixelLabel({
 		Name = "Label",

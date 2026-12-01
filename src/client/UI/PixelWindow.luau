@@ -81,7 +81,14 @@ function PixelWindow.new(props: Props): Window
 		Active = true,
 		Parent = overlay,
 	})
-	local _, inset = PixelIcon.box(panel, cell, { layers = frameLayers(), shadow = true })
+	local frames = Config.PixelUI.Real.Frames
+	local _, inset = PixelIcon.box(panel, cell, {
+		layers = frameLayers(),
+		shadow = true,
+		image = frames.Window, -- этап 11, U7: рамка окна картинкой Meta AI (пусто — кодом)
+		slice = frames.WindowSlice,
+		sliceScale = frames.WindowSliceScale,
+	})
 	local scale = Theme.new("UIScale", { Parent = panel })
 
 	local title = Theme.pixelLabel({
@@ -249,7 +256,15 @@ end
 
 -- Пиксельная рамка для части окна (карточка, подтверждение): тёмная заливка, золотой контур.
 function PixelWindow.box(parent: Instance, fill: Color3?, border: Color3?): number
-	local _, inset = PixelIcon.box(parent, 3, { layers = { PixelIcon.Outline, border or Colors.Gold, fill or Colors.Navy }, shadow = true })
+	local frames = Config.PixelUI.Real.Frames
+	local _, inset = PixelIcon.box(parent, 3, {
+		layers = { PixelIcon.Outline, border or Colors.Gold, fill or Colors.Navy },
+		shadow = true,
+		-- этап 11, U7: картинка рамки окна (только золотая рамка по умолчанию — у цветных своя рамка кодом)
+		image = if border == nil and fill == nil then frames.Window else nil,
+		slice = frames.WindowSlice,
+		sliceScale = frames.WindowSliceScale * 0.7,
+	})
 	return inset
 end
 
