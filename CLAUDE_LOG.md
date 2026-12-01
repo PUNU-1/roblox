@@ -595,3 +595,8 @@
     - **Как устроено:** Remote `AdminCommand` (строка — имя команды). `AdminService` выполняет, только если `player.UserId` в `Config.Admin.UserIds`, не чаще раза в 0,3 сек; ошибку команды пишет в Output. Ответ — баннер «ADMIN: …» только этому игроку. Режим бога — атрибут `AdminGod` (ставит только сервер), `HealthService.damage` его пропускает. Пропуск фазы — `PhaseEndsAt` = сейчас, игровой цикл сам заканчивает день или ночь.
     - **Заодно найдена ошибка этапа 10:** `Cutscenes.client` ждал папку воров внутри карты, а она лежит прямо в Workspace — катсцены «RAID!» и «MASTERMIND» не запускались никогда. Исправлено, обе проверены в Studio.
 
+92. **Решил Claude — товары за Robux и значки (01.12, решение 131):** созданы через Open Cloud из Studio (место хаба открыто из Roblox), Roblox видит их (`GetProductInfo`: 10 Diamonds = 25, 150 Diamonds = 249, Unlock Keeper = 249; значок First Arrest включён).
+    - **Как:** `POST /developer-products/v2/universes/10778448796/developer-products` (multipart, картинка обязательна, иначе 415) и `POST /legacy-badges/v1/universes/10778448796/badges` с `expectedCost = 0` — 6-й значок за день Roblox отказал («Expected badge cost is different»), Robux не списаны.
+    - **Картинки** — иконки из Meta AI (`tools/nvidia/out/icons`): алмаз для наборов, свой значок у каждого класса (у Dog Handler — глаз, у Assault — огонь); значки — наручники, луна, медаль, фонарик, огонь.
+    - **Осталось:** 5 значков со 02.12 (для них: Trophy, Thief, Medkit, Shop, Painting); пересобрать и опубликовать оба места — без публикации магазин и значки в игре не появятся.
+
