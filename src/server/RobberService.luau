@@ -1332,7 +1332,7 @@ end
 local function surrenderAll()
 	GameState.set(Attr.PoliceArrived, true)
 	bannerRemote:FireAllClients("POLICE ARRIVED! ARREST THE ROBBERS!", "info")
-	Audio.playOnce(Config.Sounds.Alarm, nil, Config.Sounds.AlarmVolume, Config.Sounds.AlarmSeconds, Config.Sounds.PoliceSpeed)
+	Audio.playOnce(Config.Sounds.PoliceSiren, nil, Config.Sounds.PoliceSirenVolume, Config.Sounds.PoliceSirenSeconds)
 	policeArrive()
 	local time = now()
 	for model, robber in robbers do

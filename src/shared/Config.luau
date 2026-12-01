@@ -1492,15 +1492,20 @@ local Config = {
 		SpawnWait = 0.35, -- новый грабитель или босс: подождать, пока модель соберётся
 		RaidSeconds = 2.4, -- налёт: камера у первого грабителя, надпись RAID!
 		BossSeconds = 2.8, -- босс: камера перед Mastermind
-		Arrival = { -- начало смены: фургон охраны у южного входа (координаты карты MapBuilder: дверь на z = 130)
+		Arrival = { -- начало смены (переделано 01.12): фургон едет вдоль фасада к южному входу (дверь на z = 130)
 			Delay = 0.6, -- после переноса в музей
 			DoorZ = 130,
-			VanX = 7, -- фургон едет по краю дорожки к домику SECURITY
-			StartZ = 194,
-			ParkZ = 152,
-			DriveSeconds = 2.4,
-			WalkSeconds = 1.6, -- охранники выходят и идут к двери
-			EnterSeconds = 1.2, -- камера влетает в дверь
+			RoadZ = 152, -- дорога вдоль фасада (только на время сцены), по площади перед входом
+			StartX = 55, -- фургон въезжает справа
+			ParkX = 7, -- и тормозит здесь (сдвижная дверь чуть правее входа, нос фургона — у дорожки к двери)
+			DriveSeconds = 2.6,
+			BrakeSeconds = 1.1, -- последние столько секунд тормозит до нуля
+			DoorSeconds = 0.45, -- сдвижная дверь отъезжает
+			HopSeconds = 0.35, -- охранник выпрыгивает из фургона
+			Stagger = 0.3, -- следующий выпрыгивает через столько секунд
+			WalkSpeed = 8.5, -- стадов в секунду: обычный шаг, анимация ходьбы аватара под эту скорость
+			WalkSeconds = 1.8, -- второй кадр: охранники выходят и идут к входу (до колонн портика — они бы закрыли)
+			EnterSeconds = 2, -- третий кадр: камера идёт за ними к дверям
 		},
 		Night = { -- начало ночи: фасад ночью, камера в дверь и к своему охраннику
 			Delay = 0.9, -- после затемнения Transitions.client
@@ -1811,6 +1816,8 @@ local Config = {
 	-- Звуки. ВСЕ ВРЕМЕННЫЕ: подобрал Claude из открытой библиотеки Roblox (ProSoundEffects, DistrokidOfficial),
 	-- владелец и друг заменят на свои (GEMINI.md, задание 18). Номер вставляется как "rbxassetid://НОМЕР".
 	-- Пустая строка "" — звука нет.
+	-- Звуки: 01.12 большая часть временных заменена настоящими из библиотеки Pro Sound Effects (лицензия Roblox,
+	-- можно в любой игре). «ВРЕМЕННЫЙ» — ещё стандартный звук Roblox.
 	Sounds = {
 		ThiefStep = "rbxasset://sounds/action_footsteps_plastic.mp3", -- ВРЕМЕННЫЙ: стандартные шаги Roblox
 		Alarm = "rbxassetid://9125544264", -- ВРЕМЕННЫЙ: Elevator Alarm Bell (кража, лазерная сетка, сигнализация)
@@ -1818,8 +1825,8 @@ local Config = {
 		DayMusic = "rbxassetid://79463407625396", -- ВРЕМЕННЫЙ: Easy Listening Positive Jazz (спокойный день)
 		Arrest = "rbxassetid://9114763696", -- ВРЕМЕННЫЙ: Handcuff Movement 4 (наручники)
 		-- Блок R: подкат и наручники (ВРЕМЕННЫЕ — стандартные звуки Roblox с другой высотой тона)
-		TackleHit = "rbxasset://sounds/action_jump_land.mp3", -- подкат попал: глухой удар
-		TackleHitSpeed = 0.7,
+		TackleHit = "rbxassetid://9113480915", -- подкат попал: Body Fall Thud 2
+		TackleHitSpeed = 1,
 		TackleHitVolume = 1,
 		TackleMiss = "rbxasset://sounds/action_jump_land.mp3", -- промах: охранник проехал по полу
 		TackleMissSpeed = 1.35,
@@ -1827,30 +1834,30 @@ local Config = {
 		Cuff = "rbxassetid://9114763696", -- одно нажатие наручников: щелчок (тот же Handcuff Movement, выше тоном)
 		CuffSpeed = 1.6,
 		CuffVolume = 0.7,
-		PoliceWhistle = "rbxassetid://9125544264", -- ВРЕМЕННЫЙ: полиция забирает вора (Elevator Alarm Bell выше тоном, коротко)
-		PoliceWhistleSpeed = 1.9,
+		PoliceWhistle = "rbxassetid://9118114334", -- полиция забирает вора: Referee Whistle Interior Gymnasium 1
+		PoliceWhistleSpeed = 1,
 		PoliceWhistleVolume = 0.5,
-		ComboArrest = "rbxasset://sounds/electronicpingshort.wav", -- ВРЕМЕННЫЙ: DOUBLE / TRIPLE ARREST
+		ComboArrest = "rbxassetid://9126073001", -- DOUBLE / TRIPLE ARREST: Synth Sparkle Tone Ding
 		ComboArrestVolume = 0.8,
-		GateClose = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: решётка падает (глухой лязг, ниже тоном)
-		GateCloseSpeed = 0.55,
-		GateOpen = "rbxasset://sounds/action_get_up.mp3", -- ВРЕМЕННЫЙ: решётка поднимается
-		GateOpenSpeed = 0.7,
+		GateClose = "rbxassetid://9116632772", -- решётка падает: Metal Gate Slam 1
+		GateCloseSpeed = 1,
+		GateOpen = "rbxassetid://9116875342", -- решётка поднимается: Metal Squealing Metal Tube Gate Open Close 2
+		GateOpenSpeed = 1,
 		GateVolume = 1,
-		MedkitUse = "", -- аптечка: щелчок замков и бинт (этап 8, блок O; пустой — без звука, подберёт Claude)
-		VestOn = "", -- бронежилет: липучки
-		Screwdriver = "", -- отвёртка при ремонте
+		MedkitUse = "rbxassetid://9113266090", -- аптечка: Bandage Peel 1
+		VestOn = "rbxassetid://9113836270", -- бронежилет, липучки: Cloth Rip Zippy 4
+		Screwdriver = "rbxassetid://9118855069", -- отвёртка при ремонте: Screwdriver 2
 		ActionVolume = 0.5,
 		Purchase = "rbxassetid://9113728042", -- ВРЕМЕННЫЙ: Cash Register 1 (вклад денег, билет туриста)
 		HallOpen = "rbxassetid://9120805690", -- ВРЕМЕННЫЙ: Wood Break Door Cracks (доски падают)
 		CameraBreak = "rbxassetid://9114277402", -- ВРЕМЕННЫЙ: Electric Zaps 6 (вор сломал камеру)
 		CameraSwitch = "rbxassetid://9120484192", -- ВРЕМЕННЫЙ: Wall Light Switch (переключение камер, слышит только смотрящий)
 		CaseBang = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: стандартный звук Roblox — вор пинает витрину
-		GlassSmash = "rbxasset://sounds/impact_explosion_03.mp3", -- ВРЕМЕННЫЙ: стандартный взрыв выше тоном — витрина разбита
-		Punch = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: удар Громилы
+		GlassSmash = "rbxassetid://9114615010", -- витрина разбита: Glass Smashes 7
+		Punch = "rbxassetid://9117969687", -- удар Громилы: Punch Kit Beefy Hit 2
 		GuardFall = "rbxasset://sounds/oof.ogg", -- ВРЕМЕННЫЙ: охранник падает (классическое «oof»)
 		GuardGetUp = "rbxasset://sounds/action_get_up.mp3", -- ВРЕМЕННЫЙ: охранник встаёт
-		Dig = "rbxasset://sounds/impact_explosion_03.mp3", -- ВРЕМЕННЫЙ: стандартный взрыв ниже тоном — гул подкопа
+		Dig = "rbxassetid://9114084044", -- подкоп: Dirt Digging With Pick 5
 		GlassCut = "", -- стеклорез режет тихо (звука нет)
 		Sparks = "rbxassetid://9114277402", -- ВРЕМЕННЫЙ: Electric Zaps 6 — искры у щитка, свет гаснет
 		PowerOn = "rbxassetid://9120484192", -- ВРЕМЕННЫЙ: Wall Light Switch — свет вернули
@@ -1860,10 +1867,10 @@ local Config = {
 		HurtVolume = 0.6,
 		GuardDownVolume = 0.9,
 		-- Выстрелы: ВРЕМЕННЫЕ — стандартный взрыв Roblox высоко тоном (короткий хлопок), шокер — Electric Zaps
-		Shots = {
-			Pistol = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.5, Speed = 2.4 },
-			Rifle = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.38, Speed = 3 },
-			Shotgun = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.7, Speed = 1.55 },
+		Shots = { -- 01.12: настоящие выстрелы (Pro Sound Effects)
+			Pistol = { Id = "rbxassetid://9117399569", Volume = 0.5, Speed = 1 }, -- Pistol Single Shots 1
+			Rifle = { Id = "rbxassetid://9113180776", Volume = 0.35, Speed = 1 }, -- Assault Rifle 9
+			Shotgun = { Id = "rbxassetid://9112913564", Volume = 0.6, Speed = 1 }, -- 12 Gauge Shotgun 9
 			Taser = { Id = "rbxassetid://9114277402", Volume = 0.6, Speed = 1.5 },
 		},
 		ShotRollOff = 160, -- выстрелы слышно далеко
@@ -1872,18 +1879,20 @@ local Config = {
 		EmptySpeed = 1.7,
 		HitSpeed = 2.3,
 		ClickVolume = 0.7,
-		Baton = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: удар дубинкой
-		BatonSpeed = 1.3,
+		Baton = "rbxassetid://9120728815", -- удар дубинкой: Whoosh Heavy Punches 1
+		BatonSpeed = 1,
 		BatonVolume = 0.9,
-		Smoke = "rbxasset://sounds/impact_water.mp3", -- ВРЕМЕННЫЙ: шипение дымовой шашки (вода ниже тоном)
-		SmokeSpeed = 0.55,
+		Smoke = "rbxassetid://9113052976", -- шипение дымовой шашки: Air Burst Bus Brake 2
+		SmokeSpeed = 1,
 		SmokeVolume = 0.8,
 		RobberDown = "rbxasset://sounds/oof.ogg", -- ВРЕМЕННЫЙ: грабитель упал (ниже тоном)
 		RobberDownSpeed = 0.75,
-		PoliceSpeed = 0.75, -- сирена полиции — та же Alarm ниже тоном (ВРЕМЕННАЯ)
-		Heal = "rbxasset://sounds/action_get_up.mp3", -- ВРЕМЕННЫЙ: аптечка подействовала
-		HealVolume = 0.7,
-		HealSpeed = 1.4,
+		PoliceSiren = "rbxassetid://9117810961", -- приехала полиция: Police Siren Slow Vehicle Away 2
+		PoliceSirenVolume = 0.7,
+		PoliceSirenSeconds = 6,
+		Heal = "rbxassetid://9116394545", -- аптечка подействовала: Magic Glows Soft Clusters Of Chiming Hits 1
+		HealVolume = 0.6,
+		HealSpeed = 1,
 		StepVolume = 0.6,
 		StepRollOff = 30, -- шаги слышно только рядом
 		EffectRollOff = 60, -- звуки у деталей (касса, доски, камера) слышно в этом радиусе
@@ -1899,33 +1908,33 @@ local Config = {
 		CaseBangVolume = 1,
 		CaseBangSpeed = 1.5, -- выше тоном: звонкий удар по стеклу
 		GlassSmashVolume = 0.6,
-		GlassSmashSpeed = 1.9,
+		GlassSmashSpeed = 1,
 		PunchVolume = 1,
-		PunchSpeed = 0.8, -- ниже тоном: тяжёлый удар
+		PunchSpeed = 1,
 		GuardFallVolume = 0.8,
 		GuardGetUpVolume = 0.6,
 		DigVolume = 0.7,
-		DigSpeed = 0.45, -- низкий гул
+		DigSpeed = 1,
 		SparksVolume = 0.8,
 		PowerOnVolume = 0.8,
 		-- блок 5: классы (ВРЕМЕННЫЕ, из тех же стандартных звуков Roblox)
-		Dash = "rbxasset://sounds/action_falling.ogg", -- ВРЕМЕННЫЙ: рывок — свист ветра (слышит сам игрок)
+		Dash = "rbxassetid://9126229255", -- рывок (слышит сам игрок): Whoosh By Fast Airy Swooshing
 		DashVolume = 0.5,
-		DashSpeed = 1.6,
-		Bark = "rbxasset://sounds/oof.ogg", -- ВРЕМЕННЫЙ: лай собаки — классическое «oof» высоко тоном звучит как «гав»
+		DashSpeed = 1,
+		Bark = "rbxassetid://187873574", -- лай собаки: Dog Bark Source (в библиотеке Pro Sound Effects лая нет)
 		BarkVolume = 0.9,
-		BarkSpeed = 1.75,
+		BarkSpeed = 1,
 		BarkRollOff = 70,
 		SensorBeep = "rbxasset://sounds/volume_slider.ogg", -- ВРЕМЕННЫЙ: писк датчика — щелчок высоко тоном, 3 раза
 		SensorBeepVolume = 0.8,
 		SensorBeepSpeed = 2.6,
 		SensorPlace = "rbxasset://sounds/action_jump_land.mp3", -- ВРЕМЕННЫЙ: датчик поставили на пол
 		SensorPlaceVolume = 0.6,
-		DetectiveMark = "", -- этап 9, S5: метка Детектива (пустой — подберёт Claude)
+		DetectiveMark = "rbxassetid://9113678227", -- метка Детектива: Camera Shutter 1
 		DetectiveMarkVolume = 0.6,
-		SafeLock = "", -- этап 9, S5: экспонат убран в сейф Хранителя (пустой — подберёт Claude)
+		SafeLock = "rbxassetid://9116728376", -- экспонат убран в сейф Хранителя: Metal Latches 2
 		SafeLockVolume = 0.7,
-		SafeOpen = "", -- этап 9, S5: сейф открылся (пустой — подберёт Claude)
+		SafeOpen = "rbxassetid://9114142431", -- сейф открылся: Door Latch Open And Close 2
 		SafeOpenVolume = 0.5,
 		SensorPlaceSpeed = 1.8,
 		-- этап 6, блок J2: переходы день ↔ ночь
@@ -1933,25 +1942,25 @@ local Config = {
 		NightStartVolume = 0.45,
 		NightStartSpeed = 0.55,
 		-- этап 7, L1: фонарик
-		FlashlightClick = "", -- щелчок фонарика (пустой — без звука, подберёт Claude)
+		FlashlightClick = "rbxassetid://9114480271", -- щелчок фонарика: Flashlight On Off Clicks 13
 		FlashlightClickVolume = 0.6,
 		-- этап 7, L4: звук (новые ID пустые — подберёт Claude, решение 94)
 		FootstepMarble = "", -- шаги игроков по мрамору (SoundId для Running в HumanoidRootPart)
-		TenseMusic = "", -- тревожная ночная музыка (когда вор с экспонатом близко к выходу)
+		TenseMusic = "rbxassetid://1839336610", -- тревожная музыка (вор с экспонатом близко к выходу): Cartoon Chase (APM)
 		DangerDistance = 25, -- стадов до выхода (WingService.entrances), чтобы включилась тревожная музыка
 		DangerCheckSeconds = 0.5, -- как часто сервер проверяет опасность у выхода
 		DangerFadeSeconds = 1.5, -- плавный переход ночная музыка ↔ тревожная музыка
 		ReverbCheckSeconds = 0.25, -- как часто клиент проверяет зал для эха
-		Siren = "", -- сирена, когда экспонат вынесли из музея
+		Siren = "rbxassetid://9119164820", -- сирена, когда экспонат вынесли из музея: Siren Variety 15
 		SirenVolume = 0.8,
 		SirenSeconds = 3,
-		AlarmBeep = "", -- короткий сигнал, когда вор взял экспонат
+		AlarmBeep = "rbxassetid://9113083860", -- короткий сигнал, когда вор взял экспонат: Alarm Beeps 1
 		AlarmBeepVolume = 0.7,
 		AlarmBeepSeconds = 1.5,
 		-- этап 7, M2: события ночи (гроза; новые ID пустые — подберёт Claude, решение 94)
-		Thunder = "", -- гром во время грозы
+		Thunder = "rbxassetid://9120016037", -- гром во время грозы: Thunder Cracks Big Rumbling Blasts Booming 1
 		ThunderVolume = 0.85,
-		Rain = "", -- шум дождя во время грозы
+		Rain = "rbxassetid://9118029218", -- шум дождя во время грозы (по кругу): Rain 2
 		RainVolume = 0.35,
 	},
 
