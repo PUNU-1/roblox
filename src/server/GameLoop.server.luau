@@ -60,6 +60,8 @@ local Attr = GameState.Attr
 -- Этап 11 (U2–U4): выбор создателя фургона для этого забега (nil — команда не из хаба)
 local hubRun: { difficulty: string, mode: string, saveOwner: number }? = nil
 local saveOwner = 0 -- в чей слот RunSave_v1 сохраняется забег (0 — не сохраняем: не из хаба)
+local pendingMoney: { [string]: number } = {} -- деньги и вещи для своих из хаба, долетевших позже на CONTINUE
+local pendingGear: { [string]: { [string]: any } } = {}
 
 ProfileStore.init() -- алмазы 💎 и купленные классы (этап 4, блок 1): грузятся сразу, как игрок вошёл
 -- Опыт, уровни, задания, достижения (этап 6, блок H1). От первого лица своя плашка над головой не видна
@@ -273,9 +275,11 @@ local function runLobby(): { Player }
 	end
 end
 
+local restoreAdmittedPlayers: ({ Player }) -> ()
+
 -- День: светло, туристы, покупки. Возвращает false, если все ушли.
 local function runDay(night: number, startBanner: string?, startBannerKind: string?): boolean
-	VoteService.admitApproved() -- кого пустили голосованием, входят с утра
+	restoreAdmittedPlayers(VoteService.admitApproved()) -- кого пустили голосованием, входят с утра
 	AbilityService.beginDay() -- умения готовы, у техника снова есть датчик
 	ExhibitService.returnAll()
 	HeistFx.resetForDay() -- следы воров убраны: витрины, дыры в полу, дыра в стеклянном потолке
@@ -527,6 +531,8 @@ local function finishRun()
 			end
 		end
 	end -- вклады в недокупленное забыты: в новом забеге всё с нуля
+	table.clear(pendingMoney)
+	table.clear(pendingGear)
 	setLighting(Config.Lighting.Lobby)
 	MapBuilder.setDayLights(map, false)
 	GameState.set(Attr.NightNumber, 0)
@@ -576,9 +582,46 @@ local function saveRun(night: number)
 	end)
 end
 
+local function restoreSavedPlayer(player: Player, deferGear: boolean)
+	local key = tostring(player.UserId)
+	local money = pendingMoney[key]
+	local gear = pendingGear[key]
+	pendingMoney[key] = nil
+	pendingGear[key] = nil
+	if money ~= nil then
+		player:SetAttribute(GameState.PlayerAttr.Money, math.max(0, math.floor(tonumber(money) or 0)))
+	end
+	if gear == nil then
+		return
+	end
+	if deferGear then
+		task.spawn(function()
+			task.wait() -- InRound только что включился и WeaponService очистил вещи — свои ставим после
+			if player.Parent and RoleService.isParticipant(player) then
+				WeaponService.restore(player, gear)
+			end
+		end)
+	else
+		WeaponService.restore(player, gear)
+	end
+end
+
+restoreAdmittedPlayers = function(admitted: { Player })
+	if next(pendingMoney) == nil and next(pendingGear) == nil then
+		return
+	end
+	for _, player in admitted do
+		if player.Parent then
+			restoreSavedPlayer(player, true)
+		end
+	end
+end
+
 -- CONTINUE: музей как в сохранении, до первого дня. Возвращает ночь и стартовую надпись (1 — новая игра).
 -- Деньги игрока, которого нет в сохранении, — $0 (ScoreService.beginRun уже обнулил).
 local function restoreRun(participants: { Player }): (number, string?, string?)
+	table.clear(pendingMoney)
+	table.clear(pendingGear)
 	local ok, data = RunSave.load(saveOwner)
 	if not data then
 		return 1, if ok then "No saved run - new game" else "Saved run did not load - new game", "danger"
@@ -589,12 +632,12 @@ local function restoreRun(participants: { Player }): (number, string?, string?)
 	ExhibitService.restore(data.exhibits)
 	CameraService.restore(data.cameras)
 	TrapService.restore(data.lasers, data.alarm)
+	pendingMoney = table.clone(data.money)
+	pendingGear = table.clone(data.gear)
 	task.wait() -- InRound только что включился и WeaponService очистил вещи — свои ставим после
 	for _, player in participants do
 		if player.Parent then
-			local key = tostring(player.UserId)
-			player:SetAttribute(GameState.PlayerAttr.Money, math.max(0, math.floor(tonumber(data.money[key]) or 0)))
-			WeaponService.restore(player, data.gear[key])
+			restoreSavedPlayer(player, false)
 		end
 	end
 	return data.night, ("CONTINUE - NIGHT %d"):format(data.night), "info"
