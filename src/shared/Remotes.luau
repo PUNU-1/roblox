@@ -40,7 +40,6 @@ local NAMES: { [string]: string } = {
 	-- этап 5, блок C: обучение
 	SetTutorial = "SetTutorial", -- (on: boolean) включить / выключить обучение навсегда (профиль); хаб и музей
 	-- этап 6, блок H2: сундук после ночи
-	OpenChest = "OpenChest", -- () открыть свой сундук на экране итога; сервер сам проверяет, есть ли он
 	-- этап 6, блок J1: меню настроек (профиль)
 	SaveSettings = "SaveSettings", -- (music: number, effects: number, sensitivity: number, lowGraphics: boolean)
 	-- этап 9, S4: промокоды в хабе
@@ -86,7 +85,6 @@ local NAMES: { [string]: string } = {
 	-- блок R: поимка — тому, кто ловил: "Hit" (подкат попал), "Miss" (промах), "Bounce" (Громила оттолкнул),
 	-- "Arrest" (value — серия: 1, 2, 3…)
 	CatchFx = "CatchFx", -- (kind: string, target: Instance?, value: number?)
-	ChestResult = "ChestResult", -- (diamonds: number, gold: boolean, xp: number?) ответ на OpenChest: награда сундука (этап 6, блок H2; этап 9, S1)
 }
 Remotes.Names = NAMES
 

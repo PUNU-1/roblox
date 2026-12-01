@@ -953,22 +953,6 @@ local Config = {
 		MonaLisaNights = 1, -- карточка Моны Лизы — после стольких пережитых ночей
 	},
 
-	-- Сундук после ночи (этап 6, блок H2, решение 86; этап 9, S1): каждому, кто пережил ночь, на экране итога.
-	-- Только бесплатно, никогда за Robux (игроки — дети). Случай считает сервер (ChestService).
-	-- Внутри — опыт (XpLow..XpHigh + XpPerNight × (ночь − 1), не больше XpMax); с шансом DiamondChance ещё DiamondAmount 💎;
-	-- с шансом GoldChance — золотой сундук: GoldDiamonds 💎 и опыт × GoldXpMultiplier.
-	Chest = {
-		XpLow = 15, -- баланс: опыт за ночь 1
-		XpHigh = 30, -- баланс
-		XpPerNight = 5, -- +опыта за каждую следующую ночь
-		XpMax = 60, -- максимум опыта (до множителя золотого сундука)
-		DiamondChance = 0.20, -- баланс (этап 9, S1): шанс +1 💎 в обычном сундуке
-		DiamondAmount = 1,
-		GoldChance = 0.05, -- баланс: шанс золотого сундука
-		GoldDiamonds = 2, -- золотой — 2 💎
-		GoldXpMultiplier = 2, -- золотой — опыт × 2
-	},
-
 	-- Рекорды друзей (этап 6, блок H2, решение 86): в хабе и на GAME OVER — «Your friend X survived 9 nights — beat
 	-- it!». Друзья — Players:GetFriendsAsync, рекорд — личный рекорд ночей из их профиля (stats.bestRun, GetAsync).
 	-- Нет доступа к API или рекордов — строка скрыта.

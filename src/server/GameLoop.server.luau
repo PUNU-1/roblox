@@ -50,7 +50,6 @@ local ProgressService = require(Server:WaitForChild("ProgressService"))
 local AnalyticsService = require(Server:WaitForChild("AnalyticsService"))
 local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = require(Server:WaitForChild("ShopService"))
-local ChestService = require(Server:WaitForChild("ChestService"))
 local FriendService = require(Server:WaitForChild("FriendService"))
 local AdminService = require(Server:WaitForChild("AdminService"))
 
@@ -60,7 +59,6 @@ local Attr = GameState.Attr
 ProfileStore.init() -- алмазы 💎 и купленные классы (этап 4, блок 1): грузятся сразу, как игрок вошёл
 -- Опыт, уровни, задания, достижения (этап 6, блок H1). От первого лица своя плашка над головой не видна
 ProgressService.init({ hideOwnPlate = true })
-ChestService.init() -- сундук после ночи (этап 6, блок H2)
 FriendService.startRecords() -- рекорды друзей для GAME OVER (этап 6, блок H2)
 ModelLibrary.setupCollisionGroups()
 -- Тени и реалистичная графика в музее: мягкие тени, отражения, bloom, цветокоррекция и лёгкая дымка
@@ -464,7 +462,6 @@ local function runResults(survived: boolean, night: number): { Player }
 	results.plans = WaveService.usedPlans() -- «Thieves used: …» — единственная подсказка о планах воров
 	results.choice = gameOver -- кнопки Play again / Lobby
 	-- Сундук после пережитой ночи (этап 6, блок H2): только бесплатно, случай считает сервер
-	results.chests = if survived then ChestService.grantAll(RoleService.participants(), night) else {}
 	resultsRemote:FireAllClients(results)
 	if gameOver then
 		-- Пробный забег кончился (этап 6, блок H1): предложить купить класс в магазине хаба
@@ -480,14 +477,12 @@ local function runResults(survived: boolean, night: number): { Player }
 	while GameState.secondsLeft() > 0 do
 		tick()
 	end
-	ChestService.flush() -- кто не открыл сундук — алмазы всё равно его
 	return {}
 end
 
 -- Конец забега: всех обратно в комнату охраны, музей с нуля.
 local function finishRun()
 	RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
-	ChestService.flush()
 	Audio.stopMusic()
 	VoteService.setRunActive(false)
 	TouristService.endDay()

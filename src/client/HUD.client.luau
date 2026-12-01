@@ -21,7 +21,6 @@ local DifficultyVote = require(script.Parent:WaitForChild("UI"):WaitForChild("Di
 local PixelButton = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelButton"))
 local GoalBar = require(script.Parent:WaitForChild("UI"):WaitForChild("GoalBar"))
 local PixelIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelIcon"))
-local MvpShowcase = require(script.Parent:WaitForChild("UI"):WaitForChild("MvpShowcase"))
 local SettingsWindow = require(script.Parent:WaitForChild("UI"):WaitForChild("SettingsWindow"))
 local MobileMenu = require(script.Parent:WaitForChild("UI"):WaitForChild("MobileMenu"))
 local Mobile = require(script.Parent:WaitForChild("UI"):WaitForChild("Mobile"))
@@ -392,10 +391,8 @@ end)
 ---------------------------------------------------------------- итог ночи
 
 local PANEL_SOLO_W = 640
-local PANEL_MVP_W = 860
 local PANEL_H = 584
 local CHOICE_H = 114
-local COL_GAP = 16
 
 local resultsFrame = Theme.new("Frame", {
 	Name = "Results",
@@ -420,7 +417,7 @@ local resultsContainer = Theme.new("Frame", {
 })
 local resultsScale = Theme.new("UIScale", { Parent = resultsContainer })
 
--- Этап 6, блоки H2 и I3: панель итога и витрина MVP справа (масштабируется целиком под экран)
+-- Этап 6, блок H2: панель итога (масштабируется целиком под экран). Витрину MVP с танцем и сундук убрали (этап 11)
 local resultsPanel = Theme.new("Frame", {
 	Position = UDim2.fromOffset(0, 0),
 	Size = UDim2.fromOffset(PANEL_SOLO_W, PANEL_H),
@@ -448,10 +445,6 @@ local resultsDifficulty = Theme.label({
 	ZIndex = 5,
 	Parent = resultsPanel,
 })
-
-local mvpShowcase = MvpShowcase.new(resultsPanel, 6)
-mvpShowcase.frame.AnchorPoint = Vector2.new(1, 0)
-mvpShowcase.frame.Position = UDim2.new(1, 0, 0, 114)
 
 local resultsLeftCol = Theme.new("Frame", {
 	Name = "LeftColumn",
@@ -491,7 +484,7 @@ local resultsList = Theme.new("Frame", {
 	Parent = resultsLeftCol,
 })
 Theme.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = resultsList })
--- Низ панели (этап 6, блок H2): полоска до ближайшей награды, сундук после ночи, «чуть-чуть не хватило» на GAME OVER
+-- Низ панели (этап 6, блок H2): полоска до ближайшей награды, «чуть-чуть не хватило» на GAME OVER
 local resultsExtras = Theme.new("Frame", {
 	Name = "Extras",
 	Position = UDim2.fromOffset(0, 220),
@@ -527,103 +520,6 @@ local friendRecord = Theme.label({
 resultsGoal.frame.AnchorPoint = Vector2.new(0.5, 0)
 resultsGoal.frame.Position = UDim2.fromScale(0.5, 0)
 
--- Сундук после ночи (этап 6, блок H2): «OPEN FREE CHEST», сколько внутри — решает сервер (ChestService).
--- Только бесплатно. Не открыл до конца итога — алмазы всё равно начислятся.
-local chestRow = Theme.new("Frame", {
-	Name = "Chest",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 60),
-	Size = UDim2.fromOffset(380, 64),
-	BackgroundTransparency = 1,
-	Visible = false,
-	ZIndex = 6,
-	Parent = resultsExtras,
-})
-local GOLD_CHEST: PixelIcon.Icon = {
-	rows = PixelIcon.Icons.Chest.rows,
-	palette = { K = "141420", b = "D4A93A", h = "FFE08A", y = "FFFFFF", d = "8B5A2B" },
-}
-local chestIcon = PixelIcon.new("Chest", true, 7)
-chestIcon.Size = PixelIcon.size("Chest", 4)
-chestIcon.Parent = chestRow
-local chestGoldIcon = PixelIcon.new(GOLD_CHEST, true, 7)
-chestGoldIcon.Size = chestIcon.Size
-chestGoldIcon.Visible = false
-chestGoldIcon.Parent = chestRow
-local chestScale = Theme.new("UIScale", { Parent = chestRow })
-local chestState = "none" -- "none" | "ready" | "opening" | "open"
-local function openChest()
-	if chestState ~= "ready" then
-		return
-	end
-	chestState = "opening"
-	Remotes.get(Remotes.Names.OpenChest):FireServer()
-end
-local chestButton = PixelButton.text({
-	name = "OpenChest",
-	text = if touchOnly then "OPEN FREE CHEST" else "OPEN FREE CHEST [O]",
-	color = Colors.Gold,
-	textSize = 12,
-	position = UDim2.fromOffset(76, 6),
-	size = UDim2.new(1, -76, 0, 52),
-	zIndex = 7,
-	parent = chestRow,
-	onActivated = openChest,
-})
-chestButton.root.Modal = true -- курсор свободен, пока кнопка на экране
-local chestText = Theme.label({
-	Position = UDim2.fromOffset(76, 0),
-	Size = UDim2.new(1, -76, 1, 0),
-	RichText = true,
-	TextColor3 = Colors.Diamond,
-	MaxTextSize = 30,
-	Visible = false,
-	ZIndex = 7,
-	Parent = chestRow,
-})
-Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = chestText })
-
-local function resetChest(has: boolean)
-	chestState = if has then "ready" else "none"
-	chestRow.Visible = has
-	chestButton.root.Visible = has
-	chestText.Visible = false
-	chestIcon.Visible = true
-	chestGoldIcon.Visible = false
-	chestScale.Scale = 1
-end
-
-Remotes.get(Remotes.Names.ChestResult).OnClientEvent:Connect(function(diamonds, gold, xp)
-	if typeof(diamonds) ~= "number" or chestState == "none" then
-		return
-	end
-	local xpAmount = if typeof(xp) == "number" then math.max(0, math.floor(xp)) else 0
-	chestState = "open"
-	chestButton.root.Visible = false
-	chestIcon.Visible = gold ~= true
-	chestGoldIcon.Visible = gold == true
-	local parts = {}
-	if xpAmount > 0 then
-		table.insert(parts, ('<font color="#FFFFFF">+%d XP</font>'):format(xpAmount))
-	end
-	if diamonds > 0 then
-		table.insert(parts, ("+%d 💎"):format(diamonds))
-	end
-	local rewardText = if #parts > 0 then table.concat(parts, "  ") else "+0 XP"
-	chestText.Text = if gold == true
-		then ('<font color="#FFE08A">GOLDEN CHEST!</font>  %s'):format(rewardText)
-		else rewardText
-	chestText.Visible = true
-	-- Подпрыгивает, когда открылся
-	chestScale.Scale = 0.7
-	TweenService:Create(chestScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-end)
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if not gameProcessed and input.KeyCode == Enum.KeyCode.O and resultsFrame.Visible then
-		openChest()
-	end
-end)
 local resultsFooter = Theme.label({
 	Position = UDim2.fromOffset(0, 516),
 	Size = UDim2.new(1, 0, 0, 34),
@@ -635,7 +531,23 @@ local resultsFooter = Theme.label({
 })
 
 local resultsGameOver = false
-local resultsMvpVisible = false
+
+-- Этап 11: итог ночи закрывается крестиком (на GAME OVER крестика нет — там PLAY AGAIN / LOBBY)
+local closeResults = PixelButton.text({
+	name = "CloseResults",
+	text = "X",
+	color = Colors.Red,
+	textSize = 16,
+	anchor = Vector2.new(1, 0),
+	position = UDim2.new(1, 0, 0, 0),
+	size = UDim2.fromOffset(48, 48),
+	zIndex = 7,
+	parent = resultsPanel,
+	onActivated = function()
+		resultsFrame.Visible = false
+	end,
+})
+closeResults.root.Modal = true -- курсор свободен, пока итог на экране
 
 ---------------------------------------------------------------- конец забега: Play again / Lobby (блок 6)
 -- Кнопки под экраном GAME OVER. Пока они видны, курсор свободен (Modal), с клавиатуры — P и L.
@@ -653,13 +565,10 @@ local choiceBar = Theme.new("Frame", {
 })
 
 local function rescaleResults()
-	local panelW = if resultsMvpVisible then PANEL_MVP_W else PANEL_SOLO_W
+	local panelW = PANEL_SOLO_W
 	local totalH = if choiceBar.Visible then PANEL_H + CHOICE_H else PANEL_H
 	resultsContainer.Size = UDim2.fromOffset(panelW, totalH)
 	resultsPanel.Size = UDim2.fromOffset(panelW, PANEL_H)
-	resultsLeftCol.Size = if resultsMvpVisible
-		then UDim2.new(1, -(mvpShowcase.width + COL_GAP), 0, 392)
-		else UDim2.new(1, 0, 0, 392)
 	local camera = Workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	resultsScale.Scale = if TOUCH_TOP
@@ -862,17 +771,14 @@ local function showResults(results: { [string]: any })
 	local wallets = if typeof(results.wallets) == "table" then results.wallets else {}
 	local gems = if typeof(results.diamonds) == "table" then results.diamonds else {}
 	local best = tonumber(results.bestUserId) or 0
-	local bestCatches = tonumber(results.bestCatches)
-		or (if best ~= 0 then tonumber(catches[tostring(best)]) or 0 else 0)
-	local bestName = if typeof(results.bestName) == "string" and results.bestName ~= "" then results.bestName else nil
 	local order = 0
 	for userIdText, amount in earnings do
 		order += 1
 		local userId = tonumber(userIdText) or 0
 		local player = Players:GetPlayerByUserId(userId)
 		local name = if player then player.DisplayName else "Guard"
-		if userId == best and not bestName then
-			bestName = name
+		if userId == best and (tonumber(catches[userIdText]) or 0) > 0 then
+			name = '<font color="#FFD23F">MVP</font> ' .. name -- лучший охранник ночи (вместо витрины с танцем)
 		end
 		Theme.label({
 			LayoutOrder = order,
@@ -894,17 +800,9 @@ local function showResults(results: { [string]: any })
 			Parent = resultsList,
 		})
 	end
-	resultsMvpVisible = best ~= 0 and bestCatches > 0
-	if resultsMvpVisible then
-		local bestPlayer = Players:GetPlayerByUserId(best)
-		local displayName = bestName or (if bestPlayer then bestPlayer.DisplayName else "Guard")
-		mvpShowcase.show(best, displayName, bestCatches, resultsGameOver)
-	else
-		mvpShowcase.hide()
-	end
 	rescaleResults()
 	resultsGoal.refresh()
-	-- Низ панели: на GAME OVER сверху крупная цель, под ней полоска; после ночи — полоска и сундук
+	-- Низ панели: на GAME OVER сверху крупная цель, под ней полоска; после ночи — полоска
 	if resultsGameOver then
 		local bests = if typeof(results.personalBest) == "table" then results.personalBest else {}
 		nearMiss.Text = nearMissText(tonumber(results.nightsSurvived) or 0, tonumber(bests[myKey]) or 0, countsForRecords)
@@ -925,8 +823,7 @@ local function showResults(results: { [string]: any })
 		nearMiss.Visible = false
 		resultsGoal.frame.Position = UDim2.fromScale(0.5, 0)
 	end
-	local chests = if typeof(results.chests) == "table" then results.chests else {}
-	resetChest(not resultsGameOver and chests[myKey] == true)
+	closeResults.root.Visible = not resultsGameOver
 	resultsFrame.Visible = true
 end
 
@@ -1055,10 +952,7 @@ RunService.Heartbeat:Connect(function(dt)
 			else ("Day %d starts in %s"):format((tonumber(GameState.get(Attr.NightNumber)) or 0) + 1, left)
 	elseif phase == Phase.Lobby or phase == Phase.Day then
 		-- Прячем итог только в лобби: событие с итогом может прийти чуть раньше смены фазы
-		if resultsFrame.Visible then
-			resultsFrame.Visible = false
-			mvpShowcase.hide()
-		end
+		resultsFrame.Visible = false
 		choiceOpen = false
 		choiceBar.Visible = false
 	end
@@ -1073,7 +967,6 @@ gui.Destroying:Connect(function()
 	if settingsGui.Parent then
 		settingsGui:Destroy()
 	end
-	mvpShowcase.destroy()
 	difficultyVote.destroy()
 	if viewportConn then
 		viewportConn:Disconnect()

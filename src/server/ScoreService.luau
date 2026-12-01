@@ -52,7 +52,6 @@ export type Results = {
 	diamondsRun: { [string]: number }, -- userId (строкой) -> алмазы за весь забег
 	diamondsSaved: boolean, -- false — Studio без доступа к API: алмазы не сохраняются
 	friendsBonus: { [string]: number }, -- userId (строкой) -> сколько алмазов из них — бонус за друга (этап 6, блок H2)
-	chests: { [string]: boolean }?, -- userId (строкой) -> true: у игрока сундук после ночи (этап 6, блок H2, ChestService)
 	personalBest: { [string]: number }?, -- GAME OVER: userId (строкой) -> личный рекорд до этого забега (этап 6, блок H2)
 	difficulty: string?, -- уровень сложности забега (этап 7, M1)
 }
