@@ -714,6 +714,78 @@ local Config = {
 				Sun = "rbxassetid://126358781540332",
 				Eye = "rbxassetid://100039668297370",
 				Handcuffs = "rbxassetid://118886932603781",
+				-- этап 11 (решение 138, U1): листы 7–9 Meta AI, файлы tools/nvidia/out/icons/<имя>.png. Пусто — запасная
+				-- пиксельная иконка (UI/PixelIcon, FALLBACK). Номера впишет тот, кто загрузит картинки в Roblox.
+				Close = "", -- Close.png (красный крестик окна)
+				Tap = "", -- Tap.png (палец: обучение на телефоне)
+				MouseLeft = "", -- MouseLeft.png (ЛКМ: обучение на компьютере)
+				Dog = "", -- Dog.png (умение кинолога)
+				Assault = "", -- Assault.png (щит: умение штурмовика)
+				Skull = "", -- Skull.png (сложность: 1–3 черепа)
+				Seats = "", -- Seats.png (места в фургоне)
+				Globe = "", -- Globe.png (EVERYONE)
+				Friends = "", -- Friends.png (FRIENDS)
+				Cassette = "", -- Cassette.png (CONTINUE)
+				NewGame = "", -- NewGame.png (NEW GAME)
+				Play = "", -- Play.png (START)
+				Van = "", -- Van.png (заголовок окна фургона)
+				Clock = "", -- Clock.png (таймер на HUD)
+			},
+			-- Этап 11 (U1, U7): кнопки, рамки и плашки картинками, режутся на 9 частей (ImageLabel.SliceCenter: углы
+			-- не растягиваются). Пусто — рамка рисуется кодом, как раньше. Size — размер картинки в пикселях.
+			Buttons = {
+				Green = "", -- ButtonGreen.png
+				Red = "", -- ButtonRed.png
+				Blue = "", -- ButtonBlue.png
+				Yellow = "", -- ButtonYellow.png
+				Gray = "", -- ButtonGray.png
+				Size = Vector2.new(477, 317),
+				Slice = Rect.new(60, 60, 417, 257),
+				SliceScale = 0.12, -- углы на экране: 60 пикселей картинки × это = ~7 точек
+			},
+			Frames = {
+				Window = "", -- Frame.png (золотая рамка окна)
+				WindowSize = Vector2.new(471, 458),
+				WindowSlice = Rect.new(112, 112, 359, 346),
+				WindowSliceScale = 0.14,
+				Money = "", -- PlateMoney.png (плашка денег)
+				Timer = "", -- PlateTimer.png (плашка таймера)
+				Diamonds = "", -- PlateDiamond.png (плашка алмазов)
+				PlateSize = Vector2.new(477, 218),
+				PlateSlice = Rect.new(60, 60, 417, 158),
+				PlateSliceScale = 0.12,
+			},
+			-- Обучение (U5): прыгающая стрелка и клавиши. Буква клавиши пишется поверх пустой клавиши (Key — квадратная,
+			-- KeyWide — для Tab и Shift): так буквы всегда верные.
+			Tutorial = {
+				Arrow = "", -- Arrow.png (стрелка вправо, поворачивается кодом)
+				Key = "", -- KeyBlank.png
+				KeyWide = "", -- KeyWide.png
+				KeyWideSize = Vector2.new(445, 275),
+			},
+			-- Иконка умения класса (U6): умение из Config.Classes → имя иконки в Images.
+			Abilities = {
+				Dash = "Dash",
+				Phone = "Phone",
+				FirstAid = "Medic",
+				Sensor = "Sensor",
+				SprintPlus = "Scout",
+				Dog = "Dog",
+				Tough = "Assault",
+				Mark = "Detective",
+				Safe = "Keeper",
+			},
+			-- Окно фургона (U3): пункт → имя иконки в Images.
+			Van = {
+				Seats = "Seats",
+				Everyone = "Globe",
+				Friends = "Friends",
+				OnlyMe = "Lock",
+				Difficulty = "Skull",
+				Continue = "Cassette",
+				New = "NewGame",
+				Start = "Play",
+				Title = "Van",
 			},
 			-- Фоны окон (этап 10): картинка под содержимым окна, полупрозрачная. Пусто — без картинки.
 			-- Window — для всех окон, у которых нет своей; остальные — по имени окна (PixelWindow, поле name).

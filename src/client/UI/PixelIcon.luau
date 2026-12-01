@@ -1152,9 +1152,26 @@ Icons.Lock = {
 
 PixelIcon.Icons = Icons
 
+-- Иконки этапа 11 (решение 138), у которых есть только картинка Meta AI: пока её номера нет — похожая пиксельная.
+local FALLBACK: { [string]: string } = {
+	Dog = "Eye",
+	Assault = "Medal",
+	Skull = "Thief",
+	Seats = "Group",
+	Globe = "Invite",
+	Friends = "Group",
+	Cassette = "Moon",
+	NewGame = "Favorite",
+	Play = "ArrowRight",
+	Van = "Shop",
+	Clock = "Moon",
+	Tap = "Dot",
+	MouseLeft = "Dot",
+}
+
 local function resolve(icon: Icon | string): Icon
 	if typeof(icon) == "string" then
-		local found = Icons[icon]
+		local found = Icons[icon] or Icons[FALLBACK[icon] or ""]
 		assert(found, "Нет такой пиксельной иконки: " .. icon)
 		return found
 	end
