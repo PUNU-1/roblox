@@ -2311,9 +2311,10 @@ local Config = {
 			CheckTop = 130, -- её центр от верха экрана
 			SkipTop = 64, -- кнопка SKIP под таймером
 		},
-		-- Кнопка шага → имена GuiObject в PlayerGui, берётся первая видимая (на телефоне SHOP — в «Меню»).
+		-- Кнопка шага → имена GuiObject в PlayerGui, берётся первая видимая (на телефоне SHOP — в открытом «Меню»,
+		-- пока закрыто — сама кнопка «Меню»).
 		Buttons = {
-			Shop = { "ShopButton", "MenuButton" },
+			Shop = { "ShopButton", "MenuShop", "MenuButton" },
 			Ability = { "TouchAbility", "Ability" },
 			Smart = { "SmartButton" },
 		},
