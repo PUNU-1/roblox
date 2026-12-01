@@ -274,7 +274,7 @@ local function runLobby(): { Player }
 end
 
 -- День: светло, туристы, покупки. Возвращает false, если все ушли.
-local function runDay(night: number): boolean
+local function runDay(night: number, startBanner: string?, startBannerKind: string?): boolean
 	VoteService.admitApproved() -- кого пустили голосованием, входят с утра
 	AbilityService.beginDay() -- умения готовы, у техника снова есть датчик
 	ExhibitService.returnAll()
@@ -295,7 +295,7 @@ local function runDay(night: number): boolean
 	CameraService.setDayActive(true)
 	ArmoryService.setDayActive(true)
 	ShopService.setDayActive(true)
-	bannerRemote:FireAllClients(("DAY %d"):format(night), "info")
+	bannerRemote:FireAllClients(startBanner or ("DAY %d"):format(night), startBannerKind or "info")
 	if night == 1 then
 		local weeklyId = GameState.weeklyEventId(os.time())
 		GameState.set(Attr.WeeklyEvent, weeklyId)
@@ -576,13 +576,12 @@ local function saveRun(night: number)
 	end)
 end
 
--- CONTINUE: музей как в сохранении, до первого дня. Возвращает ночь, с которой продолжаем (1 — новая игра).
+-- CONTINUE: музей как в сохранении, до первого дня. Возвращает ночь и стартовую надпись (1 — новая игра).
 -- Деньги игрока, которого нет в сохранении, — $0 (ScoreService.beginRun уже обнулил).
-local function restoreRun(participants: { Player }): number
+local function restoreRun(participants: { Player }): (number, string?, string?)
 	local ok, data = RunSave.load(saveOwner)
 	if not data then
-		bannerRemote:FireAllClients(if ok then "No saved run - new game" else "Saved run did not load - new game", "danger")
-		return 1
+		return 1, if ok then "No saved run - new game" else "Saved run did not load - new game", "danger"
 	end
 	GameState.set(Attr.Difficulty, data.difficulty)
 	WingService.restore(data.wings)
@@ -598,8 +597,7 @@ local function restoreRun(participants: { Player }): number
 			WeaponService.restore(player, data.gear[key])
 		end
 	end
-	bannerRemote:FireAllClients(("CONTINUE - NIGHT %d"):format(data.night), "info")
-	return data.night
+	return data.night, ("CONTINUE - NIGHT %d"):format(data.night), "info"
 end
 
 local playAgain: { Player } = {} -- кто нажал Play again: с ними новый забег без лобби (блок 6)
@@ -621,8 +619,10 @@ while true do
 	ScoreService.beginRun(participants)
 	VoteService.setRunActive(true)
 	local startNight = 1
+	local startBanner: string? = nil
+	local startBannerKind: string? = nil
 	if hubRun and hubRun.mode == "Continue" and saveOwner ~= 0 then
-		startNight = restoreRun(participants)
+		startNight, startBanner, startBannerKind = restoreRun(participants)
 	elseif saveOwner ~= 0 then
 		task.spawn(RunSave.clear, saveOwner) -- NEW GAME: старое сохранение пропадает (окно фургона предупреждало)
 	end
@@ -633,7 +633,7 @@ while true do
 		if night > startNight then
 			saveRun(night) -- этап 11, U4: сохраняемся в начале каждого дня после пережитой ночи
 		end
-		if not runDay(night) then
+		if not runDay(night, if night == startNight then startBanner else nil, if night == startNight then startBannerKind else nil) then
 			break
 		end
 		local survived, aborted = runNight(night)
