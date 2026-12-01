@@ -24,7 +24,7 @@ export type Data = {
 	money: { [string]: number }, -- UserId -> деньги
 	wings: { string }, -- купленные крылья по порядку покупки
 	halls: { string }, -- купленные залы по порядку покупки
-	exhibits: { [string]: string }, -- постамент -> экспонат
+	exhibits: { string }, -- экспонаты на постаментах (у каждого постамента свой экспонат)
 	cameras: { string }, -- купленные камеры (точки)
 	lasers: { string }, -- лазерные сетки (точки)
 	alarm: boolean, -- сигнализация куплена
@@ -97,7 +97,7 @@ local function clean(raw: any): Data?
 		money = map(raw.money) :: any,
 		wings = list(raw.wings),
 		halls = list(raw.halls),
-		exhibits = map(raw.exhibits) :: any,
+		exhibits = list(raw.exhibits),
 		cameras = list(raw.cameras),
 		lasers = list(raw.lasers),
 		alarm = raw.alarm == true,

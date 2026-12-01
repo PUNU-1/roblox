@@ -1336,6 +1336,27 @@ function ExhibitService.setDayActive(active: boolean)
 end
 
 -- Новый забег: купленные экспонаты убираем, деньги в постаментах обнуляются.
+-- Сохранение забега (этап 11, U4): какие экспонаты стоят на постаментах (украденные — нет: их покупают заново).
+function ExhibitService.snapshot(): { string }
+	local list = {}
+	for _, slot in slots do
+		if slot.exhibit then
+			table.insert(list, slot.kind)
+		end
+	end
+	return list
+end
+
+-- CONTINUE: поставить сохранённые экспонаты без денег (залы уже открыты).
+function ExhibitService.restore(kinds: { string })
+	for _, slot in slots do
+		if not slot.exhibit and table.find(kinds, slot.kind) then
+			slot.paid = slot.price
+			placeExhibit(slot)
+		end
+	end
+end
+
 function ExhibitService.reset()
 	ExhibitService.clearSafes()
 	for _, slot in slots do

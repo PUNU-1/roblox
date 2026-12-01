@@ -634,6 +634,36 @@ function TrapService.beginNight()
 	end)
 end
 
+-- Сохранение забега (этап 11, U4): экспонаты с лазерной сеткой и сигнализация.
+function TrapService.snapshot(): ({ string }, boolean)
+	local list = {}
+	for exhibit, grid in grids do
+		if grid.model then
+			table.insert(list, exhibit.id)
+		end
+	end
+	return list, alarmOwned
+end
+
+-- CONTINUE: поставить сохранённые сетки и сигнализацию без денег (экспонаты уже стоят).
+function TrapService.restore(lasers: { string }, alarm: boolean)
+	for _, exhibit in ExhibitService.list() do
+		if table.find(lasers, exhibit.id) then
+			local grid = ensureGrid(exhibit)
+			if grid and not grid.model then
+				grid.paid = Laser.Price
+				buildFence(grid)
+				refreshGridPrompt(grid)
+			end
+		end
+	end
+	if alarm then
+		alarmPaid = Alarm.Price
+		alarmOwned = true
+	end
+	refreshAlarmPrompt()
+end
+
 -- Конец забега: вся купленная защита пропадает.
 function TrapService.clear()
 	dayActive = false

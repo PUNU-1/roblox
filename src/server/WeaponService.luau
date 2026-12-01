@@ -530,6 +530,56 @@ function WeaponService.grantMedkit(player: Player)
 	player:SetAttribute(PlayerAttr.Medkits, math.min(GameState.maxMedkitsFor(player), count + 1))
 end
 
+-- Сохранение забега (этап 11, U4): оружие, патроны, аптечки и броня игрока (всё — атрибуты).
+function WeaponService.snapshot(player: Player): { [string]: any }
+	local ammo = {}
+	for _, weapon in { "Pistol", "Rifle", "Shotgun" } do
+		ammo[weapon] = {
+			tonumber(player:GetAttribute(GameState.ammoAttr(weapon))) or 0,
+			tonumber(player:GetAttribute(GameState.reserveAttr(weapon))) or 0,
+		}
+	end
+	return {
+		taser = player:GetAttribute(PlayerAttr.HasTaser) == true,
+		pistol = player:GetAttribute(PlayerAttr.HasPistol) == true,
+		primary = tostring(player:GetAttribute(PlayerAttr.Primary) or ""),
+		medkits = tonumber(player:GetAttribute(PlayerAttr.Medkits)) or 0,
+		armor = HealthService.armor(player),
+		ammo = ammo,
+	}
+end
+
+-- CONTINUE: вернуть игроку сохранённое (числа — в пределах Config: сохранение могли подправить).
+function WeaponService.restore(player: Player, data: { [string]: any })
+	if typeof(data) ~= "table" then
+		return
+	end
+	if data.taser == true then
+		player:SetAttribute(PlayerAttr.HasTaser, true)
+		player:SetAttribute(PlayerAttr.TaserReadyAt, 0)
+	end
+	player:SetAttribute(PlayerAttr.HasPistol, data.pistol == true)
+	local primary = if data.primary == "Rifle" or data.primary == "Shotgun" then data.primary else ""
+	player:SetAttribute(PlayerAttr.Primary, primary)
+	local ammo = if typeof(data.ammo) == "table" then data.ammo else {}
+	for _, weapon in { "Pistol", "Rifle", "Shotgun" } do
+		local weaponInfo = info(weapon)
+		local pair = ammo[weapon]
+		local owned = (weapon == "Pistol" and data.pistol == true) or weapon == primary
+		if weaponInfo and owned and typeof(pair) == "table" then
+			local mag = math.clamp(math.floor(tonumber(pair[1]) or 0), 0, weaponInfo.MagSize)
+			local spare = math.clamp(math.floor(tonumber(pair[2]) or 0), 0, weaponInfo.MaxReserve or weaponInfo.MagSize)
+			setAmmo(player, weapon, mag, spare)
+		end
+	end
+	player:SetAttribute(PlayerAttr.Medkits, math.clamp(math.floor(tonumber(data.medkits) or 0), 0, GameState.maxMedkitsFor(player)))
+	local armor = math.clamp(math.floor(tonumber(data.armor) or 0), 0, Config.Weapons.Vest.Armor)
+	if armor > 0 then
+		HealthService.setArmor(player, armor)
+	end
+	refreshGear(player)
+end
+
 ---------------------------------------------------------------- игроки
 
 -- Ничего нет: новый забег, опоздавший вошёл, вышел из забега.

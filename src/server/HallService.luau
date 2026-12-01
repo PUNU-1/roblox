@@ -86,10 +86,16 @@ local function refreshPrompt(door: Door)
 	end
 end
 
-local function openHall(door: Door)
+-- silent — восстановление сохранённого забега (этап 11, U4): без надписи, звука и падения досок.
+local function openHall(door: Door, silent: boolean?)
 	GameState.set(GameState.hallOpenAttr(door.hall), true)
 	if door.prompt then
 		door.prompt.Enabled = false
+	end
+	if silent then
+		door.paid = door.price
+		door.model.Parent = nil -- храним до нового забега (reset)
+		return
 	end
 	Remotes.get(Remotes.Names.Banner):FireAllClients(door.title .. " IS OPEN!", "info")
 	local panel = door.model:FindFirstChild(MapSchema.HallDoorPanel)
@@ -156,6 +162,27 @@ function HallService.setDayActive(active: boolean)
 	dayActive = active
 	for _, door in doors do
 		refreshPrompt(door)
+	end
+end
+
+-- Сохранение забега (этап 11, U4): купленные залы.
+function HallService.snapshot(): { string }
+	local list = {}
+	for _, hall in GameState.PaidHalls do
+		if doors[hall] and GameState.isHallOpen(hall) then
+			table.insert(list, hall)
+		end
+	end
+	return list
+end
+
+-- CONTINUE: открыть сохранённые залы без денег (крылья открывает WingService.restore раньше).
+function HallService.restore(halls: { string })
+	for _, hall in halls do
+		local door = doors[hall]
+		if door and not GameState.isHallOpen(hall) then
+			openHall(door, true)
+		end
 	end
 end
 

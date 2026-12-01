@@ -43,6 +43,7 @@ local GateService = require(Server:WaitForChild("GateService"))
 local EventService = require(Server:WaitForChild("EventService"))
 local VoteService = require(Server:WaitForChild("VoteService"))
 local HubLink = require(Server:WaitForChild("HubLink"))
+local RunSave = require(Server:WaitForChild("RunSave"))
 local RecordStore = require(Server:WaitForChild("RecordStore"))
 local Audio = require(Server:WaitForChild("Audio"))
 local ProfileStore = require(Server:WaitForChild("ProfileStore"))
@@ -55,6 +56,10 @@ local AdminService = require(Server:WaitForChild("AdminService"))
 
 local Phase = GameState.Phase
 local Attr = GameState.Attr
+
+-- Этап 11 (U2–U4): выбор создателя фургона для этого забега (nil — команда не из хаба)
+local hubRun: { difficulty: string, mode: string, saveOwner: number }? = nil
+local saveOwner = 0 -- в чей слот RunSave_v1 сохраняется забег (0 — не сохраняем: не из хаба)
 
 ProfileStore.init() -- алмазы 💎 и купленные классы (этап 4, блок 1): грузятся сразу, как игрок вошёл
 -- Опыт, уровни, задания, достижения (этап 6, блок H1). От первого лица своя плашка над головой не видна
@@ -251,6 +256,7 @@ local function runLobby(): { Player }
 			if #hubTeam > 0 then
 				-- этап 11, U2: сложность выбрал создатель фургона в хабе
 				local run = HubLink.runInfo()
+				hubRun = run
 				GameState.set(Attr.Difficulty, if run then run.difficulty else Config.DifficultyLevels.Default)
 				return hubTeam
 			end
@@ -527,6 +533,75 @@ local function finishRun()
 	GameState.set(Attr.Danger, false)
 end
 
+---------------------------------------------------------------- сохранение забега (этап 11, U4, решение 135)
+
+-- Всё, что сохраняется: ночь, сложность, деньги, крылья, залы, экспонаты, камеры, сетки, сигнализация, вещи.
+-- Сломанные камеры, воров и туристов не сохраняем.
+local function snapshotRun(night: number): RunSave.Data
+	local money: { [string]: number } = {}
+	local gear: { [string]: { [string]: any } } = {}
+	for _, player in RoleService.participants() do
+		local key = tostring(player.UserId)
+		money[key] = math.max(0, math.floor(tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0))
+		gear[key] = WeaponService.snapshot(player)
+	end
+	local lasers, alarm = TrapService.snapshot()
+	return {
+		version = 0, -- RunSave.save ставит свою
+		night = night,
+		difficulty = tostring(GameState.get(Attr.Difficulty) or Config.DifficultyLevels.Default),
+		savedAt = 0,
+		money = money,
+		wings = WingService.snapshot(),
+		halls = HallService.snapshot(),
+		exhibits = ExhibitService.snapshot(),
+		cameras = CameraService.snapshot(),
+		lasers = lasers,
+		alarm = alarm,
+		gear = gear,
+	}
+end
+
+-- Начало дня после пережитой ночи: сохранить в слот создателя (запись — в фоне, снимок — сейчас).
+local function saveRun(night: number)
+	if saveOwner == 0 then
+		return
+	end
+	local owner = saveOwner
+	local data = snapshotRun(night)
+	task.spawn(function()
+		if not RunSave.save(owner, data) and RunSave.isOffline() and night == 2 then
+			bannerRemote:FireAllClients("Run is not saved in Studio", "info")
+		end
+	end)
+end
+
+-- CONTINUE: музей как в сохранении, до первого дня. Возвращает ночь, с которой продолжаем (1 — новая игра).
+-- Деньги игрока, которого нет в сохранении, — $0 (ScoreService.beginRun уже обнулил).
+local function restoreRun(participants: { Player }): number
+	local ok, data = RunSave.load(saveOwner)
+	if not data then
+		bannerRemote:FireAllClients(if ok then "No saved run - new game" else "Saved run did not load - new game", "danger")
+		return 1
+	end
+	GameState.set(Attr.Difficulty, data.difficulty)
+	WingService.restore(data.wings)
+	HallService.restore(data.halls)
+	ExhibitService.restore(data.exhibits)
+	CameraService.restore(data.cameras)
+	TrapService.restore(data.lasers, data.alarm)
+	task.wait() -- InRound только что включился и WeaponService очистил вещи — свои ставим после
+	for _, player in participants do
+		if player.Parent then
+			local key = tostring(player.UserId)
+			player:SetAttribute(GameState.PlayerAttr.Money, math.max(0, math.floor(tonumber(data.money[key]) or 0)))
+			WeaponService.restore(player, data.gear[key])
+		end
+	end
+	bannerRemote:FireAllClients(("CONTINUE - NIGHT %d"):format(data.night), "info")
+	return data.night
+end
+
 local playAgain: { Player } = {} -- кто нажал Play again: с ними новый забег без лобби (блок 6)
 while true do
 	local team: { Player } = {}
@@ -537,15 +612,27 @@ while true do
 	end
 	playAgain = {}
 	if #team == 0 then
+		hubRun = nil
 		team = runLobby()
+		saveOwner = if hubRun then hubRun.saveOwner else 0 -- Play again — тот же слот, новая игра
 	end
 	local participants = RoleService.startRound(team)
 	GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
 	ScoreService.beginRun(participants)
 	VoteService.setRunActive(true)
-	local night = 0
+	local startNight = 1
+	if hubRun and hubRun.mode == "Continue" and saveOwner ~= 0 then
+		startNight = restoreRun(participants)
+	elseif saveOwner ~= 0 then
+		task.spawn(RunSave.clear, saveOwner) -- NEW GAME: старое сохранение пропадает (окно фургона предупреждало)
+	end
+	hubRun = nil
+	local night = startNight - 1
 	while true do
 		night += 1
+		if night > startNight then
+			saveRun(night) -- этап 11, U4: сохраняемся в начале каждого дня после пережитой ночи
+		end
 		if not runDay(night) then
 			break
 		end
@@ -555,6 +642,9 @@ while true do
 		end
 		local again = runResults(survived, night)
 		if not survived then
+			if saveOwner ~= 0 then
+				task.spawn(RunSave.clear, saveOwner) -- конец игры стирает сохранение
+			end
 			playAgain = again
 			break
 		end

@@ -409,6 +409,28 @@ function CameraService.setDayActive(active: boolean)
 end
 
 -- Новый забег: остаются только бесплатные камеры, деньги в табличках обнуляются.
+-- Сохранение забега (этап 11, U4): купленные камеры (по имени точки; сломанные не сохраняются — утром целые).
+function CameraService.snapshot(): { string }
+	local list = {}
+	for _, camera in cameras do
+		if not camera.free and isOwned(camera.point) then
+			table.insert(list, camera.point.Name)
+		end
+	end
+	return list
+end
+
+-- CONTINUE: поставить сохранённые камеры без денег.
+function CameraService.restore(names: { string })
+	for _, camera in cameras do
+		if not camera.free and not isOwned(camera.point) and table.find(names, camera.point.Name) then
+			camera.paid = 0
+			own(camera, false)
+		end
+	end
+	refreshAll()
+end
+
 function CameraService.reset()
 	for _, camera in cameras do
 		camera.paid = 0

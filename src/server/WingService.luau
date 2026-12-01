@@ -35,6 +35,7 @@ type Wing = {
 }
 
 local wings: { [string]: Wing } = {}
+local openOrder: { string } = {} -- крылья в порядке покупки (этап 11, сохранение забега)
 local wallsFolder: Instance? = nil
 local entrances: { BasePart } = {}
 local dayActive = false
@@ -108,10 +109,19 @@ local function refreshAll()
 	ShopService.refresh()
 end
 
-local function openWing(wing: Wing)
+-- silent — восстановление сохранённого забега (этап 11, U4): без надписи, звука и падения досок.
+local function openWing(wing: Wing, silent: boolean?)
 	GameState.set(GameState.hallOpenAttr(wing.id), true)
+	if not table.find(openOrder, wing.id) then
+		table.insert(openOrder, wing.id)
+	end
 	if wing.prompt then
 		wing.prompt.Enabled = false
+	end
+	if silent then
+		wing.model.Parent = nil -- храним до нового забега (reset)
+		refreshAll()
+		return
 	end
 	Remotes.get(Remotes.Names.Banner):FireAllClients(wing.title .. " IS OPEN!", "info")
 	local panel = panelOf(wing)
@@ -188,8 +198,24 @@ function WingService.setDayActive(active: boolean)
 	end
 end
 
+-- Сохранение забега (этап 11, U4): купленные крылья по порядку покупки.
+function WingService.snapshot(): { string }
+	return table.clone(openOrder)
+end
+
+-- CONTINUE: открыть сохранённые крылья без денег (до первого дня).
+function WingService.restore(ids: { string })
+	for _, id in ids do
+		local wing = wings[id]
+		if wing and not WingService.isOpen(id) then
+			openWing(wing, true)
+		end
+	end
+end
+
 -- Новый забег: все крылья снова заколочены, вложенные деньги обнуляются.
 function WingService.reset()
+	table.clear(openOrder)
 	for _, wing in wings do
 		GameState.set(GameState.hallOpenAttr(wing.id), false)
 	end
