@@ -910,7 +910,7 @@ track(RunService.Heartbeat:Connect(function(dt)
 		local open = pad:GetAttribute(PadAttr.State) == PadState.Open
 		startButton.setEnabled(open)
 		startButton.setColor(if open then Colors.Green else Colors.Gray)
-		leaveButton.setEnabled(open)
+		leaveButton.setEnabled(not flying)
 	end
 end))
 
