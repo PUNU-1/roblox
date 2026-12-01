@@ -313,10 +313,11 @@ local Config = {
 		StunSeconds = 5, -- шокер (Weapons.Taser.StunRobber)
 		KnockoutSeconds = 2.2, -- «убитый» лежит со звёздочками, потом исчезает в облачке
 		UpdateSeconds = 0.1,
-		-- Стрелки: шанс попадания бота по охраннику; на каждом следующем налёте забега выше
+		-- Стрелки: шанс попадания бота по охраннику; на каждом следующем налёте забега выше.
+		-- Владелец 01.12: налёт слишком сильный — урон грабителей вдвое меньше (было 10 / 8, дубинка 20).
 		Guns = {
-			Pistol = { Chance = 0.4, Damage = 10, Interval = 1.1 },
-			Rifle = { Chance = 0.25, Damage = 8, Interval = 0.14, Burst = 4, BurstPause = 1.3 },
+			Pistol = { Chance = 0.4, Damage = 5, Interval = 1.1 },
+			Rifle = { Chance = 0.25, Damage = 4, Interval = 0.14, Burst = 4, BurstPause = 1.3 },
 		},
 		ChanceGrowth = 0.05, -- +5% за каждый следующий налёт
 		MaxChance = 0.65,
@@ -347,7 +348,7 @@ local Config = {
 		SmokeRadius = 9, -- облако
 		SmokeSeconds = 12, -- облако держится
 		-- Дубинка (у хватальщиков; стрелки бьют, если охранник подошёл вплотную)
-		BatonDamage = 20,
+		BatonDamage = 10,
 		BatonRange = 5,
 		BatonWindup = 0.35,
 		BatonSeconds = 0.8,
