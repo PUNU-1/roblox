@@ -797,7 +797,7 @@ local Config = {
 	-- Expires — дата окончания включительно по UTC ("YYYY-MM-DD", действует до 23:59:59 UTC этого дня).
 	Codes = {
 		LAUNCH = { Diamonds = 5, Expires = "2027-01-31" },
-		TIKTOK = { Diamonds = 3, Expires = "2027-03-01" },
+		TIKTOK = { Diamonds = 5, Expires = "2027-03-01" }, -- для роликов TikTok, Shorts и Reels (владелец 01.12)
 	},
 	CodeSettings = {
 		MaxLength = 20, -- макс. длина строки от клиента
