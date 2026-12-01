@@ -76,6 +76,7 @@ local launcher: Launcher = function(_team: { Player }, _run: Run)
 	return false, STUDIO_TEXT
 end
 local lastTouch: { [Player]: number } = {}
+local lastRemote: { [Player]: number } = {}
 local friendCache: { [string]: boolean } = {}
 local friendPending: { [string]: boolean } = {}
 local friendWaiters: { [Player]: boolean } = {}
@@ -267,7 +268,9 @@ local function movePlayerToExit(pad: Pad, player: Player, slotIndex: number?)
 		return
 	end
 	-- внутри барьера (сам выйти не сможет) — ставим за дверями
-	local localPos = pad.basePivot:PointToObjectSpace(root.Position)
+	-- Базовая точка модели — Roof (сдвинута от центра пола), поэтому берём начало от ExitPoint
+	local vanOrigin = exitPart.CFrame * CFrame.new(0, -2.5, -(Barrier.Front - Barrier.ExitBehind))
+	local localPos = vanOrigin:PointToObjectSpace(root.Position)
 	if math.abs(localPos.X) < Barrier.HalfWidth + 1 and localPos.Z > Barrier.Front - 1 and localPos.Z < Barrier.Back + 1 then
 		local lateral = ((slotIndex or 3) - 3) * 1.4
 		local targetCF = exitPart.CFrame * CFrame.new(lateral, 0, 0)
@@ -298,6 +301,16 @@ local function reopen(pad: Pad)
 	pad.stateUntil = 0
 	pad.startAt = 0
 	pad.endsAt = 0
+	if #pad.members > 0 then
+		local t = now()
+		pad.createdAt = t
+		pad.teamAt = if #pad.members >= 2 then t else 0
+		pad.fullAt = if #pad.members >= math.min(pad.seatsWanted, Config.Players.Max) then t else 0
+	else
+		pad.createdAt = 0
+		pad.teamAt = 0
+		pad.fullAt = 0
+	end
 	resetVanTransform(pad)
 	for _, player in pad.members do
 		restoreJump(pad, player)
@@ -584,8 +597,21 @@ local function padByIndex(index: any): Pad?
 	return pads[index]
 end
 
+local function remoteRateOk(player: Player): boolean
+	local t = os.clock()
+	local last = lastRemote[player]
+	if last and t - last < Settings.RemoteCooldown then
+		return false
+	end
+	lastRemote[player] = t
+	return true
+end
+
 -- Создатель настроил пустой фургон в окне VAN и нажал START.
 local function onConfigure(player: Player, index: any, seats: any, access: any, difficulty: any, mode: any)
+	if not remoteRateOk(player) then
+		return
+	end
 	local pad = padByIndex(index)
 	if not pad or pad.state ~= PadState.Open or #pad.members > 0 then
 		return
@@ -638,6 +664,9 @@ local function onConfigure(player: Player, index: any, seats: any, access: any, 
 end
 
 local function onJoin(player: Player, index: any)
+	if not remoteRateOk(player) then
+		return
+	end
 	local pad = padByIndex(index)
 	if pad then
 		tryJoin(pad, player)
@@ -645,12 +674,20 @@ local function onJoin(player: Player, index: any)
 end
 
 local function onLeave(player: Player)
+	if not remoteRateOk(player) then
+		return
+	end
 	local pad = padOfPlayer(player)
 	if not pad or pad.state == PadState.Launching then
 		return
 	end
 	local seat = pad.seatOf[player]
 	local slot = if seat then table.find(pad.seats, seat) else nil
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		humanoid.Sit = false
+	end
 	if seat then
 		local weld = seat:FindFirstChild("SeatWeld")
 		if weld then
@@ -659,14 +696,17 @@ local function onLeave(player: Player)
 	end
 	removeMember(pad, player)
 	publish(pad)
-	task.defer(function()
-		if player.Parent then
+	task.delay(0.05, function()
+		if player.Parent and pad.state ~= PadState.Launching then
 			movePlayerToExit(pad, player, slot)
 		end
 	end)
 end
 
 local function onStart(player: Player)
+	if not remoteRateOk(player) then
+		return
+	end
 	local pad = padOfPlayer(player)
 	if pad and pad.members[1] == player and pad.state == PadState.Open then
 		pad.startAt = now()
@@ -812,6 +852,7 @@ function PadService.init(models: { Model })
 	Players.PlayerRemoving:Connect(function(player)
 		friendWaiters[player] = nil
 		lastTouch[player] = nil
+		lastRemote[player] = nil
 		RunSave.forget(player.UserId)
 		local pad = padOfPlayer(player)
 		if pad then
