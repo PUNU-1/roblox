@@ -138,7 +138,14 @@ end
 
 ---------------------------------------------------------------- общая форма
 
-local function shirt(character: Model, palette: SkinModels.UniformPalette)
+-- Этап 11, U6 (решение 137): у каждого класса свой цвет (Config.Uniform.ClassColors) — воротник, кант погон,
+-- нарукавная повязка и рамка надписи SECURITY на спине.
+local function classColor(role: string): Color3
+	local colors = Config.Uniform.ClassColors :: { [string]: Color3 }
+	return colors[role] or C.Gold
+end
+
+local function shirt(character: Model, palette: SkinModels.UniformPalette, accent: Color3)
 	local t = sizeOf(character, "UpperTorso")
 	local front = -t.Z * 0.5 - 0.025
 	local main = palette.torso
@@ -146,8 +153,8 @@ local function shirt(character: Model, palette: SkinModels.UniformPalette)
 	local trim = palette.trim
 	local stub: Stub = {
 		-- Воротник и центральная планка с пуговками
-		{ name = "CollarL", size = Vector3.new(t.X * 0.22, t.Y * 0.12, 0.06), offset = CFrame.new(-t.X * 0.11, t.Y * 0.44, front) * CFrame.Angles(0, 0, -0.45), color = dark },
-		{ name = "CollarR", size = Vector3.new(t.X * 0.22, t.Y * 0.12, 0.06), offset = CFrame.new(t.X * 0.11, t.Y * 0.44, front) * CFrame.Angles(0, 0, 0.45), color = dark },
+		{ name = "CollarL", size = Vector3.new(t.X * 0.22, t.Y * 0.12, 0.06), offset = CFrame.new(-t.X * 0.11, t.Y * 0.44, front) * CFrame.Angles(0, 0, -0.45), color = accent },
+		{ name = "CollarR", size = Vector3.new(t.X * 0.22, t.Y * 0.12, 0.06), offset = CFrame.new(t.X * 0.11, t.Y * 0.44, front) * CFrame.Angles(0, 0, 0.45), color = accent },
 		{ name = "CollarBack", size = Vector3.new(t.X * 0.44, t.Y * 0.11, 0.06), offset = CFrame.new(0, t.Y * 0.46, -front), color = dark },
 		{ name = "Placket", size = Vector3.new(0.14, t.Y * 0.78, 0.04), offset = CFrame.new(0, -t.Y * 0.02, front + 0.005), color = dark, material = Enum.Material.Fabric },
 		{ name = "PlacketBtn1", size = Vector3.new(0.06, 0.06, 0.05), offset = CFrame.new(0, t.Y * 0.12, front - 0.01), color = trim, material = Enum.Material.Metal, shape = Enum.PartType.Ball },
@@ -165,8 +172,19 @@ local function shirt(character: Model, palette: SkinModels.UniformPalette)
 		{ name = "EpauletR", size = Vector3.new(t.X * 0.2, 0.06, t.Z * 0.56), offset = CFrame.new(t.X * 0.37, t.Y * 0.5 + 0.02, 0), color = dark },
 		{ name = "EpButtonL", size = Vector3.new(0.09, 0.05, 0.09), offset = CFrame.new(-t.X * 0.3, t.Y * 0.5 + 0.06, -t.Z * 0.15), color = trim, material = Enum.Material.Metal },
 		{ name = "EpButtonR", size = Vector3.new(0.09, 0.05, 0.09), offset = CFrame.new(t.X * 0.3, t.Y * 0.5 + 0.06, -t.Z * 0.15), color = trim, material = Enum.Material.Metal },
+		{ name = "EpTrimL", size = Vector3.new(t.X * 0.04, 0.07, t.Z * 0.58), offset = CFrame.new(-t.X * 0.27, t.Y * 0.5 + 0.03, 0), color = accent },
+		{ name = "EpTrimR", size = Vector3.new(t.X * 0.04, 0.07, t.Z * 0.58), offset = CFrame.new(t.X * 0.27, t.Y * 0.5 + 0.03, 0), color = accent },
+		-- Надпись SECURITY на спине: тёмная плашка в рамке цвета класса (видно издали и на камерах)
+		{ name = "BackFrame", size = Vector3.new(t.X * 0.86, t.Y * 0.3, 0.05), offset = CFrame.new(0, t.Y * 0.2, -front), color = accent },
+		{ name = "BackPanel", size = Vector3.new(t.X * 0.8, t.Y * 0.24, 0.06), offset = CFrame.new(0, t.Y * 0.2, -front + 0.006), color = dark },
 	}
-	wear(character, "UpperTorso", "guard_shirt_01", stub)
+	local kit = wear(character, "UpperTorso", "guard_shirt_01", stub)
+	label(kit, "BackPanel", Enum.NormalId.Back, "SECURITY", C.White, 80)
+	-- Нарукавная повязка цвета класса на левой руке
+	local arm = sizeOf(character, "LeftUpperArm")
+	wear(character, "LeftUpperArm", "guard_armband_01", {
+		{ name = "Armband", size = Vector3.new(arm.X * 1.06, arm.Y * 0.16, arm.Z * 1.06), offset = CFrame.new(0, -arm.Y * 0.12, 0), color = accent, material = Enum.Material.Fabric },
+	})
 	-- Нашивка SECURITY на плечах (щит с каймой)
 	for _, side in { "Left", "Right" } do
 		local a = sizeOf(character, side .. "UpperArm")
@@ -174,7 +192,7 @@ local function shirt(character: Model, palette: SkinModels.UniformPalette)
 		wear(character, side .. "UpperArm", "guard_patch_01", {
 			{ name = "Patch", size = Vector3.new(0.05, a.Y * 0.32, a.Z * 0.52), offset = CFrame.new(x, a.Y * 0.18, 0), color = trim, material = Enum.Material.Metal },
 			{ name = "Inner", size = Vector3.new(0.06, a.Y * 0.24, a.Z * 0.4), offset = CFrame.new(x, a.Y * 0.18, 0), color = dark },
-			{ name = "Chevron", size = Vector3.new(0.07, a.Y * 0.06, a.Z * 0.24), offset = CFrame.new(x, a.Y * 0.21, 0), color = trim },
+			{ name = "Chevron", size = Vector3.new(0.07, a.Y * 0.06, a.Z * 0.24), offset = CFrame.new(x, a.Y * 0.28, 0), color = trim },
 		})
 	end
 end
@@ -197,7 +215,29 @@ local function belt(character: Model, cuffsId: string)
 		{ name = "BeltCuffRingB", size = Vector3.new(0.06, 0.28, 0.28), offset = CFrame.new(l.X * 0.56, -l.Y * 0.48, 0.1), color = cuffs.color, material = cuffs.material, reflectance = cuffs.reflectance, shape = Enum.PartType.Cylinder },
 		{ name = "BeltCuffHubB", size = Vector3.new(0.08, 0.16, 0.16), offset = CFrame.new(l.X * 0.56, -l.Y * 0.48, 0.1), color = cuffs.accent, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
 		{ name = "BeltCuffChain", size = Vector3.new(0.04, 0.18, 0.04), offset = CFrame.new(l.X * 0.55, -l.Y * 0.35, 0.03) * CFrame.Angles(0.5, 0, 0), color = cuffs.color, material = cuffs.material, reflectance = cuffs.reflectance },
+		-- Этап 11, U6: рация слева (корпус, антенна, огонёк) и фонарь в кобуре справа спереди
+		{ name = "Radio", size = Vector3.new(0.26, 0.44, 0.16), offset = CFrame.new(-l.X * 0.56, -0.02, -l.Z * 0.2), color = C.Black, material = Enum.Material.SmoothPlastic },
+		{ name = "RadioFace", size = Vector3.new(0.2, 0.18, 0.04), offset = CFrame.new(-l.X * 0.56, 0.06, -l.Z * 0.2 - 0.09), color = hex("2F3A4A"), material = Enum.Material.Glass },
+		{ name = "RadioAntenna", size = Vector3.new(0.05, 0.36, 0.05), offset = CFrame.new(-l.X * 0.56 - 0.06, 0.38, -l.Z * 0.2), color = C.Black, material = Enum.Material.Rubber },
+		{ name = "RadioLed", size = Vector3.new(0.06, 0.06, 0.06), offset = CFrame.new(-l.X * 0.56 + 0.07, 0.22, -l.Z * 0.2 - 0.06), color = hex("3FE07A"), material = Enum.Material.Neon, shape = Enum.PartType.Ball },
+		{ name = "TorchHolster", size = Vector3.new(0.2, 0.3, 0.2), offset = CFrame.new(l.X * 0.36, -0.06, -l.Z * 0.56), color = C.Leather, material = Enum.Material.Leather },
+		{ name = "Torch", size = Vector3.new(0.5, 0.14, 0.14), offset = CFrame.new(l.X * 0.36, -0.2, -l.Z * 0.56) * CFrame.Angles(0, 0, math.pi / 2), color = C.Steel, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+		{ name = "TorchHead", size = Vector3.new(0.14, 0.2, 0.2), offset = CFrame.new(l.X * 0.36, -0.46, -l.Z * 0.56) * CFrame.Angles(0, 0, math.pi / 2), color = C.Black, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
 	})
+end
+
+-- Этап 11, U6: чёрные ботинки охраны (у патруля — свои кроссовки).
+local function boots(character: Model)
+	for _, foot in { "LeftFoot", "RightFoot" } do
+		local f = sizeOf(character, foot)
+		wear(character, foot, "guard_boot_01", {
+			{ name = "Sole", size = Vector3.new(f.X * 1.14, f.Y * 0.34, f.Z * 1.2), offset = CFrame.new(0, -f.Y * 0.36, -f.Z * 0.06), color = hex("2B2B2B"), material = Enum.Material.Rubber },
+			{ name = "Boot", size = Vector3.new(f.X * 1.1, f.Y * 0.9, f.Z * 1.12), offset = CFrame.new(0, f.Y * 0.12, -f.Z * 0.03), color = C.Black, material = Enum.Material.Leather },
+			{ name = "Toe", size = Vector3.new(f.X * 1.06, f.Y * 0.62, f.Z * 0.38), offset = CFrame.new(0, -f.Y * 0.02, -f.Z * 0.5), color = C.Black, material = Enum.Material.Leather, sphere = true },
+			{ name = "Laces", size = Vector3.new(f.X * 0.5, 0.06, f.Z * 0.5), offset = CFrame.new(0, f.Y * 0.58, -f.Z * 0.16), color = hex("4A4A4A"), material = Enum.Material.Fabric },
+			{ name = "Cuff", size = Vector3.new(f.X * 1.14, f.Y * 0.16, f.Z * 1.16), offset = CFrame.new(0, f.Y * 0.56, 0), color = hex("33302C"), material = Enum.Material.Leather },
+		})
+	end
 end
 
 ---------------------------------------------------------------- классы
@@ -634,11 +674,14 @@ function Uniform.dressClass(character: Model, role: string, uniformId: string?, 
 	local resolvedUniform = uniformId or GameState.equippedSkin(player, "Uniform")
 	local resolvedCuffs = cuffsId or GameState.equippedSkin(player, "Handcuffs")
 	local palette = SkinModels.uniformPalette(resolvedUniform)
-	shirt(character, palette)
+	shirt(character, palette, classColor(role))
 	if role ~= GameState.Role.Technician then
 		belt(character, resolvedCuffs) -- у техника вместо ремня пояс с инструментами
 	end
 	local kit = CLASS_KITS[role] or patrol
+	if kit ~= patrol then
+		boots(character) -- у патруля свои кроссовки
+	end
 	kit(character, headIsBusy(character))
 end
 

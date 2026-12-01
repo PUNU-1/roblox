@@ -178,13 +178,60 @@ local DOG: { Spec } = joinSpecs({
 	},
 })
 
+-- Этап 11, U6 (решение 137): собака мультяшнее — голова крупнее (от шеи), глаза ещё крупнее, без громоздкого
+-- жилета K-9 (он делал туловище бочкой); остаются красный ошейник с пряжкой и золотым жетоном.
+local HEAD_PIVOT = Vector3.new(0, 2.32, -1.42) -- верх шеи (кость Head)
+local HEAD_SCALE = 1.22
+local EYE_SCALE = 1.15 -- поверх HEAD_SCALE
+local VEST_PARTS: { [string]: boolean } = {
+	Body_Vest = true,
+	Body_VestChestStrap = true,
+	Body_VestStripeA = true,
+	Body_VestStripeB = true,
+	Body_VestBuckleL = true,
+	Body_VestBuckleR = true,
+	Body_PatchL = true,
+	Body_PatchR = true,
+	Body_Handle = true,
+	Body_HandlePostL = true,
+	Body_HandlePostR = true,
+	Body_VestBeacon = true,
+}
+
+local function headPoint(point: Vector3): Vector3
+	return HEAD_PIVOT + (point - HEAD_PIVOT) * HEAD_SCALE
+end
+
+local function cartoon(list: { Spec }): { Spec }
+	local out: { Spec } = {}
+	for _, spec in list do
+		local name = spec.name or ""
+		if not VEST_PARTS[name] then
+			local bone = string.match(name, "^(%w+)_")
+			if bone == "Head" or bone == "Jaw" then
+				local copy = table.clone(spec)
+				local position = spec.offset.Position
+				local eye = string.find(name, "Eye") ~= nil or string.find(name, "Pupil") ~= nil or string.find(name, "Shine") ~= nil
+				copy.offset = CFrame.new(headPoint(position)) * spec.offset.Rotation
+				copy.size = spec.size * (if eye then HEAD_SCALE * EYE_SCALE else HEAD_SCALE)
+				table.insert(out, copy)
+			else
+				table.insert(out, spec)
+			end
+		end
+	end
+	return out
+end
+
+DOG = cartoon(DOG)
+
 export type Bone = { name: string, parent: string?, pivot: Vector3 }
 
 -- Кости собаки по порядку (родитель раньше ребёнка). pivot — точка вращения в системе модели.
 ClassModels.DogBones = {
 	{ name = "Body", parent = nil, pivot = Vector3.new(0, 1.5, 0) },
 	{ name = "Head", parent = "Body", pivot = Vector3.new(0, 2.32, -1.42) }, -- верх шеи
-	{ name = "Jaw", parent = "Head", pivot = Vector3.new(0, 2.36, -1.8) }, -- шарнир челюсти
+	{ name = "Jaw", parent = "Head", pivot = headPoint(Vector3.new(0, 2.36, -1.8)) }, -- шарнир челюсти (голова крупнее)
 	{ name = "Tail1", parent = "Body", pivot = Vector3.new(0, 1.9, 1.32) }, -- корень хвоста
 	{ name = "Tail2", parent = "Tail1", pivot = Vector3.new(0, 2.29, 1.96) },
 	{ name = "LegFL", parent = "Body", pivot = Vector3.new(-0.38, 1.45, -0.92) }, -- плечи

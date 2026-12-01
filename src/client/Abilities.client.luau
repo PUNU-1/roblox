@@ -22,6 +22,7 @@ local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UI = script.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
+local PixelIcon = require(UI:WaitForChild("PixelIcon"))
 local ClassCards = require(UI:WaitForChild("ClassCards"))
 local TouchButtons = require(UI:WaitForChild("TouchButtons"))
 local Mobile = require(UI:WaitForChild("Mobile"))
@@ -76,6 +77,11 @@ local function cooldownTotal(info: { [string]: any }): number
 end
 
 local function touchIconFor(ability: any): string
+	-- Этап 11, U6: та же 2D-иконка, что на компьютере (Config.PixelUI.Real.Abilities)
+	local mapped = Config.PixelUI.Real.Abilities[tostring(ability)]
+	if typeof(mapped) == "string" then
+		return mapped
+	end
 	if ability == "SprintPlus" then
 		return "Scout"
 	elseif ability == "Sensor" then
@@ -169,6 +175,48 @@ local viewport = Theme.new("ViewportFrame", {
 local viewportCamera = Instance.new("Camera")
 viewportCamera.Parent = viewport
 viewport.CurrentCamera = viewportCamera
+-- Этап 11, U6 (решение 137): понятная 2D-иконка умения (Config.PixelUI.Real.Abilities) вместо крутящейся 3D-картинки.
+-- 3D-картинка остаётся запасной, если умению не назначена иконка.
+local iconHolder = Theme.new("Frame", {
+	Name = "AbilityIcon",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(0.78, 0.78),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+	Parent = square,
+})
+-- Клавиша умения в углу кнопки (на компьютере)
+local keyCap = Theme.new("Frame", {
+	Name = "KeyCap",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.fromOffset(-8, -8),
+	Size = UDim2.fromOffset(34, 26),
+	BackgroundColor3 = Color3.fromHex("D9DEE7"),
+	Visible = false,
+	ZIndex = 6,
+	Parent = widget,
+}, { Theme.corner(6), Theme.stroke(Colors.Dark, 2) })
+local keyCapLabel = Theme.label({ Size = UDim2.fromScale(1, 1), TextColor3 = Colors.Dark, MaxTextSize = 14, ZIndex = 7, Parent = keyCap })
+-- Полоска перезарядки под кнопкой: заполняется, пока умение заряжается; полная и зелёная — готово
+local cooldownBar = Theme.new("Frame", {
+	Name = "CooldownBar",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, SIZE + 2),
+	Size = UDim2.fromOffset(SIZE, 7),
+	BackgroundColor3 = Colors.Dark,
+	BackgroundTransparency = 0.2,
+	ZIndex = 3,
+	Parent = widget,
+}, { Theme.corner(4) })
+local cooldownFill = Theme.new("Frame", {
+	Name = "Fill",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Colors.Green,
+	BorderSizePixel = 0,
+	ZIndex = 4,
+	Parent = cooldownBar,
+}, { Theme.corner(4) })
 
 -- Перезарядка: тёмная шторка сверху вниз и секунды
 local cooldownShade = Theme.new("Frame", {
@@ -211,7 +259,7 @@ Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = usedLabel }
 
 local nameLabel = Theme.label({
 	AnchorPoint = if touchOnly then Vector2.new(1, 0.5) else Vector2.new(0.5, 0),
-	Position = if touchOnly then UDim2.new(0.5, -SIZE / 2 - 6, 0, SIZE / 2) else UDim2.new(0.5, 0, 0, SIZE + 3),
+	Position = if touchOnly then UDim2.new(0.5, -SIZE / 2 - 6, 0, SIZE / 2) else UDim2.new(0.5, 0, 0, SIZE + 11),
 	Size = if touchOnly then UDim2.fromOffset(150, 22) else UDim2.new(1, 0, 0, 22),
 	TextXAlignment = if touchOnly then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center,
 	RichText = true,
@@ -269,12 +317,27 @@ local function setWidgetRole(role: string)
 	activeBar.BackgroundColor3 = color
 	if pictureModel then
 		pictureModel:Destroy()
+		pictureModel = nil
 	end
-	local model = ClassCards.picture(role)
-	model.Parent = viewport
-	ClassCards.frameCamera(viewportCamera, model)
-	pictureModel = model
-	pictureBase = model.WorldPivot
+	iconHolder:ClearAllChildren()
+	local iconName = Config.PixelUI.Real.Abilities[tostring(info.Ability)]
+	if typeof(iconName) == "string" then
+		local icon = PixelIcon.new(iconName, true, 3)
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.Parent = iconHolder
+		viewport.Visible = false
+	else
+		viewport.Visible = true
+		local model = ClassCards.picture(role)
+		model.Parent = viewport
+		ClassCards.frameCamera(viewportCamera, model)
+		pictureModel = model
+		pictureBase = model.WorldPivot
+	end
+	local key = tostring(info.KeyLabel or "")
+	keyCap.Visible = key ~= "" and not touchOnly
+	keyCapLabel.Text = string.upper(key)
+	keyCap.Size = UDim2.fromOffset(math.max(34, 12 + 10 * #key), 26)
 end
 
 -- Подпись под кнопкой: «[SHIFT] DASH»; у кинолога, когда собака чует вора, — «THIEF NEAR!»
@@ -331,6 +394,10 @@ local function refreshWidget(dt: number)
 	cooldownShade.BackgroundTransparency = if active then 0.75 else 0.3
 	cooldownLabel.Visible = cooling and readyAt - t > 0.95
 	cooldownLabel.Text = tostring(math.ceil(readyAt - t))
+	-- полоска под кнопкой: сколько уже зарядилось
+	local charged = if cooling then 1 - math.clamp((readyAt - t) / total, 0, 1) else 1
+	cooldownFill.Size = UDim2.fromScale(charged, 1)
+	cooldownFill.BackgroundColor3 = if cooling then Colors.Gold else Colors.Green
 
 	if cooling then
 		readyFlashFor = 1

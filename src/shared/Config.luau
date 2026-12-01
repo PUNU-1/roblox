@@ -1790,6 +1790,18 @@ local Config = {
 		Torso = Color3.fromHex("1E2A44"), -- тёмно-синяя форма
 		Arms = Color3.fromHex("1E2A44"),
 		Legs = Color3.fromHex("2A2F3A"),
+		-- Этап 11, U6 (решение 137): цвет класса — воротник, кант погон, повязка на руке, рамка SECURITY на спине
+		ClassColors = {
+			Patrol = Color3.fromHex("4FC3F7"),
+			Operator = Color3.fromHex("3BC6C1"),
+			Medic = Color3.fromHex("E63946"),
+			Technician = Color3.fromHex("FFC21A"),
+			Scout = Color3.fromHex("7ED957"),
+			DogHandler = Color3.fromHex("FF8C42"),
+			Assault = Color3.fromHex("8D9BB2"),
+			Detective = Color3.fromHex("B07CFF"),
+			Keeper = Color3.fromHex("F5C542"),
+		},
 	},
 
 	-- Скины за алмазы (этап 9, S7, решение 110): цвет формы, луч фонарика, значок на груди, наручники.
