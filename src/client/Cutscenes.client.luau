@@ -956,8 +956,8 @@ local function watchThieves(thieves: Instance)
 end
 
 task.spawn(function()
-	local map = Workspace:WaitForChild(MapSchema.Root)
-	watchThieves(map:WaitForChild(MapSchema.Thieves, math.huge)) -- папка появляется с первым вором: ждём без предупреждения
+	-- папка воров и грабителей лежит прямо в Workspace (ThiefService), не в карте
+	watchThieves(Workspace:WaitForChild(MapSchema.Thieves, math.huge))
 end)
 
 localPlayer.CharacterAdded:Connect(function()

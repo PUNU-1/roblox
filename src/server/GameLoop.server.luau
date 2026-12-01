@@ -52,6 +52,7 @@ local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = require(Server:WaitForChild("ShopService"))
 local ChestService = require(Server:WaitForChild("ChestService"))
 local FriendService = require(Server:WaitForChild("FriendService"))
+local AdminService = require(Server:WaitForChild("AdminService"))
 
 local Phase = GameState.Phase
 local Attr = GameState.Attr
@@ -124,6 +125,7 @@ MapOptimizer.apply(map)
 MapOptimizer.logCounts(map)
 VoteService.init()
 HubLink.init() -- блок 6: команда и классы из хаба
+AdminService.init() -- админка владельца (решение 130)
 VoteService.setAutoApprove(HubLink.isLateTeammate)
 VoteService.setIgnoreJoiner(HubLink.isLeaving)
 

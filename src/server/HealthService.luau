@@ -316,6 +316,9 @@ function HealthService.damage(player: Player, amount: number, from: Vector3?): b
 	if not RoleService.isParticipant(player) or RoleService.isDowned(player) or not rootOf(player) then
 		return false
 	end
+	if player:GetAttribute(PlayerAttr.AdminGod) == true then -- админка: режим бога
+		return false
+	end
 	local armor = HealthService.armor(player)
 	local absorbed = math.min(armor, amount)
 	if absorbed > 0 then

@@ -407,6 +407,7 @@ GameState.PlayerAttr = {
 	MaxHealth = "MaxHealth", -- number
 	Armor = "Armor", -- number, броня бронежилета (0 — жилета нет)
 	Downed = "Downed", -- boolean, здоровье кончилось: лежит и ползёт, ждёт друга
+	AdminGod = "AdminGod", -- boolean, админка: охранник не получает урона (ставит только AdminService)
 	DownedAt = "DownedAt", -- number, когда упал (для анимации)
 	RevivedAt = "RevivedAt", -- number, когда друг поднял (анимация «встаёт»)
 	ReviveTarget = "ReviveTarget", -- number, UserId друга, которого этот игрок сейчас поднимает (0 — никого)

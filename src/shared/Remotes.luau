@@ -23,6 +23,7 @@ local NAMES: { [string]: string } = {
 	Reload = "Reload", -- () перезарядить оружие в руках
 	UseMedkit = "UseMedkit", -- () аптечка в руках — лечиться
 	SetStance = "SetStance", -- (crouch: boolean, lean: number) присед и наклон
+	AdminCommand = "AdminCommand", -- (command: string) админка владельца; сервер проверяет UserId (Config.Admin.UserIds)
 	SetAim = "SetAim", -- (pitch: number) наклон взгляда вверх-вниз (радианы) для рук с оружием у других; не чаще Stance.AimSendRate в сек
 	-- блок 5, этап 9 S5: умения классов (всё проверяет AbilityService)
 	UseAbility = "UseAbility", -- (name: string, arg: any?) "Dash" / "SprintPlus" / "Sensor" / "Mark" (lookDir) / "Safe"
