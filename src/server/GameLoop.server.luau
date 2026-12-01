@@ -640,11 +640,11 @@ while true do
 		if aborted then
 			break
 		end
+		if not survived and saveOwner ~= 0 then
+			task.spawn(RunSave.clear, saveOwner) -- конец игры стирает сохранение до телепорта Lobby в runResults
+		end
 		local again = runResults(survived, night)
 		if not survived then
-			if saveOwner ~= 0 then
-				task.spawn(RunSave.clear, saveOwner) -- конец игры стирает сохранение
-			end
 			playAgain = again
 			break
 		end
