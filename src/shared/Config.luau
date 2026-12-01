@@ -4,13 +4,17 @@
 
 -- Шаг обучения (этап 5, блок C): поля — в описании Config.Tutorial.
 export type TutorialStep = {
-	Text: string,
+	Text: string, -- описание шага для людей (на экран не выводится, решение 136)
 	TouchText: string?,
 	Icon: string,
-	Target: string?,
+	Target: string?, -- цель в мире: MonaLisa | ShopCounter | WingWall | TaserSeller | FirstThief
 	Done: string,
 	Seconds: number?,
 	Role: string?,
+	Key: string?, -- этап 11, U5: мигающая клавиша рядом со стрелкой (только на компьютере)
+	Mouse: boolean?, -- рядом с клавишей — мышь (ЛКМ)
+	Button: string?, -- кнопка интерфейса — цель стрелки (Config.Tutorial.Buttons), и на компьютере, и на телефоне
+	TouchButton: string?, -- на телефоне: кнопка, когда подошёл к цели (умная кнопка)
 }
 
 local Config = {
@@ -699,8 +703,8 @@ local Config = {
 				Moon = "rbxassetid://83096012010606",
 				Thief = "rbxassetid://115286621584516",
 				KeyF = "", -- keyf.png
-				Check = "", -- check.png
-				Arrow = "", -- arrow.png (ArrowRight; ArrowLeft и ArrowDown — та же картинка, повёрнутая)
+				Check = "", -- Check.png (лист 8: галочка «шаг выполнен»)
+				Arrow = "", -- Arrow.png (лист 8; ArrowRight, ArrowLeft и ArrowDown — та же картинка, повёрнутая; стрелка обучения)
 				-- этап 10: остальные иконки (имена — как в UI/PixelIcon и tools/nvidia/icons.json)
 				Diamond = "rbxassetid://98391679761306",
 				Coins = "rbxassetid://122996222724811",
@@ -774,8 +778,8 @@ local Config = {
 			},
 			-- Обучение (U5): прыгающая стрелка и клавиши. Буква клавиши пишется поверх пустой клавиши (Key — квадратная,
 			-- KeyWide — для Tab и Shift): так буквы всегда верные.
+			-- Стрелка обучения — Images.Arrow (Arrow.png, смотрит вправо, поворачивается кодом).
 			Tutorial = {
-				Arrow = "", -- Arrow.png (стрелка вправо, поворачивается кодом)
 				Key = "", -- KeyBlank.png
 				KeyWide = "", -- KeyWide.png
 				KeyWideSize = Vector2.new(445, 275),
@@ -2259,29 +2263,30 @@ local Config = {
 		ToggleCooldown = 2, -- сервер: менять настройку не чаще раза за столько секунд
 		DoneSound = "rbxasset://sounds/electronicpingshort.wav", -- ВРЕМЕННЫЙ: стандартный звук Roblox — шаг выполнен
 		DoneVolume = 0.6,
-		Chevrons = { -- светящиеся шевроны по полу от игрока к цели (видит только сам игрок)
-			Count = 12, -- сколько штук (пул)
-			Spacing = 3.5, -- стадов между шевронами
-			Speed = 5, -- плывут вперёд, стадов в секунду
-			RepathSeconds = 0.5, -- путь пересчитывается так часто
-			ArmLength = 1.4, -- длина одной палочки «>»
-			ArmWidth = 0.35,
-			Height = 0.15, -- над полом
-			HideNear = 6, -- ближе к цели — шевронов нет
-			Color = Color3.fromHex("FFD23F"),
-			Transparency = 0.15,
-			AgentRadius = 2, -- как у воров: путь не прижимается к стенам
-		},
-		Arrow = { -- большая прыгающая стрелка над целью, видна сквозь стены
-			Cell = 4, -- пикселей на клетку пиксельной стрелки (16 клеток = 64 пикселя)
-			Height = 7, -- стадов над целью
+		-- Этап 11, U5 (решение 136): прыгающая 2D-стрелка и мигающая клавиша вместо шевронов, 3D-стрелки и плашки.
+		Arrow = {
+			Size = 72, -- стрелка на компьютере, пикселей
+			TouchSize = 54, -- на телефоне
+			KeySize = 46, -- клавиша рядом со стрелкой
+			TouchKeySize = 40,
+			Height = 7, -- стрелка показывает на точку на столько стадов над целью в мире
 			ThiefHeight = 4, -- над вором — ниже (над серединой тела)
-			Bounce = 1.2, -- прыгает на столько стадов
-			BounceSeconds = 0.8, -- период прыжка
+			Bounce = 14, -- прыгает на столько пикселей
+			BounceSeconds = 0.6, -- период прыжка
+			BlinkSeconds = 0.8, -- клавиша мигает с таким периодом
+			EdgeMargin = 24, -- цель за краем экрана — стрелка не ближе этого к краю
+			ButtonNear = 12, -- телефон: ближе к цели — стрелка на умную кнопку
+			CheckSize = 96, -- галочка «шаг выполнен»
+			CheckTop = 130, -- её центр от верха экрана
+			SkipTop = 64, -- кнопка SKIP под таймером
+		},
+		-- Кнопка шага → имена GuiObject в PlayerGui, берётся первая видимая (на телефоне SHOP — в «Меню»).
+		Buttons = {
+			Shop = { "ShopButton", "MenuButton" },
+			Ability = { "TouchAbility", "Ability" },
+			Smart = { "SmartButton" },
 		},
 		-- Этап 10, решение 126: обучение короткое — мало шагов, текст 2–4 слова, показывают стрелки (шевроны и стрелка)
-		CompleteText = "Well done, guard!",
-		SkippedText = "Tutorial off (HOW TO PLAY)",
 		Segments = {
 			{
 				Phase = "Day",
@@ -2293,14 +2298,18 @@ local Config = {
 						TouchText = "Open the SHOP",
 						Icon = "Shop",
 						Target = "ShopCounter",
+						Button = "Shop",
+						Key = "B",
 						Done = "ShopOpened",
 					},
-					{ Text = "Buy something", Icon = "Shop", Done = "Bought", Seconds = 15 },
+					{ Text = "Buy something", Icon = "Shop", Button = "Shop", Key = "B", Done = "Bought", Seconds = 15 },
 					{
 						Role = "Operator",
 						Text = "Tab — cameras",
 						TouchText = "Tap PHONE",
 						Icon = "Phone",
+						Button = "Ability",
+						Key = "Tab",
 						Done = "PhoneOpened",
 					},
 					{
@@ -2308,6 +2317,8 @@ local Config = {
 						Text = "G — place a sensor",
 						TouchText = "Tap SENSOR",
 						Icon = "Sensor",
+						Button = "Ability",
+						Key = "G",
 						Done = "SensorPlaced",
 					},
 				} :: { TutorialStep }),
@@ -2322,6 +2333,9 @@ local Config = {
 						TouchText = "PUSH, then ARREST",
 						Icon = "KeyF",
 						Target = "FirstThief",
+						Key = "F",
+						Mouse = true,
+						TouchButton = "Smart",
 						Done = "Arrested",
 					},
 				} :: { TutorialStep }),
@@ -2335,6 +2349,8 @@ local Config = {
 						TouchText = "Buy a wing",
 						Icon = "Shop",
 						Target = "WingWall",
+						Key = "F",
+						TouchButton = "Smart",
 						Done = "WingOpen",
 					},
 					{
@@ -2342,6 +2358,8 @@ local Config = {
 						TouchText = "Buy a taser",
 						Icon = "Shop",
 						Target = "TaserSeller",
+						Key = "F",
+						TouchButton = "Smart",
 						Done = "HasTaser",
 					},
 				} :: { TutorialStep }),

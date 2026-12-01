@@ -1,23 +1,27 @@
--- Обучение со стрелками в каждом забеге (этап 5, блок C, решение 78). Заменило подсказки новичку (решение 36).
+-- Обучение в каждом забеге (этап 5, блок C; этап 11, U5, решение 136: без слов, только 2D на экране).
 --
 -- Что видит игрок:
---  * сверху по центру — пиксельная плашка шага: «2/9», текст, иконка; шаг выполнен — зелёная галочка и звук,
---    через Config.Tutorial.NextDelay сек следующий шаг;
---  * светящиеся шевроны по полу от игрока к цели — по пути PathfindingService (пересчёт раз в RepathSeconds), плывут
---    вперёд. Их создаёт этот скрипт, поэтому они только у этого игрока;
---  * большая прыгающая пиксельная стрелка над целью (BillboardGui, AlwaysOnTop — видна сквозь стены);
+--  * прыгающая 2D-стрелка (картинка Config.PixelUI.Real.Images.Arrow, нет её — пиксельная):
+--      - цель — кнопка интерфейса (SHOP, PHONE / умение, умная кнопка) — стрелка показывает на неё;
+--      - цель в мире (Мона Лиза, касса, стена крыла, вор, шокер) — стрелка над точкой на экране
+--        (WorldToViewportPoint), цель за краем экрана — стрелка у края, повёрнута к цели;
+--  * рядом мигает клавиша шага (B, F, Tab, G…; у толчка — ещё мышь). На телефоне клавиши нет — стрелка
+--    показывает на кнопку (умная кнопка, когда подошёл к цели);
+--  * шаг выполнен — большая галочка и звук; обучение пройдено — галочка подольше;
 --  * кнопка SKIP (клавиша K) — пропустить обучение в этом забеге. Выключить навсегда — TUTORIAL: OFF в окне
 --    HOW TO PLAY в хабе (сохраняется в профиле, атрибут TutorialOff).
+-- Шевроны по полу, стрелка над целью в мире и плашка с текстом шага убраны (решение 136). Поля Text / TouchText
+-- в Config.Tutorial.Segments остаются как описание шага для людей, на экран не выводятся.
 --
--- Шаги, тексты и числа — Config.Tutorial.Segments: день 1, ночь 1, день 2 (+ свой шаг оператора и техника).
+-- Шаги и числа — Config.Tutorial.Segments: день 1, ночь 1, день 2 (+ свой шаг оператора и техника).
 -- Уже сделанное засчитывается сразу. Всё здесь — только подсказки: ничего важного клиент не решает. Траты и аресты
 -- забега считает сервер (атрибуты RunSpent, RunArrests), окно магазина пишет локальный атрибут ShopOpen.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local PathfindingService = game:GetService("PathfindingService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -33,92 +37,91 @@ local PixelButton = require(UI:WaitForChild("PixelButton"))
 
 type Step = Config.TutorialStep
 type Target = {
-	goal: Vector3, -- куда ведут шевроны (точка на полу или рядом)
-	top: Vector3, -- где висит стрелка (уже с высотой)
+	goal: Vector3, -- куда идти (точка на полу или рядом)
+	top: Vector3, -- над чем висит стрелка
 	near: Vector3, -- до чего считать «подошёл»
 }
 
 local Settings = Config.Tutorial
-local ChevronSettings = Settings.Chevrons
 local ArrowSettings = Settings.Arrow
+local Pictures = Config.PixelUI.Real.Tutorial
 local Phase = GameState.Phase
 local Attr = GameState.Attr
 local PlayerAttr = GameState.PlayerAttr
 local Colors = Theme.Colors
 
 local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
 local touchOnly = Theme.touchOnly()
 
----------------------------------------------------------------- плашка шага сверху
+---------------------------------------------------------------- 2D на экране
 
-local gui = Theme.screenGui("Tutorial", 2) -- над HUD, под окном магазина и голосованием
+local gui = Theme.screenGui("Tutorial", 6) -- над HUD и кнопками телефона: стрелка показывает на них
+gui.IgnoreGuiInset = true -- координаты — как у WorldToViewportPoint (весь экран)
 
-local PLATE_CELL = 3
--- Этап 10, решение 126: плашка в 2 раза меньше (раньше на телефоне занимала пол-экрана): одна короткая строка,
--- показывают стрелки (шевроны по полу и стрелка над целью), текст 2–4 слова.
-local PLATE_HEIGHT = 40
-local ICON_CELL = 2 -- иконка шага 32 × 32
+local ARROW = if touchOnly then ArrowSettings.TouchSize else ArrowSettings.Size
+local KEY = if touchOnly then ArrowSettings.TouchKeySize else ArrowSettings.KeySize
 
-local plate = Theme.new("Frame", {
-	Name = "StepPlate",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 64), -- под верхней строкой HUD (таймер)
-	Size = UDim2.new(if touchOnly then Config.Mobile.PanelWidth / 2 else 0.46, 0, 0, PLATE_HEIGHT),
+local arrow = PixelIcon.new("ArrowRight", true, 20)
+arrow.Name = "TutorialArrow"
+arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+arrow.Size = UDim2.fromOffset(ARROW, ARROW)
+arrow.Visible = false
+arrow.Parent = gui
+
+-- Клавиша: пустая клавиша картинкой (Key / KeyWide) и буква поверх; картинки нет — рамка кодом.
+local keyHint = Theme.new("Frame", {
+	Name = "KeyHint",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.fromOffset(KEY, KEY),
 	BackgroundTransparency = 1,
 	Visible = false,
+	ZIndex = 20,
 	Parent = gui,
-}, { Theme.new("UISizeConstraint", { MinSize = Vector2.new(220, PLATE_HEIGHT), MaxSize = Vector2.new(390, PLATE_HEIGHT) }) })
-local plateScale = Theme.new("UIScale", { Parent = plate })
-local _, inset = PixelIcon.box(plate, PLATE_CELL, {
-	layers = { PixelIcon.Outline, Colors.Gold, Colors.Navy },
-	shadow = true,
 })
-
-local counterLabel = Theme.pixelLabel({
-	Name = "Counter",
-	Position = UDim2.fromOffset(inset + 4, inset),
-	Size = UDim2.new(0, 34, 1, -2 * inset),
-	TextColor3 = Colors.Gold,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	ZIndex = 6,
-	Parent = plate,
-}, 12, 2)
-
-local textLabel = Theme.pixelLabel({
-	Name = "Text",
-	Position = UDim2.fromOffset(inset + 42, inset),
-	Size = UDim2.new(1, -(2 * inset + 42 + 34), 1, -2 * inset),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
-	TextScaled = true,
-	ZIndex = 6,
-	Parent = plate,
-}, 14, 2)
-Theme.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 8, Parent = textLabel })
-
-local iconHolder = Theme.new("Frame", {
-	Name = "IconHolder",
-	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -(inset + 6), 0.5, 0),
-	Size = UDim2.fromOffset(12 * ICON_CELL, 12 * ICON_CELL),
+local keyScale = Theme.new("UIScale", { Parent = keyHint })
+local keyImage = Theme.new("ImageLabel", {
+	Name = "Cap",
+	Size = UDim2.fromScale(1, 1),
 	BackgroundTransparency = 1,
-	ZIndex = 6,
-	Parent = plate,
+	ScaleType = Enum.ScaleType.Fit,
+	ZIndex = 20,
+	Parent = keyHint,
 })
+local keyBox = Theme.new("Frame", {
+	Name = "Box",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromHex("D9DEE7"),
+	ZIndex = 20,
+	Parent = keyHint,
+}, { Theme.corner(8), Theme.stroke(PixelIcon.Outline, 3) })
+local keyLabel = Theme.pixelLabel({
+	Name = "Letter",
+	Position = UDim2.fromScale(0, 0),
+	Size = UDim2.fromScale(1, 0.8),
+	TextColor3 = PixelIcon.Outline,
+	ZIndex = 22,
+	Parent = keyHint,
+}, math.floor(KEY * 0.42), 0)
+local mouseIcon = PixelIcon.new("MouseLeft", true, 21)
+mouseIcon.AnchorPoint = Vector2.new(0, 0.5)
+mouseIcon.Position = UDim2.new(1, 6, 0.5, 0)
+mouseIcon.Size = UDim2.fromOffset(KEY, KEY)
+mouseIcon.Visible = false
+mouseIcon.Parent = keyHint
 
-local function setIcon(name: string?)
-	iconHolder:ClearAllChildren()
-	if not name or not PixelIcon.Icons[name] then
-		return
-	end
-	local icon = PixelIcon.new(name, true, 7)
-	icon.Size = UDim2.fromScale(1, 1)
-	icon.Parent = iconHolder
-end
+-- Галочка «шаг выполнен» сверху по центру
+local check = PixelIcon.new("Check", true, 20)
+check.Name = "StepDone"
+check.AnchorPoint = Vector2.new(0.5, 0.5)
+check.Position = UDim2.new(0.5, 0, 0, ArrowSettings.CheckTop)
+check.Size = UDim2.fromOffset(ArrowSettings.CheckSize, ArrowSettings.CheckSize)
+check.Visible = false
+check.Parent = gui
+local checkScale = Theme.new("UIScale", { Parent = check })
 
 local skipped = false -- пропустил обучение в этом забеге (SKIP / K)
-local messageText = "" -- «Tutorial complete!» / «Tutorial skipped…» вместо шага
-local messageUntil = 0
+local checkUntil = 0 -- до какого времени висит галочка
 
 local skipButton = PixelButton.text({
 	text = if touchOnly then "SKIP" else "K - SKIP",
@@ -127,12 +130,13 @@ local skipButton = PixelButton.text({
 	textSize = 8,
 	cell = 2,
 	size = UDim2.fromOffset(if touchOnly then 64 else 96, 24),
-	anchor = Vector2.new(1, 0),
-	position = UDim2.new(1, 0, 1, 4),
-	zIndex = 6,
-	parent = plate,
+	anchor = Vector2.new(0.5, 0),
+	position = UDim2.new(0.5, 0, 0, ArrowSettings.SkipTop),
+	zIndex = 20,
+	parent = gui,
 	onActivated = function() end, -- подключается ниже (skip объявлен позже)
 })
+skipButton.root.Visible = false
 
 local doneSound = Instance.new("Sound")
 doneSound.Name = "TutorialStepDone"
@@ -141,250 +145,105 @@ doneSound.Volume = Settings.DoneVolume
 doneSound.Parent = SoundService
 Theme.bindEffects(doneSound)
 
-local function pop()
-	plateScale.Scale = 1.07
-	TweenService:Create(plateScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-end
-
--- Текст шага: на телефоне — TouchText, если есть. Пиксельный шрифт — заглавными, как окна хаба.
-local function stepText(step: Step): string
-	local text = if touchOnly and step.TouchText then step.TouchText else step.Text
-	return string.upper(text)
-end
-
--- Текст сам ужимается под плашку (TextScaled + UITextSizeConstraint 8–16)
-local function fitText() end
-
----------------------------------------------------------------- 3D: шевроны по полу и стрелка над целью
-
-local fxFolder = Instance.new("Folder")
-fxFolder.Name = "TutorialFx" -- создан клиентом: есть только у этого игрока
-fxFolder.Parent = Workspace
-
-local function newFxPart(name: string, size: Vector3): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = ChevronSettings.Color
-	part.Transparency = 1
-	part.Size = size
-	part.Parent = fxFolder
-	return part
-end
-
-type Chevron = { left: Part, right: Part }
-local chevrons: { Chevron } = {}
-for index = 1, ChevronSettings.Count do
-	local size = Vector3.new(ChevronSettings.ArmWidth, 0.08, ChevronSettings.ArmLength)
-	table.insert(chevrons, { left = newFxPart("ChevronL" .. index, size), right = newFxPart("ChevronR" .. index, size) })
-end
-
-local arrowAnchor = newFxPart("ArrowAnchor", Vector3.new(0.2, 0.2, 0.2))
-local arrowCells = 16 * ArrowSettings.Cell
-local billboard = Theme.new("BillboardGui", {
-	Name = "TutorialArrow",
-	Size = UDim2.fromOffset(arrowCells + 16, arrowCells + 22),
-	AlwaysOnTop = true, -- видна сквозь стены
-	LightInfluence = 0,
-	ResetOnSpawn = false,
-	Enabled = false,
-	Parent = arrowAnchor,
-})
-local arrowIcon = PixelIcon.new("ArrowDown", true, 2)
-arrowIcon.AnchorPoint = Vector2.new(0.5, 0)
-arrowIcon.Position = UDim2.fromScale(0.5, 0)
-arrowIcon.Size = UDim2.fromOffset(arrowCells, arrowCells)
-arrowIcon.Parent = billboard
-local distanceLabel = Theme.pixelLabel({
-	Name = "Distance",
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.fromScale(0.5, 1),
-	Size = UDim2.new(1, 0, 0, 16),
-	TextColor3 = Color3.fromHex("FFD23F"),
-	ZIndex = 3,
-	Parent = billboard,
-}, 8, 2)
-
-local function hideChevrons()
-	for _, chevron in chevrons do
-		chevron.left.Transparency = 1
-		chevron.right.Transparency = 1
-	end
+local function showCheck(seconds: number)
+	checkUntil = os.clock() + seconds
+	check.Visible = true
+	checkScale.Scale = 0.4
+	TweenService:Create(checkScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 local function hideFx()
-	hideChevrons()
-	billboard.Enabled = false
+	arrow.Visible = false
+	keyHint.Visible = false
 end
 
----------------------------------------------------------------- путь по полу
-
-local rayParams = RaycastParams.new()
-rayParams.FilterType = Enum.RaycastFilterType.Exclude
-
-local function floorFilter(): { Instance }
-	local list: { Instance } = { fxFolder }
-	if localPlayer.Character then
-		table.insert(list, localPlayer.Character)
-	end
-	for _, name in { MapSchema.Thieves, MapSchema.Tourists } do
-		local folder = Workspace:FindFirstChild(name)
-		if folder then
-			table.insert(list, folder)
-		end
-	end
-	return list
-end
-
--- Точка на полу под p (ищем вниз от чуть выше p). Пола нет — p чуть ниже (на уровне ног).
-local function snapToFloor(p: Vector3): Vector3
-	rayParams.FilterDescendantsInstances = floorFilter()
-	local hit = Workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -14, 0), rayParams)
-	return if hit then hit.Position else p - Vector3.new(0, 3, 0)
-end
-
-local path = PathfindingService:CreatePath({
-	AgentRadius = ChevronSettings.AgentRadius,
-	AgentHeight = 5,
-	AgentCanJump = false,
-	WaypointSpacing = 4,
-	SupportPartialPath = true, -- цель внутри препятствия (касса, прилавок) — путь до ближайшего места
-})
-
-local points: { Vector3 } = {} -- путь по полу
-local lengths: { number } = {} -- расстояние вдоль пути до каждой точки
-local repathAt = 0
-local computing = false
-local pathGeneration = 0 -- путь к старой цели, посчитанный поздно, не нужен
-
-local function setPoints(list: { Vector3 })
-	points = list
-	lengths = { 0 }
-	for index = 2, #list do
-		lengths[index] = lengths[index - 1] + (list[index] - list[index - 1]).Magnitude
-	end
-end
-
--- Прямая линия от from к goal, точки на полу через каждые 4 стада (запасной путь, если PathfindingService не смог).
-local function straightLine(from: Vector3, goal: Vector3): { Vector3 }
-	local list = {}
-	local distance = (goal - from).Magnitude
-	local steps = math.max(1, math.ceil(distance / 4))
-	for index = 0, steps do
-		table.insert(list, snapToFloor(from:Lerp(goal, index / steps)))
-	end
-	return list
-end
-
-local function repath(from: Vector3, goal: Vector3)
-	computing = true
-	local generation = pathGeneration
-	task.spawn(function()
-		local ok = pcall(function()
-			path:ComputeAsync(from, goal)
-		end)
-		local list: { Vector3 } = {}
-		if ok and (path.Status == Enum.PathStatus.Success or path.Status == Enum.PathStatus.ClosestNoPath) then
-			for _, waypoint in path:GetWaypoints() do
-				table.insert(list, waypoint.Position)
-			end
-			if path.Status == Enum.PathStatus.ClosestNoPath then
-				table.insert(list, snapToFloor(goal))
-			end
-		end
-		if #list < 2 then
-			list = straightLine(from, goal)
-		end
-		if generation == pathGeneration then
-			setPoints(list)
-		end
-		computing = false
-	end)
-end
-
--- Где на пути ближе всего к pos (по горизонтали): расстояние вдоль пути.
-local function projectOnPath(pos: Vector3): number
-	local best, bestAlong = math.huge, 0
-	for index = 1, #points - 1 do
-		local a, b = points[index], points[index + 1]
-		local ab = b - a
-		local lengthSq = ab:Dot(ab)
-		if lengthSq > 1e-6 then
-			local t = math.clamp((pos - a):Dot(ab) / lengthSq, 0, 1)
-			local q = a + ab * t
-			local distance = Vector3.new(pos.X - q.X, 0, pos.Z - q.Z).Magnitude
-			if distance < best then
-				best = distance
-				bestAlong = lengths[index] + math.sqrt(lengthSq) * t
-			end
-		end
-	end
-	return bestAlong
-end
-
--- Точка и направление (по горизонтали) на расстоянии along вдоль пути.
-local function pointOnPath(along: number): (Vector3, Vector3)
-	for index = 1, #points - 1 do
-		if along <= lengths[index + 1] or index == #points - 1 then
-			local a, b = points[index], points[index + 1]
-			local segment = lengths[index + 1] - lengths[index]
-			local t = if segment > 1e-6 then math.clamp((along - lengths[index]) / segment, 0, 1) else 0
-			local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
-			local direction = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-			return a:Lerp(b, t), direction
-		end
-	end
-	return points[1], Vector3.new(0, 0, -1)
-end
-
-local ARM_ANGLE = math.rad(45)
-
--- Один шеврон «>» остриём вперёд: две палочки от острия назад-влево и назад-вправо.
-local function placeChevron(chevron: Chevron, at: Vector3, forward: Vector3, transparency: number)
-	local right = forward:Cross(Vector3.yAxis)
-	local length = ChevronSettings.ArmLength
-	local tip = at + forward * (length * math.cos(ARM_ANGLE) / 2) + Vector3.new(0, ChevronSettings.Height, 0)
-	for side, part in { [-1] = chevron.left, [1] = chevron.right } do
-		local arm = -forward * math.cos(ARM_ANGLE) + right * (side * math.sin(ARM_ANGLE))
-		local center = tip + arm * (length / 2)
-		part.CFrame = CFrame.lookAt(center, center + arm)
-		part.Transparency = transparency
-	end
-end
-
-local function drawChevrons(rootPosition: Vector3, now: number)
-	if #points < 2 then
-		hideChevrons()
+-- Клавиша шага: Tab и Shift — широкая клавиша.
+local shownKey = ""
+local function setKey(key: string?, mouse: boolean?)
+	if touchOnly or not key then
+		keyHint.Visible = false
 		return
 	end
-	local total = lengths[#points]
-	local start = projectOnPath(rootPosition) + 1.5 -- чуть впереди ног
-	local spacing = ChevronSettings.Spacing
-	local offset = (now * ChevronSettings.Speed) % spacing -- плывут вперёд
-	local base = ChevronSettings.Transparency
-	for index, chevron in chevrons do
-		local along = start + offset + (index - 1) * spacing
-		if along > total - 1 then
-			chevron.left.Transparency = 1
-			chevron.right.Transparency = 1
-		else
-			-- Первый появляется, последние тают — поток без рывков
-			local fadeIn = math.clamp((along - start) / spacing, 0, 1)
-			local fadeOut = math.clamp((start + #chevrons * spacing - along) / spacing, 0, 1)
-			local fadeEnd = math.clamp((total - along) / spacing, 0, 1)
-			local visible = math.min(fadeIn, fadeOut, fadeEnd)
-			local at, forward = pointOnPath(along)
-			placeChevron(chevron, at, forward, 1 - (1 - base) * visible)
-		end
+	local id = key .. (if mouse then "+M" else "")
+	if shownKey ~= id then
+		shownKey = id
+		local wide = #key > 1
+		local picture = if wide then Pictures.KeyWide else Pictures.Key
+		local hasPicture = typeof(picture) == "string" and picture ~= ""
+		local width = if wide then math.floor(KEY * Pictures.KeyWideSize.X / Pictures.KeyWideSize.Y) else KEY
+		keyHint.Size = UDim2.fromOffset(width, KEY)
+		keyImage.Image = if hasPicture then picture else ""
+		keyImage.Visible = hasPicture
+		keyBox.Visible = not hasPicture
+		keyLabel.Text = string.upper(key)
+		keyLabel.Size = if hasPicture then UDim2.fromScale(1, 0.72) else UDim2.fromScale(1, 1)
+		mouseIcon.Visible = mouse == true
 	end
+	keyHint.Visible = true
 end
 
----------------------------------------------------------------- цели
+---------------------------------------------------------------- кнопки интерфейса как цель
+
+-- Видна ли кнопка на экране (сама, все родители и её ScreenGui).
+local function shown(object: GuiObject): boolean
+	if object.AbsoluteSize.X < 1 then
+		return false
+	end
+	local node: Instance? = object
+	while node and node ~= playerGui do
+		if node:IsA("GuiObject") and not node.Visible then
+			return false
+		elseif node:IsA("LayerCollector") and not node.Enabled then
+			return false
+		end
+		node = node.Parent
+	end
+	return true
+end
+
+-- Первая видимая кнопка из Config.Tutorial.Buttons[name] (по порядку имён).
+local buttonCache: { [string]: { GuiObject } } = {}
+local cacheAt = 0
+local function findButton(name: string): GuiObject?
+	local names = Settings.Buttons[name]
+	if not names then
+		return nil
+	end
+	if os.clock() - cacheAt > 1 then
+		cacheAt = os.clock()
+		table.clear(buttonCache)
+	end
+	local list = buttonCache[name]
+	if not list then
+		list = {}
+		for _, wanted in names do
+			for _, object in playerGui:GetDescendants() do
+				if object:IsA("GuiObject") and object.Name == wanted and object:FindFirstAncestorOfClass("ScreenGui") ~= gui then
+					table.insert(list, object)
+				end
+			end
+		end
+		buttonCache[name] = list
+	end
+	for _, object in list do
+		if object.Parent and shown(object) then
+			return object
+		end
+	end
+	return nil
+end
+
+-- Центр кнопки в координатах всего экрана.
+local function screenCenter(object: GuiObject): Vector2
+	local center = object.AbsolutePosition + object.AbsoluteSize / 2
+	local screen = object:FindFirstAncestorOfClass("ScreenGui")
+	if screen and not screen.IgnoreGuiInset then
+		center += GuiService:GetGuiInset()
+	end
+	return center
+end
+
+---------------------------------------------------------------- цели в мире
 
 local function mapRoot(): Instance?
 	return Workspace:FindFirstChild(MapSchema.Root)
@@ -448,7 +307,7 @@ local function wingWall(rootPosition: Vector3): Target?
 			if distance < bestDistance then
 				bestDistance = distance
 				best = {
-					goal = snapToFloor(front),
+					goal = front,
 					top = boards.Position + Vector3.new(0, ArrowSettings.Height, 0),
 					near = front,
 				}
@@ -604,7 +463,6 @@ local segmentIndex = 0 -- какая часть идёт (0 — никакая)
 local stepIndex = 0 -- какой шаг части (больше числа шагов — часть пройдена)
 local stepStartedAt = 0
 local doneAt: number? = nil -- когда шаг выполнен (галочка)
-local shownKey = "" -- что сейчас нарисовано на плашке (перерисовываем только при смене)
 
 local function roleApplies(step: Step): boolean
 	return step.Role == nil or step.Role == GameState.roleOf(localPlayer)
@@ -617,22 +475,6 @@ local function nextApplicable(segment: number, from: number): number
 		index += 1
 	end
 	return index
-end
-
--- Номер шага среди всех шагов обучения этого класса: «3/9».
-local function numbering(segment: number, index: number): (number, number)
-	local total, current = 0, 0
-	for s, part in Settings.Segments do
-		for i, step in part.Steps do
-			if roleApplies(step) then
-				total += 1
-				if s < segment or (s == segment and i <= index) then
-					current = total
-				end
-			end
-		end
-	end
-	return current, total
 end
 
 local function segmentFor(phase: string, night: number): number
@@ -648,15 +490,6 @@ local function startStep(index: number)
 	stepIndex = index
 	stepStartedAt = os.clock()
 	doneAt = nil
-	-- Новая цель: старый путь не показываем, новый считаем сразу
-	pathGeneration += 1
-	setPoints({})
-	repathAt = 0
-end
-
-local function showMessage(text: string, seconds: number)
-	messageText = string.upper(text)
-	messageUntil = os.clock() + seconds
 end
 
 local function resetRun()
@@ -667,7 +500,7 @@ local function resetRun()
 	segmentIndex = 0
 	stepIndex = 0
 	doneAt = nil
-	messageUntil = 0
+	checkUntil = 0
 end
 
 local function skip()
@@ -676,7 +509,6 @@ local function skip()
 	end
 	skipped = true
 	hideFx()
-	showMessage(Settings.SkippedText, Settings.CompleteSeconds)
 end
 
 skipButton.root.Activated:Connect(skip)
@@ -685,43 +517,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or input.KeyCode ~= Config.Keys.SkipTutorial then
 		return
 	end
-	if plate.Visible and messageUntil <= os.clock() then
+	if skipButton.root.Visible then
 		skip()
 	end
 end)
-
-local function render(step: Step?)
-	local now = os.clock()
-	if messageUntil > now then
-		local key = "message:" .. messageText
-		if shownKey ~= key then
-			shownKey = key
-			counterLabel.Text = ""
-			textLabel.Text = messageText
-			setIcon("Check")
-			skipButton.root.Visible = false
-			fitText()
-		end
-		plate.Visible = true
-		return
-	end
-	if not step then
-		plate.Visible = false
-		shownKey = ""
-		return
-	end
-	local key = ("%d:%d:%s"):format(segmentIndex, stepIndex, if doneAt then "done" else "")
-	if shownKey ~= key then
-		shownKey = key
-		local current, total = numbering(segmentIndex, stepIndex)
-		counterLabel.Text = ("%d/%d"):format(current, total)
-		textLabel.Text = stepText(step)
-		setIcon(if doneAt then "Check" else step.Icon)
-		skipButton.root.Visible = true
-		fitText()
-	end
-	plate.Visible = true
-end
 
 ---------------------------------------------------------------- главный цикл
 
@@ -791,18 +590,18 @@ local function tick()
 			then
 				doneAt = now
 				doneSound:Play()
-				pop()
+				showCheck(Settings.NextDelay)
 			end
 		elseif now - (doneAt :: number) >= Settings.NextDelay then
 			local nextIndex = nextApplicable(segmentIndex, stepIndex)
 			local steps = Settings.Segments[segmentIndex].Steps
 			if nextIndex > #steps and segmentIndex == #Settings.Segments then
-				showMessage(Settings.CompleteText, Settings.CompleteSeconds)
+				showCheck(Settings.CompleteSeconds) -- всё обучение пройдено
 			end
 			startStep(nextIndex)
 		end
 	end
-	render(currentStep())
+	skipButton.root.Visible = currentStep() ~= nil
 end
 
 RunService.Heartbeat:Connect(function(dt)
@@ -814,35 +613,98 @@ RunService.Heartbeat:Connect(function(dt)
 	tick()
 end)
 
--- Каждый кадр: шевроны плывут, стрелка прыгает, путь пересчитывается раз в RepathSeconds
+-- Стрелка у точки p, остриём к точке aim (картинка стрелки смотрит вправо).
+local function placeArrow(p: Vector2, aim: Vector2)
+	local d = aim - p
+	arrow.Position = UDim2.fromOffset(p.X, p.Y)
+	arrow.Rotation = math.deg(math.atan2(d.Y, d.X))
+	arrow.Visible = true
+end
+
+-- Каждый кадр: стрелка прыгает и следует за целью, клавиша мигает
 RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	if check.Visible and now >= checkUntil then
+		check.Visible = false
+	end
 	local step = currentStep()
 	local root = rootPart()
-	local hidden = step == nil
+	local camera = Workspace.CurrentCamera
+	if
+		step == nil
 		or root == nil
+		or camera == nil
 		or doneAt ~= nil
 		or localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true
 		or localPlayer:GetAttribute(PlayerAttr.ShopOpen) == true
-	local target = if not hidden and step and root then resolveTarget(step.Target, root.Position) else nil
-	if not (target and root) then
+	then
+		hideFx()
+		return
+	end
+	local current = step :: Step
+	local bounce = math.abs(math.sin(now * math.pi / ArrowSettings.BounceSeconds)) * ArrowSettings.Bounce
+	local viewport = camera.ViewportSize
+	local center = viewport / 2
+	local target = resolveTarget(current.Target, root.Position)
+
+	-- Кнопка интерфейса: всегда (Button) или на телефоне, когда подошёл к цели или цели в мире нет (TouchButton)
+	local buttonName = current.Button
+	if not buttonName and touchOnly and current.TouchButton then
+		local near = target == nil or flatDistance(root.Position, target.near) <= ArrowSettings.ButtonNear
+		buttonName = if near then current.TouchButton else nil
+	end
+	local button = if buttonName then findButton(buttonName) else nil
+	local anchor: Vector2 -- где стрелка; клавиша — дальше от цели
+	local away: Vector2 -- направление от цели к стрелке
+	if button then
+		local c = screenCenter(button)
+		away = center - c
+		away = if away.Magnitude > 1 then away.Unit else Vector2.new(-1, 0)
+		local reach = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) / 2 + ARROW * 0.6 + bounce
+		anchor = c + away * reach
+		placeArrow(anchor, c)
+	elseif target then
+		local v = camera:WorldToViewportPoint(target.top)
+		local point = Vector2.new(v.X, v.Y)
+		local margin = ArrowSettings.EdgeMargin
+		local onScreen = v.Z > 0 and point.X > margin and point.X < viewport.X - margin and point.Y > margin and point.Y < viewport.Y - margin
+		if onScreen then
+			-- над целью, остриём вниз
+			away = Vector2.new(0, -1)
+			anchor = point + away * (ARROW * 0.6 + bounce)
+			placeArrow(anchor, point)
+		else
+			-- за краем экрана (или за спиной): у края, остриём к цели
+			local d = point - center
+			if v.Z <= 0 then
+				d = -d
+			end
+			if d.Magnitude < 1 then
+				d = Vector2.new(0, 1)
+			end
+			local half = center - Vector2.new(margin + ARROW / 2, margin + ARROW / 2)
+			local scale = math.min(half.X / math.max(math.abs(d.X), 0.001), half.Y / math.max(math.abs(d.Y), 0.001))
+			local edge = center + d * scale
+			away = -d.Unit
+			anchor = edge + away * bounce
+			placeArrow(anchor, anchor - away * ARROW)
+		end
+	else
 		hideFx()
 		return
 	end
 
-	local now = os.clock()
-	billboard.Enabled = true
-	local bounce = math.abs(math.sin(now * math.pi / ArrowSettings.BounceSeconds)) * ArrowSettings.Bounce
-	arrowAnchor.CFrame = CFrame.new(target.top + Vector3.new(0, bounce, 0))
-	local distance = flatDistance(root.Position, target.near)
-	distanceLabel.Text = ("%dM"):format(math.floor(distance + 0.5))
-
-	if flatDistance(root.Position, target.goal) < ChevronSettings.HideNear then
-		hideChevrons()
-		return
+	-- Клавиша мигает рядом со стрелкой (дальше от цели)
+	setKey(current.Key, current.Mouse)
+	if keyHint.Visible then
+		local spot = anchor + away * (ARROW * 0.5 + KEY * 0.7)
+		spot = Vector2.new(
+			math.clamp(spot.X, KEY, viewport.X - KEY * 2),
+			math.clamp(spot.Y, KEY, viewport.Y - KEY)
+		)
+		keyHint.Position = UDim2.fromOffset(spot.X, spot.Y)
+		local blink = math.sin(now * math.pi * 2 / ArrowSettings.BlinkSeconds) > 0
+		keyScale.Scale = if blink then 1.12 else 1
+		keyLabel.TextColor3 = if blink then Colors.Red else PixelIcon.Outline
 	end
-	if not computing and now >= repathAt then
-		repathAt = now + ChevronSettings.RepathSeconds
-		repath(root.Position, target.goal)
-	end
-	drawChevrons(root.Position, now)
 end)
