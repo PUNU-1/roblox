@@ -237,7 +237,9 @@ end
 local function screenCenter(object: GuiObject): Vector2
 	local center = object.AbsolutePosition + object.AbsoluteSize / 2
 	local screen = object:FindFirstAncestorOfClass("ScreenGui")
-	if screen and not screen.IgnoreGuiInset then
+	-- У DeviceSafeInsets / TopbarSafeInsets (кнопки телефона и MobileMenu) AbsolutePosition уже в координатах экрана;
+	-- GetGuiInset() нужен только для CoreUISafeInsets.
+	if screen and not screen.IgnoreGuiInset and screen.ScreenInsets == Enum.ScreenInsets.CoreUISafeInsets then
 		center += GuiService:GetGuiInset()
 	end
 	return center
