@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -1816,6 +1817,7 @@ function ThiefService.beginNight(night: number)
 	currentNight = math.max(1, night)
 	local difficulty = Config.Difficulty
 	speedMultiplier = math.min(difficulty.MaxSpeedMultiplier, 1 + (currentNight - 1) * difficulty.SpeedGrowthPerNight)
+		* Difficulty.multiplier(GameState.get(GameState.Attr.Difficulty), "speed") -- этап 11, U2: Easy ×0,9, Hard ×1,1
 	active = true
 	local accumulator = 0
 	updateConnection = RunService.Heartbeat:Connect(function(dt)

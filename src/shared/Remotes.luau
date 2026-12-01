@@ -52,7 +52,6 @@ local NAMES: { [string]: string } = {
 	-- этап 7, L1: фонарик (решение 91)
 	SetFlashlight = "SetFlashlight", -- (on: boolean) включить или выключить фонарик ночью
 	-- этап 7, M1: голосование за сложность в круге START SHIFT (решение 92)
-	VoteDifficulty = "VoteDifficulty", -- (level: string) Easy | Normal | Hardcore
 	-- этап 9, S9: престиж в хабе (решение 112)
 	RequestPrestige = "RequestPrestige", -- () сбросить уровень/опыт на 30+ уровне ради звезды P1..P10
 	-- блок R: поимка (всё проверяет CatchService)

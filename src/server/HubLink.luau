@@ -100,6 +100,22 @@ local function allRolesReady(team: { Player }): boolean
 end
 
 -- Прилетела команда из хаба, а забег с ней ещё не начат: круг START SHIFT не нужен.
+-- Этап 11 (U2–U4): сложность, NEW или CONTINUE и чьё сохранение. Берём данные самого создателя фургона
+-- (свои данные он не подделывает); его нет — данные первого прилетевшего. nil — команда не из хаба.
+function HubLink.runInfo(): TeleportTicket.Run?
+	local any: TeleportTicket.Ticket? = nil
+	for player, ticket in tickets do
+		if player.Parent and ticket.saveOwner ~= 0 and player.UserId == ticket.saveOwner then
+			return { difficulty = ticket.difficulty, mode = ticket.mode, saveOwner = ticket.saveOwner }
+		end
+		any = any or ticket
+	end
+	if any then
+		return { difficulty = any.difficulty, mode = any.mode, saveOwner = any.saveOwner }
+	end
+	return nil
+end
+
 function HubLink.teamPending(): boolean
 	return not teamStarted and #expected > 0
 end

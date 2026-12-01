@@ -1127,7 +1127,7 @@ Icons.Flashlight = {
 	palette = { K = OUTLINE, g = "6B7A90", d = "364152", Y = GOLD, h = "FFF2A8", w = WHITE, y = "FFD23F" },
 }
 
--- Этап 7, задание M1: замок для закрытого Hardcore
+-- Замок (этап 7, M1; этап 11 — ONLY ME в окне фургона)
 Icons.Lock = {
 	rows = {
 		"................",

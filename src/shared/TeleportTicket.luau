@@ -11,20 +11,39 @@ local Places = Config.Places
 
 local TeleportTicket = {}
 
+-- Этап 11 (U2–U4): что выбрал создатель фургона.
+export type Run = {
+	difficulty: string, -- "Easy" | "Normal" | "Hard"
+	mode: string, -- "New" | "Continue"
+	saveOwner: number, -- UserId создателя: чьё сохранение продолжать и куда сохранять (0 — нет)
+}
+
 export type Ticket = {
 	team: { number }, -- UserId всей команды из круга хаба (по порядку, первый — создатель)
 	classes: { [number]: string }, -- UserId -> класс
+	difficulty: string,
+	mode: string,
+	saveOwner: number,
 }
 
--- Хаб: команда и классы. В TeleportData — только строки, числа и таблицы со строковыми ключами.
-function TeleportTicket.pack(team: { Player }): { [string]: any }
+TeleportTicket.Modes = { "New", "Continue" }
+
+-- Хаб: команда, классы и выбор создателя фургона. В TeleportData — только строки, числа и таблицы со строковыми ключами.
+function TeleportTicket.pack(team: { Player }, run: Run?): { [string]: any }
 	local ids = {}
 	local classes = {}
 	for _, player in team do
 		table.insert(ids, player.UserId)
 		classes[tostring(player.UserId)] = GameState.roleOf(player)
 	end
-	return { source = Places.TicketSource, team = ids, classes = classes }
+	return {
+		source = Places.TicketSource,
+		team = ids,
+		classes = classes,
+		difficulty = if run then run.difficulty else Config.DifficultyLevels.Default,
+		mode = if run then run.mode else "New",
+		saveOwner = if run then run.saveOwner else (if team[1] then team[1].UserId else 0),
+	}
 end
 
 -- Музей: данные хаба из Player:GetJoinData(). nil — игрок пришёл не из хаба (Studio, прямой вход) или данные странные.
@@ -60,7 +79,16 @@ function TeleportTicket.read(joinData: any, userId: number, hubPlaceId: number):
 			end
 		end
 	end
-	return { team = team, classes = classes }
+	-- Выбор создателя фургона: странное — Normal, новая игра; сохранение только у создателя (первый в команде)
+	local difficulty = if typeof(data.difficulty) == "string" and table.find(Config.DifficultyLevels.Order, data.difficulty)
+		then data.difficulty
+		else Config.DifficultyLevels.Default
+	local mode = if data.mode == "Continue" then "Continue" else "New"
+	local saveOwner = if typeof(data.saveOwner) == "number" and data.saveOwner == team[1] then data.saveOwner else 0
+	if saveOwner == 0 then
+		mode = "New"
+	end
+	return { team = team, classes = classes, difficulty = difficulty, mode = mode, saveOwner = saveOwner }
 end
 
 -- Музей → хаб: сколько ночей продержалась команда (хаб скажет «Welcome back»).

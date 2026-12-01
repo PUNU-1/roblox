@@ -17,7 +17,6 @@ local Progress = require(Shared:WaitForChild("Progress"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ClassCards = require(script.Parent:WaitForChild("UI"):WaitForChild("ClassCards"))
-local DifficultyVote = require(script.Parent:WaitForChild("UI"):WaitForChild("DifficultyVote"))
 local PixelButton = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelButton"))
 local GoalBar = require(script.Parent:WaitForChild("UI"):WaitForChild("GoalBar"))
 local PixelIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelIcon"))
@@ -190,7 +189,7 @@ Theme.padding(6).Parent = moneyFrame
 moneyFrame.Visible = not TOUCH_TOP -- телефон: деньги — в строке сверху по центру
 Theme.pixelize(topLabel, moneyLabel)
 
--- Плашка сложности на HUD (этап 7, M1): EASY или HARDCORE (у Normal плашки нет)
+-- Плашка сложности на HUD (этап 7, M1): EASY или HARD (у Normal плашки нет)
 local diffBadge = Theme.new("Frame", {
 	Name = "DifficultyBadge",
 	AnchorPoint = if TOUCH_TOP then Vector2.new(1, 0) else Vector2.new(0, 0),
@@ -373,7 +372,6 @@ local function chooseClass(role: string)
 end
 
 local classCards = ClassCards.new(gui, touchOnly, chooseClass)
-local difficultyVote = DifficultyVote.new(gui, TOUCH_TOP, showBanner)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not canChooseClass() then
@@ -726,7 +724,7 @@ local function showResults(results: { [string]: any })
 		else Config.DifficultyLevels.Default
 	local countsForRecords = Difficulty.countsForRecords(diff)
 	resultsDifficulty.Text = "Difficulty: " .. Difficulty.title(diff) .. (if not countsForRecords then "  (no records)" else "")
-	resultsDifficulty.TextColor3 = if diff == "Hardcore"
+	resultsDifficulty.TextColor3 = if diff == "Hard"
 		then Colors.Red
 		elseif diff == "Easy" then Colors.Green
 		else Colors.Marble
@@ -922,22 +920,13 @@ RunService.Heartbeat:Connect(function(dt)
 		classCards.refresh(GameState.roleOf(localPlayer))
 	end
 
-	-- Голосование за сложность (этап 7, M1): видно только стоящим в круге START SHIFT
-	local showVote = phase == Phase.Lobby
-		and GameState.get(Attr.HubArrival) ~= true
-		and localPlayer:GetAttribute(PlayerAttr.InTeam) == true
-	difficultyVote.setVisible(showVote)
-	if showVote then
-		difficultyVote.refresh()
-	end
-
-	-- Плашка сложности на HUD: EASY или HARDCORE во время забега (у Normal плашки нет)
+	-- Плашка сложности на HUD: EASY или HARD во время забега (у Normal плашки нет)
 	local diff = GameState.get(Attr.Difficulty)
-	local showDiff = (phase == Phase.Day or phase == Phase.Night) and (diff == "Easy" or diff == "Hardcore")
+	local showDiff = (phase == Phase.Day or phase == Phase.Night) and (diff == "Easy" or diff == "Hard")
 	diffBadge.Visible = showDiff
 	if showDiff then
 		diffBadgeLabel.Text = Difficulty.title(diff)
-		PixelIcon.recolor(diffBox, 2, if diff == "Hardcore" then Colors.Red else Colors.Green)
+		PixelIcon.recolor(diffBox, 2, if diff == "Hard" then Colors.Red else Colors.Green)
 	end
 
 	if phase == Phase.Results then
@@ -967,7 +956,6 @@ gui.Destroying:Connect(function()
 	if settingsGui.Parent then
 		settingsGui:Destroy()
 	end
-	difficultyVote.destroy()
 	if viewportConn then
 		viewportConn:Disconnect()
 		viewportConn = nil

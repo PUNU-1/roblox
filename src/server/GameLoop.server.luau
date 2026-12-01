@@ -247,9 +247,11 @@ local function runLobby(): { Player }
 	while true do
 		if HubLink.teamPending() then
 			LobbyService.takeTeam() -- круг START SHIFT закрыт, пока ждём команду из хаба
-			LobbyService.resetDifficulty() -- команда из хаба играет на Normal
 			local hubTeam = HubLink.waitForTeam()
 			if #hubTeam > 0 then
+				-- этап 11, U2: сложность выбрал создатель фургона в хабе
+				local run = HubLink.runInfo()
+				GameState.set(Attr.Difficulty, if run then run.difficulty else Config.DifficultyLevels.Default)
 				return hubTeam
 			end
 			LobbyService.open() -- никто не долетел — лобби как обычно

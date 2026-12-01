@@ -1125,29 +1125,28 @@ local Config = {
 		MaxSpeedMultiplier = 1.3, -- но не быстрее, чем в 1,3 раза
 	},
 
-	DifficultyLevels = { -- уровни сложности забега (этап 7, M1, решение 92)
-		Order = { "Easy", "Normal", "Hardcore" },
-		Default = "Normal",
-		VoteCooldownSeconds = 0.5, -- не чаще 2 раз в секунду
+	DifficultyLevels = { -- уровни сложности забега (этап 11, U2, решение 134: выбирает создатель фургона в хабе)
+		Order = { "Easy", "Normal", "Hard" },
+		Default = "Normal", -- музей без хаба (Studio, прямой вход) играет на Normal
 		Easy = {
 			Title = "EASY",
-			Thieves = 0.75, -- воров ×0,75 (округление вверх, не меньше 1)
+			Thieves = 1, -- воров столько же
+			Speed = 0.9, -- воры на 10 % медленнее
 			Reward = 0.75, -- доллары за арест, доход дня и алмазы в итоге ночи ×0,75
-			UnlockBestRun = 0,
 			CountsForRecords = false, -- не считается в bestRun, рекорды друзей и таблицу лидеров
 		},
 		Normal = {
 			Title = "NORMAL",
 			Thieves = 1,
+			Speed = 1,
 			Reward = 1,
-			UnlockBestRun = 0,
 			CountsForRecords = true,
 		},
-		Hardcore = {
-			Title = "HARDCORE",
-			Thieves = 1.4, -- воров ×1,4
-			Reward = 1.75, -- награда ×1,75
-			UnlockBestRun = 5, -- нужно пережить 5 ночей за забег (в Studio без API — открыто)
+		Hard = {
+			Title = "HARD",
+			Thieves = 1.25, -- воров ×1,25 (округление вверх)
+			Speed = 1.1, -- воры на 10 % быстрее
+			Reward = 1.5, -- награда ×1,5
 			CountsForRecords = true,
 		},
 	},
