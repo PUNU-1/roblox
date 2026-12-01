@@ -61,6 +61,7 @@ gui.IgnoreGuiInset = true -- координаты — как у WorldToViewportP
 
 local ARROW = if touchOnly then ArrowSettings.TouchSize else ArrowSettings.Size
 local KEY = if touchOnly then ArrowSettings.TouchKeySize else ArrowSettings.KeySize
+local HINT_SIZE = if touchOnly then ArrowSettings.TouchHintSize else ArrowSettings.HintSize
 
 local arrow = PixelIcon.new("ArrowRight", true, 20)
 arrow.Name = "TutorialArrow"
@@ -120,6 +121,19 @@ check.Visible = false
 check.Parent = gui
 local checkScale = Theme.new("UIScale", { Parent = check })
 
+-- Иконка-подсказка сверху по центру для шагов без стрелки («Thieves are coming!» — Images.Thief, без текста).
+local hintHolder = Theme.new("Frame", {
+	Name = "StepHint",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0, ArrowSettings.HintTop),
+	Size = UDim2.fromOffset(HINT_SIZE, HINT_SIZE),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 20,
+	Parent = gui,
+})
+local shownHintIcon = ""
+
 local skipped = false -- пропустил обучение в этом забеге (SKIP / K)
 local checkUntil = 0 -- до какого времени висит галочка
 
@@ -152,9 +166,29 @@ local function showCheck(seconds: number)
 	TweenService:Create(checkScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
+local function clearHintIcon()
+	hintHolder.Visible = false
+	if shownHintIcon ~= "" then
+		shownHintIcon = ""
+		hintHolder:ClearAllChildren()
+	end
+end
+
+local function showHintIcon(iconName: string)
+	if shownHintIcon ~= iconName then
+		shownHintIcon = iconName
+		hintHolder:ClearAllChildren()
+		local icon = PixelIcon.new(iconName, true, 20)
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.Parent = hintHolder
+	end
+	hintHolder.Visible = true
+end
+
 local function hideFx()
 	arrow.Visible = false
 	keyHint.Visible = false
+	hintHolder.Visible = false
 end
 
 -- Клавиша шага: Tab и Shift — широкая клавиша.
@@ -492,6 +526,7 @@ local function startStep(index: number)
 	stepIndex = index
 	stepStartedAt = os.clock()
 	doneAt = nil
+	clearHintIcon()
 end
 
 local function resetRun()
@@ -503,6 +538,8 @@ local function resetRun()
 	stepIndex = 0
 	doneAt = nil
 	checkUntil = 0
+	hideFx()
+	clearHintIcon()
 end
 
 local function skip()
@@ -511,6 +548,7 @@ local function skip()
 	end
 	skipped = true
 	hideFx()
+	clearHintIcon()
 end
 
 skipButton.root.Activated:Connect(skip)
@@ -659,6 +697,7 @@ RunService.RenderStepped:Connect(function()
 	local anchor: Vector2 -- где стрелка; клавиша — дальше от цели
 	local away: Vector2 -- направление от цели к стрелке
 	if button then
+		hintHolder.Visible = false
 		local c = screenCenter(button)
 		away = center - c
 		away = if away.Magnitude > 1 then away.Unit else Vector2.new(-1, 0)
@@ -666,6 +705,7 @@ RunService.RenderStepped:Connect(function()
 		anchor = c + away * reach
 		placeArrow(anchor, c)
 	elseif target then
+		hintHolder.Visible = false
 		local v = camera:WorldToViewportPoint(target.top)
 		local point = Vector2.new(v.X, v.Y)
 		local margin = ArrowSettings.EdgeMargin
@@ -691,6 +731,11 @@ RunService.RenderStepped:Connect(function()
 			anchor = edge + away * bounce
 			placeArrow(anchor, anchor - away * ARROW)
 		end
+	elseif current.Target == nil and current.Button == nil and current.Icon ~= "" then
+		arrow.Visible = false
+		keyHint.Visible = false
+		showHintIcon(current.Icon)
+		return
 	else
 		hideFx()
 		return
