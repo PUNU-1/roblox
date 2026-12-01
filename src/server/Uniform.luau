@@ -189,10 +189,10 @@ local function shirt(character: Model, palette: SkinModels.UniformPalette, accen
 	if showBackLabel then
 		label(kit, "BackPanel", Enum.NormalId.Back, "SECURITY", C.White, 80)
 	end
-	-- Нарукавная повязка цвета класса на левой руке
+	-- Нарукавная повязка цвета класса на левой руке (чуть толще рукава разведчика 1.06, без мерцания)
 	local arm = sizeOf(character, "LeftUpperArm")
 	wear(character, "LeftUpperArm", "guard_armband_01", {
-		{ name = "Armband", size = Vector3.new(arm.X * 1.06, arm.Y * 0.16, arm.Z * 1.06), offset = CFrame.new(0, -arm.Y * 0.12, 0), color = accent, material = Enum.Material.Fabric },
+		{ name = "Armband", size = Vector3.new(arm.X * 1.075, arm.Y * 0.14, arm.Z * 1.075), offset = CFrame.new(0, -arm.Y * 0.12, 0), color = accent, material = Enum.Material.Fabric },
 	})
 	-- Нашивка SECURITY на плечах (щит с каймой)
 	for _, side in { "Left", "Right" } do
@@ -229,9 +229,9 @@ local function belt(character: Model, cuffsId: string)
 		{ name = "RadioFace", size = Vector3.new(0.2, 0.18, 0.04), offset = CFrame.new(-l.X * 0.56, 0.06, -l.Z * 0.2 - 0.09), color = hex("2F3A4A"), material = Enum.Material.Glass },
 		{ name = "RadioAntenna", size = Vector3.new(0.05, 0.36, 0.05), offset = CFrame.new(-l.X * 0.56 - 0.06, 0.38, -l.Z * 0.2), color = C.Black, material = Enum.Material.Rubber },
 		{ name = "RadioLed", size = Vector3.new(0.06, 0.06, 0.06), offset = CFrame.new(-l.X * 0.56 + 0.07, 0.22, -l.Z * 0.2 - 0.06), color = hex("3FE07A"), material = Enum.Material.Neon, shape = Enum.PartType.Ball },
-		{ name = "TorchHolster", size = Vector3.new(0.2, 0.3, 0.2), offset = CFrame.new(l.X * 0.36, -0.06, -l.Z * 0.56), color = C.Leather, material = Enum.Material.Leather },
-		{ name = "Torch", size = Vector3.new(0.5, 0.14, 0.14), offset = CFrame.new(l.X * 0.36, -0.2, -l.Z * 0.56) * CFrame.Angles(0, 0, math.pi / 2), color = C.Steel, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
-		{ name = "TorchHead", size = Vector3.new(0.14, 0.2, 0.2), offset = CFrame.new(l.X * 0.36, -0.46, -l.Z * 0.56) * CFrame.Angles(0, 0, math.pi / 2), color = C.Black, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+		{ name = "TorchHolster", size = Vector3.new(0.2, 0.3, 0.2), offset = CFrame.new(l.X * 0.5, -0.06, -l.Z * 0.4), color = C.Leather, material = Enum.Material.Leather },
+		{ name = "Torch", size = Vector3.new(0.5, 0.14, 0.14), offset = CFrame.new(l.X * 0.5, -0.2, -l.Z * 0.4) * CFrame.Angles(0, 0, math.pi / 2), color = C.Steel, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
+		{ name = "TorchHead", size = Vector3.new(0.14, 0.2, 0.2), offset = CFrame.new(l.X * 0.5, -0.46, -l.Z * 0.4) * CFrame.Angles(0, 0, math.pi / 2), color = C.Black, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder },
 	})
 end
 
@@ -619,11 +619,11 @@ local function detective(character: Model, headBusy: boolean, accent: Color3)
 	addBackLabel(stub, t, back + 0.085, accent, t.Y * 0.18)
 	local coatProp = wear(character, "UpperTorso", "guard_detective_coat_01", stub)
 	label(coatProp, "BackPanel", Enum.NormalId.Back, "SECURITY", C.White, 80)
-	-- Нижние полы плаща
+	-- Нижние полы плаща (открыты спереди по бокам ремня, чтобы не резать рацию и наручники)
 	wear(character, "LowerTorso", "guard_detective_skirt_01", {
 		{ name = "BackTail", size = Vector3.new(l.X * 1.08, 1.35, 0.14), offset = CFrame.new(0, -0.58, l.Z * 0.5 + 0.1), color = coat, material = Enum.Material.Fabric },
-		{ name = "LeftTail", size = Vector3.new(0.12, 1.25, l.Z * 1.12), offset = CFrame.new(-l.X * 0.5 - 0.06, -0.54, 0.04), color = coat, material = Enum.Material.Fabric },
-		{ name = "RightTail", size = Vector3.new(0.12, 1.25, l.Z * 1.12), offset = CFrame.new(l.X * 0.5 + 0.06, -0.54, 0.04), color = coat, material = Enum.Material.Fabric },
+		{ name = "LeftTail", size = Vector3.new(0.12, 1.25, l.Z * 0.44), offset = CFrame.new(-l.X * 0.5 - 0.06, -0.54, l.Z * 0.38), color = coat, material = Enum.Material.Fabric },
+		{ name = "RightTail", size = Vector3.new(0.12, 1.25, l.Z * 0.44), offset = CFrame.new(l.X * 0.5 + 0.06, -0.54, l.Z * 0.38), color = coat, material = Enum.Material.Fabric },
 	})
 end
 
