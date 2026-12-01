@@ -28,7 +28,12 @@ local NAMES: { [string]: string } = {
 	-- блок 5, этап 9 S5: умения классов (всё проверяет AbilityService)
 	UseAbility = "UseAbility", -- (name: string, arg: any?) "Dash" / "SprintPlus" / "Sensor" / "Mark" (lookDir) / "Safe"
 	-- блок 6: хаб и конец забега
-	PadAction = "PadAction", -- (action: string, value: any) хаб, создатель круга: "Start" — старт сейчас, "FriendsOnly" (value: boolean)
+	-- Фургоны хаба (этап 11, U3): касание барьера — окно; создатель настраивает, остальные входят
+	VanOpen = "VanOpen", -- сервер → клиент: (index: number, save: { night: number, difficulty: string }?) открыть окно фургона
+	VanConfigure = "VanConfigure", -- (index: number, seats: number, access: string, difficulty: string, mode: string) создать команду
+	VanJoin = "VanJoin", -- (index: number) войти в чужой фургон
+	VanLeave = "VanLeave", -- () выйти из своего фургона
+	VanStart = "VanStart", -- () создатель: ехать сейчас
 	GameOverChoice = "GameOverChoice", -- (choice: string) музей, конец забега: "PlayAgain" | "Lobby"
 	RangeShot = "RangeShot", -- (target: number) хаб, тир (этап 8, блок P): попал в мишень с этим номером; сервер проверяет, что стреляешь ты и мишень поднята
 	-- этап 4, блок 1: магазин классов в хабе

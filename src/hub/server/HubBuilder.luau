@@ -507,7 +507,11 @@ local function buildGuardVan(kit: Kit, folder: Folder, index: number, cframe: CF
 	van.Name = MapSchema.TeamPadPrefix .. index
 	van:SetAttribute(PadAttr.Index, index)
 	van:SetAttribute(PadAttr.Team, "")
-	van:SetAttribute(PadAttr.FriendsOnly, false)
+	van:SetAttribute(PadAttr.Access, "Everyone")
+	van:SetAttribute(PadAttr.Seats, settings.DefaultSeats)
+	van:SetAttribute(PadAttr.Difficulty, Config.DifficultyLevels.Default)
+	van:SetAttribute(PadAttr.Mode, "New")
+	van:SetAttribute(PadAttr.SaveNight, 0)
 	van:SetAttribute(PadAttr.EndsAt, 0)
 	van:SetAttribute(PadAttr.State, GameState.PadState.Open)
 	van:SetAttribute(PadAttr.Message, "")
@@ -563,7 +567,7 @@ local function buildGuardVan(kit: Kit, folder: Folder, index: number, cframe: CF
 		end
 	end
 
-	-- 5 мест (Seat) вдоль левой и правой скамьи внутри салона (CanTouch = false: садятся только через Enter van)
+	-- 5 мест (Seat) вдоль левой и правой скамьи внутри салона (CanTouch = false: садятся только через окно фургона, этап 11)
 	local seatsFolder = Instance.new("Folder")
 	seatsFolder.Name = "Seats"
 	seatsFolder.Parent = van
@@ -598,20 +602,35 @@ local function buildGuardVan(kit: Kit, folder: Folder, index: number, cframe: CF
 		partIn(van, spec.name, Vector3.new(3.35, 4.9, 0.25), doorCF, NAVY, Enum.Material.Metal, { collide = false })
 	end
 
-	-- Точка выхода за дверями и точка подсказки Enter van
-	local exitPoint = partIn(van, "ExitPoint", Vector3.new(1, 1, 1), cframe * CFrame.new(0, 2.5, 10.2), GOLD, nil, { collide = false, query = false, shadow = false, transparency = 1 })
-	exitPoint.CanTouch = false
+	-- Этап 11, U3 (решение 133): светящийся барьер вокруг фургона — 4 стенки и крыша, внутрь не зайти.
+	-- Касание барьера открывает окно VAN / JOIN (PadService). Стенка со стороны площади (перед фургона, к дорожкам)
+	-- виднее остальных: к ней подходят игроки.
+	local barrier = settings.Barrier
+	local barrierFolder = Instance.new("Folder")
+	barrierFolder.Name = "Barrier"
+	barrierFolder.Parent = van
+	local length = barrier.Back - barrier.Front
+	local midZ = (barrier.Back + barrier.Front) / 2
+	local width = barrier.HalfWidth * 2
+	for _, spec in {
+		{ "BarrierBack", Vector3.new(width, barrier.Height, 0.4), CFrame.new(0, barrier.Height / 2, barrier.Back), barrier.SideTransparency },
+		{ "BarrierFront", Vector3.new(width, barrier.Height, 0.4), CFrame.new(0, barrier.Height / 2, barrier.Front), barrier.Transparency },
+		{ "BarrierLeft", Vector3.new(0.4, barrier.Height, length), CFrame.new(-barrier.HalfWidth, barrier.Height / 2, midZ), barrier.SideTransparency },
+		{ "BarrierRight", Vector3.new(0.4, barrier.Height, length), CFrame.new(barrier.HalfWidth, barrier.Height / 2, midZ), barrier.SideTransparency },
+		{ "BarrierRoof", Vector3.new(width, 0.4, length), CFrame.new(0, barrier.Height, midZ), barrier.SideTransparency },
+	} do
+		local wall = partIn(barrierFolder, spec[1] :: string, spec[2] :: Vector3, cframe * (spec[3] :: CFrame), barrier.Color, Enum.Material.ForceField, {
+			collide = true,
+			query = false,
+			shadow = false,
+			transparency = spec[4] :: number,
+		})
+		wall.CanTouch = true
+	end
 
-	local promptAnchor = partIn(van, "PromptPoint", Vector3.new(1, 1, 1), cframe * CFrame.new(0, 3.2, 0), GOLD, nil, { collide = false, query = false, shadow = false, transparency = 1 })
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "VanPrompt"
-	prompt.ActionText = "Enter van"
-	prompt.ObjectText = ("VAN %d"):format(index)
-	prompt.KeyboardKeyCode = Config.Keys.Action
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = settings.Van.PromptDistance
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = promptAnchor
+	-- Точка выхода за барьером со стороны площади (выпрыгнул с сиденья или LEAVE)
+	local exitPoint = partIn(van, "ExitPoint", Vector3.new(1, 1, 1), cframe * CFrame.new(0, 2.5, barrier.Front - barrier.ExitBehind), GOLD, nil, { collide = false, query = false, shadow = false, transparency = 1 })
+	exitPoint.CanTouch = false
 
 	-- Ссылка на PadGlow нужна клиенту (уже внутри van под именем PadGlow)
 	padGlow:SetAttribute("BaseTransparency", padGlow.Transparency)

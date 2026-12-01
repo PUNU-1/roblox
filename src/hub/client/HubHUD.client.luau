@@ -719,14 +719,15 @@ Theme.pixelLabel({
 local function pressStart()
 	local pad = myPad()
 	if pad and isCreator(pad) and pad:GetAttribute(PadAttr.State) == PadState.Open then
-		Remotes.get(Remotes.Names.PadAction):FireServer("Start")
+		Remotes.get(Remotes.Names.VanStart):FireServer()
 	end
 end
 
-local function toggleFriends()
+-- Этап 11, U3: кто может войти, выбирают в окне VAN; здесь — выйти из фургона
+local function leaveVan()
 	local pad = myPad()
-	if pad and isCreator(pad) and pad:GetAttribute(PadAttr.State) ~= PadState.Launching then
-		Remotes.get(Remotes.Names.PadAction):FireServer("FriendsOnly", pad:GetAttribute(PadAttr.FriendsOnly) ~= true)
+	if pad and pad:GetAttribute(PadAttr.State) ~= PadState.Launching then
+		Remotes.get(Remotes.Names.VanLeave):FireServer()
 	end
 end
 
@@ -740,16 +741,16 @@ local startButton = PixelButton.text({
 	parent = leader,
 	onActivated = pressStart,
 })
-local friendsButton = PixelButton.text({
-	name = "FriendsOnly",
-	text = "FRIENDS ONLY: OFF",
-	color = Colors.NavyLight,
+local leaveButton = PixelButton.text({
+	name = "Leave",
+	text = if touchOnly then "LEAVE" else "LEAVE [G]",
+	color = Colors.Red,
 	textSize = 12,
 	position = UDim2.fromOffset(leaderInset + 4, leaderInset + 124),
 	size = UDim2.new(1, -2 * leaderInset - 8, 0, 48),
 	zIndex = 3,
 	parent = leader,
-	onActivated = toggleFriends,
+	onActivated = leaveVan,
 })
 
 local function rescaleLeader()
@@ -828,7 +829,7 @@ track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if input.KeyCode == Config.Keys.Action then
 		pressStart()
 	elseif input.KeyCode == Enum.KeyCode.G then
-		toggleFriends()
+		leaveVan()
 	end
 end))
 
@@ -850,7 +851,8 @@ local function teamText(pad: Instance?): string
 	local endsAt = tonumber(pad:GetAttribute(PadAttr.EndsAt)) or 0
 	local left = Theme.formatTime(math.max(0, endsAt - Workspace:GetServerTimeNow()))
 	local who = if isCreator(pad) then "YOU LEAD" else "YOU'RE IN"
-	return ("%s VAN %d (%d/%d) - STARTING IN %s"):format(who, index, #ids, Config.Players.Max, left)
+	local seats = math.clamp(tonumber(pad:GetAttribute(PadAttr.Seats)) or Config.Players.Max, 1, Config.Players.Max)
+	return ("%s VAN %d (%d/%d) - STARTING IN %s"):format(who, index, #ids, seats, left)
 end
 
 local accumulator = 0
@@ -895,10 +897,7 @@ track(RunService.Heartbeat:Connect(function(dt)
 		local open = pad:GetAttribute(PadAttr.State) == PadState.Open
 		startButton.setEnabled(open)
 		startButton.setColor(if open then Colors.Green else Colors.Gray)
-		local on = pad:GetAttribute(PadAttr.FriendsOnly) == true
-		local key = if touchOnly then "" else " [G]"
-		friendsButton.setText((if on then "FRIENDS ONLY: ON" else "FRIENDS ONLY: OFF") .. key)
-		friendsButton.setColor(if on then Config.Hub.FriendsColor else Colors.NavyLight)
+		leaveButton.setEnabled(open)
 	end
 end))
 

@@ -33,12 +33,11 @@ type Page = { title: string, text: string, scene: { Element } }
 
 local tackleKey = if touchOnly then "Tap PUSH" else "Press F"
 local cuffKey = if touchOnly then "tap ARREST" else "press F again"
-local vanKey = if touchOnly then "tap Enter van" else "press F at a van"
 local PAGES: { Page } = {
 	{
 		title = "GUARD VANS",
-		text = "Get in a guard van (" .. vanKey .. ") to make a team of 1-5. Jump to leave. First guard inside leads!",
-		scene = { { icon = "Classes" }, { icon = "KeyF" }, { icon = "Painting" } },
+		text = "Touch the glow around a guard van. Empty van: pick seats, who can join, difficulty, new game or continue. Jump to leave.",
+		scene = { { icon = "Van" }, { icon = "Seats" }, { icon = "Skull" } },
 	},
 	{
 		title = "DAY",

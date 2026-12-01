@@ -1,5 +1,7 @@
--- Фургоны команд хаба (этап 9, S2): цвет подсветки фургона, табличка «VAN N / 2/5 / отсчёт 15 сек»,
+-- Фургоны команд хаба (этап 9, S2): цвет подсветки фургона, табличка «VAN N / 2/4 / сложность / отсчёт»,
 -- и мигалки двух полицейских машин на площади (учитывая SettingLowGraphics).
+-- Этап 11, U3: места и «кто может войти» задаёт создатель в окне VAN (VanWindow.client), на табличке — FRIENDS ONLY
+-- или ONLY ME, сложность и NEW GAME / CONTINUE.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 local PadAttr = GameState.PadAttr
@@ -31,6 +34,7 @@ type PadView = {
 	color: Color3?,
 	title: TextLabel,
 	friends: Frame,
+	friendsText: TextLabel,
 	team: TextLabel,
 	names: TextLabel,
 	status: TextLabel,
@@ -85,7 +89,7 @@ local function buildView(model: Model, index: number): PadView
 		Visible = false,
 		Parent = panel,
 	}, { Theme.corner(10) })
-	Theme.label({ Size = UDim2.fromScale(1, 1), Text = "FRIENDS ONLY", MaxTextSize = 28, Parent = friends })
+	local friendsText = Theme.label({ Size = UDim2.fromScale(1, 1), Text = "FRIENDS ONLY", MaxTextSize = 28, Parent = friends })
 	local team = Theme.label({
 		Position = UDim2.fromScale(0, 0.32),
 		Size = UDim2.fromScale(1, 0.14),
@@ -115,6 +119,7 @@ local function buildView(model: Model, index: number): PadView
 		color = nil,
 		title = title,
 		friends = friends,
+		friendsText = friendsText,
 		team = team,
 		names = names,
 		status = status,
@@ -141,9 +146,11 @@ local function refresh(view: PadView)
 	local model = view.model
 	local ids = GameState.padTeam(model)
 	local state = model:GetAttribute(PadAttr.State)
-	local friendsOnly = model:GetAttribute(PadAttr.FriendsOnly) == true
+	local access = model:GetAttribute(PadAttr.Access)
+	local friendsOnly = access == "Friends" or access == "OnlyMe"
+	local seats = math.clamp(tonumber(model:GetAttribute(PadAttr.Seats)) or Config.Players.Max, 1, Config.Players.Max)
 	local mine = table.find(ids, localPlayer.UserId) ~= nil
-	local full = #ids >= Config.Players.Max
+	local full = #ids >= seats
 
 	if state == PadState.Launching then
 		setColor(view, Settings.LaunchColor)
@@ -160,7 +167,15 @@ local function refresh(view: PadView)
 	end
 
 	view.friends.Visible = friendsOnly and #ids > 0
-	view.team.Text = ("%d/%d"):format(#ids, Config.Players.Max)
+	view.friendsText.Text = if access == "OnlyMe" then "ONLY ME" else "FRIENDS ONLY"
+	if #ids > 0 then
+		local gameText = if model:GetAttribute(PadAttr.Mode) == "Continue"
+			then ("CONTINUE N%d"):format(tonumber(model:GetAttribute(PadAttr.SaveNight)) or 0)
+			else "NEW"
+		view.team.Text = ("%d/%d · %s · %s"):format(#ids, seats, Difficulty.title(model:GetAttribute(PadAttr.Difficulty)), gameText)
+	else
+		view.team.Text = ("0/%d"):format(Config.Players.Max)
+	end
 	local names = {}
 	for index, id in ids do
 		local player = Players:GetPlayerByUserId(id)
@@ -181,7 +196,8 @@ local function refresh(view: PadView)
 		status.TextColor3 = Colors.Red
 	elseif friendsOnly and #ids > 0 and not mine then
 		local creator = Players:GetPlayerByUserId(ids[1])
-		status.Text = ("Friends of %s only"):format(if creator then creator.DisplayName else "the leader")
+		local name = if creator then creator.DisplayName else "the leader"
+		status.Text = if access == "OnlyMe" then ("%s plays alone"):format(name) else ("Friends of %s only"):format(name)
 		status.TextColor3 = Settings.FriendsColor:Lerp(Colors.White, 0.35)
 	elseif #ids > 0 and endsAt > 0 then
 		status.Text = ("Starting in %d"):format(math.ceil(left))
@@ -190,7 +206,7 @@ local function refresh(view: PadView)
 		status.Text = "Starting..."
 		status.TextColor3 = Colors.Gold
 	else
-		status.Text = "Enter van to start a team"
+		status.Text = "Touch the van to start a team"
 		status.TextColor3 = Colors.White
 	end
 end

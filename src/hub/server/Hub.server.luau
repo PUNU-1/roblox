@@ -168,8 +168,8 @@ local bannerRemote = Remotes.get(Remotes.Names.Banner)
 -- Отсчёт круга кончился: свой отдельный сервер музея (ReserveServer) и TeleportAsync всей команды
 -- с данными { team, classes }. Место музея находит PlaceFinder. В Studio — надпись «Teleport works only in the
 -- published game», в опубликованной игре без места музея — «Museum place not found — ask the owner to publish it».
-PadService.setLauncher(function(team: { Player }): (boolean, string?)
-	return Teleporter.toReserved(PlaceFinder.museumId(), team, TeleportTicket.pack(team))
+PadService.setLauncher(function(team: { Player }, run: PadService.Run): (boolean, string?)
+	return Teleporter.toReserved(PlaceFinder.museumId(), team, TeleportTicket.pack(team, run))
 end)
 
 -- Кто-то не улетел (Roblox отказал уже после отправки) — он остаётся в хабе и видит надпись
