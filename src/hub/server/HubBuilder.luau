@@ -753,9 +753,9 @@ local function buildNoticeBoard(kit: Kit)
 		local gui = k.surfaceGui(paper, Enum.NormalId.Front, 60, 1)
 		local lines = {
 			"HOW TO PLAY",
-			"1. Enter a guard van to make a team (1-5 guards).",
-			"2. Pick your class with keys 1-5.",
-			"3. Jump to exit a van. First guard leads: START or FRIENDS ONLY.",
+			"1. Touch a guard van barrier to create or join a team (1-5).",
+			"2. Pick your class with keys 1-9.",
+			"3. Jump to exit a van. First guard leads: START NOW or LEAVE.",
 			"4. Guard the Mona Lisa night after night!",
 		}
 		for index, value in lines do

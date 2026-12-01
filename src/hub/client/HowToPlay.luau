@@ -36,7 +36,7 @@ local cuffKey = if touchOnly then "tap ARREST" else "press F again"
 local PAGES: { Page } = {
 	{
 		title = "GUARD VANS",
-		text = "Touch the glow around a guard van. Empty van: pick seats, who can join, difficulty, new game or continue. Jump to leave.",
+		text = "Touch the barrier at a guard van. Empty van: pick seats, who can join, difficulty, and NEW GAME or CONTINUE. Occupied van: tap JOIN. Jump to leave.",
 		scene = { { icon = "Van" }, { icon = "Seats" }, { icon = "Skull" } },
 	},
 	{
