@@ -1154,6 +1154,10 @@ PixelIcon.Icons = Icons
 
 -- Иконки этапа 11 (решение 138), у которых есть только картинка Meta AI: пока её номера нет — похожая пиксельная.
 local FALLBACK: { [string]: string } = {
+	Coins = "Diamond",
+	Trophy = "Medal",
+	Handcuffs = "Lock",
+	Arrow = "ArrowRight",
 	Dog = "Eye",
 	Assault = "Medal",
 	Skull = "Thief",
@@ -1169,8 +1173,17 @@ local FALLBACK: { [string]: string } = {
 	MouseLeft = "Dot",
 }
 
+local realImage: (name: string) -> (string?, number)
+
 function PixelIcon.has(icon: string): boolean
-	return Icons[icon] ~= nil or Icons[FALLBACK[icon] or ""] ~= nil
+	if Icons[icon] ~= nil or Icons[FALLBACK[icon] or ""] ~= nil then
+		return true
+	end
+	if Realistic then
+		local id = realImage(icon)
+		return id ~= nil
+	end
+	return false
 end
 
 local function resolve(icon: Icon | string): Icon
@@ -1252,7 +1265,7 @@ end
 
 -- Картинка для иконки: asset id и поворот (стрелки — одна картинка «вправо», повёрнутая). nil — картинки нет.
 local ARROWS = { ArrowRight = 0, ArrowDown = 90, ArrowLeft = 180 }
-function realImage(name: string): (string?, number)
+realImage = function(name: string): (string?, number)
 	local key, rotation = name, 0
 	if ARROWS[name] then
 		key, rotation = "Arrow", ARROWS[name]
@@ -1310,22 +1323,26 @@ end
 -- zIndex — ZIndex рисунка (тень на 1 ниже).
 -- В музее (Theme.Realistic) иконка с картинкой в Config.PixelUI.Real.Images — реалистичная картинка (ImageLabel).
 function PixelIcon.new(icon: Icon | string, shadow: boolean?, zIndex: number?): Frame
-	local data = resolve(icon)
-	local w, h = PixelIcon.cells(data)
 	local z = zIndex or 2
 	local root = Instance.new("Frame")
 	root.Name = if typeof(icon) == "string" then icon .. "Icon" else "PixelIcon"
 	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
-	root.Size = UDim2.fromOffset(w * 4, h * 4)
 	root.ZIndex = z
 	if typeof(icon) == "string" and Realistic then
 		if icon == "Dot" then
+			local w, h = PixelIcon.cells(icon)
+			root.Size = UDim2.fromOffset(w * 4, h * 4)
 			realDot(root, z)
 			return root
 		end
 		local image, rotation = realImage(icon)
 		if image then
+			local w, h = 16, 16
+			if Icons[icon] ~= nil or Icons[FALLBACK[icon] or ""] ~= nil then
+				w, h = PixelIcon.cells(icon)
+			end
+			root.Size = UDim2.fromOffset(w * 4, h * 4)
 			if shadow ~= false then
 				local shade = imageLayer(root, "Shadow", image, rotation, z - 1)
 				shade.ImageColor3 = Color3.new(0, 0, 0)
@@ -1336,6 +1353,9 @@ function PixelIcon.new(icon: Icon | string, shadow: boolean?, zIndex: number?): 
 			return root
 		end
 	end
+	local data = resolve(icon)
+	local w, h = PixelIcon.cells(data)
+	root.Size = UDim2.fromOffset(w * 4, h * 4)
 	if shadow ~= false then
 		local shade = layer(data, "Shadow", Color3.new(0, 0, 0), Config.PixelUI.ShadowTransparency, z - 1)
 		shade.Position = UDim2.fromScale(1 / w, 1 / h)
@@ -1468,7 +1488,7 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 	if Realistic and image and hasImage(image) and slice then
 		-- Этап 11, U7: рамка картинкой Meta AI (9 частей); отступ содержимого — толщина её края на экране
 		local scale = options.sliceScale or 0.12
-		local label = PixelIcon.slice(root, image, slice, scale, (options.zIndex or 0) + 1)
+		local label = PixelIcon.slice(root, image, slice, scale, options.zIndex or 0)
 		label.ResampleMode = if Real.Pixelated then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default
 		root:SetAttribute("SliceButton", options.button == true)
 		root.Parent = parent
