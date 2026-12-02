@@ -398,16 +398,21 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		sliceScale = math.clamp(height * buttons.SliceScale / 48, 0.05, 0.25),
 		button = true,
 	})
+	local textSize = props.textSize or 16
 	local label = Theme.pixelLabel({
 		Name = "Label",
 		Position = UDim2.fromOffset(inset, inset),
 		Size = UDim2.new(1, -2 * inset, 1, -2 * inset - cell),
 		Text = props.text,
 		TextColor3 = props.textColor or Theme.Colors.White,
+		TextScaled = Theme.Realistic,
 		TextWrapped = true,
 		ZIndex = z + 1,
 		Parent = root,
-	}, props.textSize or 16)
+	}, textSize)
+	if Theme.Realistic then
+		Theme.new("UITextSizeConstraint", { MaxTextSize = textSize, MinTextSize = 8, Parent = label })
+	end
 
 	local enabled = true
 	local current = fill
@@ -427,7 +432,7 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		TweenService:Create(scale, QUICK, { Scale = 1 }):Play()
 	end)
 	root.InputBegan:Connect(function(input)
-		if isPress(input) then
+		if isPress(input) and enabled then
 			TweenService:Create(scale, QUICK, { Scale = 0.94 }):Play()
 		end
 	end)
@@ -464,6 +469,7 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		setEnabled = function(on: boolean)
 			enabled = on
 			label.TextTransparency = if on then 0 else 0.35
+			paint(if hovered and enabled then current:Lerp(Color3.new(1, 1, 1), 0.15) else current)
 		end,
 		enabled = function(): boolean
 			return enabled

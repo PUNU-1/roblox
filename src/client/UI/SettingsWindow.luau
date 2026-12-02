@@ -520,18 +520,24 @@ footerLabel = Theme.pixelLabel({
 	Parent = content,
 }, 8, 1)
 
+local function updateStepperButtons(minusBtn: PixelButton.TextButtonObject, plusBtn: PixelButton.TextButtonObject, value: number, minVal: number, maxVal: number)
+	local canMinus = value > minVal + 0.001
+	local canPlus = value < maxVal - 0.001
+	minusBtn.setEnabled(canMinus)
+	minusBtn.setColor(if canMinus then Colors.Navy else Colors.Gray)
+	plusBtn.setEnabled(canPlus)
+	plusBtn.setColor(if canPlus then Colors.Navy else Colors.Gray)
+end
+
 refreshUI = function()
 	musicValue.Text = ("%d%%"):format(math.round(current.music * 100))
-	musicMinus.setEnabled(current.music > SettingsCfg.MinMusic + 0.001)
-	musicPlus.setEnabled(current.music < SettingsCfg.MaxMusic - 0.001)
+	updateStepperButtons(musicMinus, musicPlus, current.music, SettingsCfg.MinMusic, SettingsCfg.MaxMusic)
 
 	effectsValue.Text = ("%d%%"):format(math.round(current.effects * 100))
-	effectsMinus.setEnabled(current.effects > SettingsCfg.MinEffects + 0.001)
-	effectsPlus.setEnabled(current.effects < SettingsCfg.MaxEffects - 0.001)
+	updateStepperButtons(effectsMinus, effectsPlus, current.effects, SettingsCfg.MinEffects, SettingsCfg.MaxEffects)
 
 	sensValue.Text = ("%.1f"):format(current.sensitivity)
-	sensMinus.setEnabled(current.sensitivity > SettingsCfg.MinSensitivity + 0.001)
-	sensPlus.setEnabled(current.sensitivity < SettingsCfg.MaxSensitivity - 0.001)
+	updateStepperButtons(sensMinus, sensPlus, current.sensitivity, SettingsCfg.MinSensitivity, SettingsCfg.MaxSensitivity)
 
 	graphicsBtn.setText(if current.lowGraphics then "LOW" else "HIGH")
 	graphicsBtn.setColor(if current.lowGraphics then Colors.Gold else Colors.Turquoise)

@@ -131,7 +131,7 @@ local function options(frame: Frame, list: { { value: any, text: string, icon: s
 			end
 			local shift = 6 + size + (icons - 1) * (size - 6)
 			button.label.Position = UDim2.new(0, shift, 0, button.label.Position.Y.Offset)
-			button.label.Size = UDim2.new(1, -shift - 4, button.label.Size.Y.Scale, button.label.Size.Y.Offset)
+			button.label.Size = UDim2.new(1, -shift - 7, button.label.Size.Y.Scale, button.label.Size.Y.Offset)
 		end
 		table.insert(out, { value = item.value, button = button })
 	end
@@ -245,6 +245,8 @@ local startButton = PixelButton.text({
 	onActivated = sendCreate,
 })
 icon(startButton.root, Icons.Start, 30, UDim2.new(0, 12, 0.5, -1), 7)
+startButton.label.Position = UDim2.fromOffset(44, startButton.label.Position.Y.Offset)
+startButton.label.Size = UDim2.new(1, -88, startButton.label.Size.Y.Scale, startButton.label.Size.Y.Offset)
 
 function refreshCreate()
 	local continuing = choice.game == "Continue" and save ~= nil
