@@ -1173,8 +1173,6 @@ local FALLBACK: { [string]: string } = {
 	MouseLeft = "Dot",
 }
 
-local realImage: (name: string) -> (string?, number)
-
 function PixelIcon.has(icon: string): boolean
 	if Icons[icon] ~= nil or Icons[FALLBACK[icon] or ""] ~= nil then
 		return true
