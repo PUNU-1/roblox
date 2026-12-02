@@ -105,7 +105,7 @@ do
 		local btn = PixelButton.text({
 			name = "Tab_" .. cat,
 			text = label,
-			color = Colors.Slate,
+			color = Colors.NavyLight,
 			textColor = Colors.Marble,
 			textSize = 11,
 			cell = 2,
@@ -663,11 +663,11 @@ local function updateActionAndPreviewHeader()
 	if isEquipped then
 		if catInfo.AllowUnequip then
 			actionButton.setText("UNEQUIP")
-			actionButton.setColor(Colors.Slate, Colors.White)
+			actionButton.setColor(Colors.NavyLight, Colors.White)
 			actionButton.setEnabled(true)
 		else
 			actionButton.setText("EQUIPPED")
-			actionButton.setColor(Colors.Slate, Colors.Marble)
+			actionButton.setColor(Colors.Gray, Colors.Marble)
 			actionButton.setEnabled(false)
 		end
 	elseif owned then
@@ -676,7 +676,7 @@ local function updateActionAndPreviewHeader()
 		actionButton.setEnabled(true)
 	elseif status ~= ProfileStatus.Ready and status ~= ProfileStatus.Offline then
 		actionButton.setText("LOADING...")
-		actionButton.setColor(Colors.Slate, Colors.Marble)
+		actionButton.setColor(Colors.Gray, Colors.Marble)
 		actionButton.setEnabled(false)
 	elseif diamonds >= price then
 		actionButton.setText(("BUY %d 💎"):format(price))
@@ -764,7 +764,7 @@ refresh = function()
 		if cat == activeCategory then
 			btn.setColor(Colors.Gold, Colors.Dark)
 		else
-			btn.setColor(Colors.Slate, Colors.Marble)
+			btn.setColor(Colors.NavyLight, Colors.Marble)
 		end
 	end
 
@@ -802,7 +802,7 @@ refresh = function()
 			Parent = cardsScroll,
 		}, {
 			Theme.corner(10) :: Instance,
-			Theme.stroke(if isSelected then Colors.Gold elseif isEquipped then Colors.Green else Colors.Slate, if isSelected then 3 else 2) :: Instance,
+			Theme.stroke(if isSelected then Colors.Gold elseif isEquipped then Colors.Green else Colors.Gray, if isSelected then 3 else 2) :: Instance,
 		})
 		table.insert(cardFrames, card)
 
@@ -826,7 +826,7 @@ refresh = function()
 			statusColor = Colors.Green
 		elseif owned and price > 0 then
 			statusText = "OWNED"
-			statusColor = Colors.Cyan
+			statusColor = Colors.Turquoise
 		elseif price <= 0 then
 			statusText = "FREE"
 			statusColor = Colors.Marble
