@@ -186,11 +186,11 @@ local iconHolder = Theme.new("Frame", {
 	ZIndex = 2,
 	Parent = square,
 })
--- Клавиша умения в углу кнопки (на компьютере)
+-- Клавиша умения в углу кнопки (на компьютере; square стоит по центру widget со смещением 0.5)
 local keyCap = Theme.new("Frame", {
 	Name = "KeyCap",
 	AnchorPoint = Vector2.new(0, 0),
-	Position = UDim2.fromOffset(-8, -8),
+	Position = UDim2.new(0.5, -SIZE / 2 - 8, 0, -8),
 	Size = UDim2.fromOffset(34, 26),
 	BackgroundColor3 = Color3.fromHex("D9DEE7"),
 	Visible = false,
