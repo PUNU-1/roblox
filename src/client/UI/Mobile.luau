@@ -377,7 +377,7 @@ function Mobile.roundButton(props: RoundProps): RoundButton
 		currentIcon = icon
 		iconHolder:ClearAllChildren()
 		Theme.new("UIAspectRatioConstraint", { AspectRatio = 1, Parent = iconHolder })
-		if icon and PixelIcon.Icons[icon] then
+		if icon and PixelIcon.has(icon) then
 			local picture = PixelIcon.new(icon, true, 3)
 			picture.Size = UDim2.fromScale(1, 1)
 			picture.Parent = iconHolder

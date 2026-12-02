@@ -655,14 +655,23 @@ local function refreshTouchButton()
 	local t = now()
 	local readyAt = number(localPlayer, PlayerAttr.AbilityReadyAt)
 	local activeUntil = number(localPlayer, PlayerAttr.AbilityUntil)
+	local active = activeUntil > t and (isDashAbility(info.Ability) or info.Ability == "Safe")
+	local cooling = readyAt > t and not active
+	local progress: number? = nil
 	if info.Ability == "Sensor" and number(localPlayer, PlayerAttr.AbilityCharges) <= 0 then
 		title = "USED"
-	elseif info.Ability == "Safe" and activeUntil > t then
-		title = ("%dS"):format(math.ceil(activeUntil - t))
-	elseif readyAt > t then
+	elseif active then
+		if info.Ability == "Safe" then
+			title = ("%dS"):format(math.ceil(activeUntil - t))
+		end
+		local activeTotal = math.max(0.1, tonumber(if isDashAbility(info.Ability) then info.SprintSeconds else info.CastSeconds) or 1)
+		progress = math.clamp((activeUntil - t) / activeTotal, 0, 1)
+	elseif cooling then
 		title = ("%dS"):format(math.ceil(readyAt - t))
+		progress = 1 - math.clamp((readyAt - t) / cooldownTotal(info), 0, 1)
 	end
 	button.setLabel(title)
+	button.setProgress(progress)
 end
 
 -- Клавиша умения работает только на смене и только у классов с клавишей (Shift / G)

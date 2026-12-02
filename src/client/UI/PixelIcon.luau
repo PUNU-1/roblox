@@ -1169,6 +1169,10 @@ local FALLBACK: { [string]: string } = {
 	MouseLeft = "Dot",
 }
 
+function PixelIcon.has(icon: string): boolean
+	return Icons[icon] ~= nil or Icons[FALLBACK[icon] or ""] ~= nil
+end
+
 local function resolve(icon: Icon | string): Icon
 	if typeof(icon) == "string" then
 		local found = Icons[icon] or Icons[FALLBACK[icon] or ""]

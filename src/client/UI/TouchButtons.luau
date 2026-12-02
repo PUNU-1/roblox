@@ -14,6 +14,7 @@ export type TouchButton = {
 	setLabel: (text: string) -> (),
 	setIcon: (icon: string?) -> (),
 	setActive: (active: boolean) -> (),
+	setProgress: (fraction: number?) -> (),
 	setColor: (color: Color3) -> (),
 }
 
@@ -43,6 +44,7 @@ function TouchButtons.new(props: Props): TouchButton
 		setLabel = round.setLabel,
 		setIcon = round.setIcon,
 		setActive = round.setActive,
+		setProgress = round.setProgress,
 		setColor = round.setColor,
 	}
 end
