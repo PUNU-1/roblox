@@ -174,7 +174,6 @@ local topBar = Theme.new("Frame", {
 	Parent = gui,
 })
 local topLabel = Theme.label({ Size = UDim2.fromScale(1, 1), MaxTextSize = 20, TextWrapped = TOUCH_TOP, Parent = topBar })
-Theme.padding(if TOUCH_TOP then 2 else 6).Parent = topBar
 
 local moneyFrame = Theme.new("Frame", {
 	Name = "Money",
@@ -195,10 +194,25 @@ if moneyPlate then
 	coins.Position = UDim2.new(0, 2, 0.5, 0)
 	coins.Size = UDim2.fromOffset(30, 30)
 	coins.Parent = moneyFrame
+	moneyLabel.Position = UDim2.fromOffset(36, 0)
+	moneyLabel.Size = UDim2.new(1, -36, 1, 0)
 end
 local timerPlate = PixelIcon.plate(topBar, "Timer", 1)
+local topPad = if TOUCH_TOP and not timerPlate then 2 else 6
+Theme.padding(topPad).Parent = topBar
 if timerPlate then
+	timerPlate.Position = UDim2.fromOffset(-topPad, -topPad)
+	timerPlate.Size = UDim2.new(1, 2 * topPad, 1, 2 * topPad)
 	topLabel.ZIndex = 3
+	if not TOUCH_TOP then
+		local clock = PixelIcon.new("Clock", true, 3)
+		clock.AnchorPoint = Vector2.new(0, 0.5)
+		clock.Position = UDim2.new(0, 4, 0.5, 0)
+		clock.Size = UDim2.fromOffset(28, 28)
+		clock.Parent = topBar
+		topLabel.Position = UDim2.fromOffset(36, 0)
+		topLabel.Size = UDim2.new(1, -36, 1, 0)
+	end
 end
 Theme.padding(6).Parent = moneyFrame
 moneyFrame.Visible = not TOUCH_TOP -- телефон: деньги — в строке сверху по центру

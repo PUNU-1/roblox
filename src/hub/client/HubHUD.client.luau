@@ -192,16 +192,18 @@ local diamondLabel = Theme.pixelLabel({
 	Text = "0",
 	TextColor3 = Colors.Diamond,
 	TextXAlignment = Enum.TextXAlignment.Right,
+	ZIndex = 3,
 	Parent = gui,
 }, 24, 3)
 local diamondNote = Theme.pixelLabel({
 	Name = "DiamondNote",
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 62),
+	Position = UDim2.new(1, -16, 0, 66),
 	Size = UDim2.fromOffset(420, 12),
 	TextColor3 = Colors.Marble,
 	TextXAlignment = Enum.TextXAlignment.Right,
 	Visible = false,
+	ZIndex = 3,
 	Parent = gui,
 }, 8)
 
