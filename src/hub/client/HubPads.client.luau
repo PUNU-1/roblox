@@ -224,6 +224,76 @@ for index = 1, Settings.Pads do
 	table.insert(views, buildView(model, index))
 end
 
+-- Smooth departure screen fade while the player's van turns onto the road and accelerates away
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local fadeGui = Instance.new("ScreenGui")
+fadeGui.Name = "DepartureFade"
+fadeGui.IgnoreGuiInset = true
+fadeGui.ResetOnSpawn = false
+fadeGui.DisplayOrder = 50
+fadeGui.Enabled = false
+fadeGui.Parent = playerGui
+
+local fadeOverlay = Instance.new("Frame")
+fadeOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+fadeOverlay.BackgroundTransparency = 1
+fadeOverlay.BorderSizePixel = 0
+fadeOverlay.Size = UDim2.fromScale(1, 1)
+fadeOverlay.Parent = fadeGui
+
+local fadeLabel = Theme.label({
+	Text = "DEPARTING FOR THE MUSEUM...",
+	TextColor3 = Colors.Gold,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(0.8, 0.1),
+	MaxTextSize = 44,
+	Parent = fadeOverlay,
+})
+fadeLabel.TextTransparency = 1
+
+local isDeparting = false
+local fadeToken = 0
+
+local function setDeparting(active: boolean)
+	if active == isDeparting then
+		return
+	end
+	isDeparting = active
+	fadeToken += 1
+	local myToken = fadeToken
+	if active then
+		task.delay(0.9, function()
+			if fadeToken ~= myToken or not isDeparting then
+				return
+			end
+			fadeGui.Enabled = true
+			TweenService:Create(fadeOverlay, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { BackgroundTransparency = 0 }):Play()
+			TweenService:Create(fadeLabel, TweenInfo.new(0.65, Enum.EasingStyle.Quad), { TextTransparency = 0 }):Play()
+		end)
+	else
+		TweenService:Create(fadeOverlay, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(fadeLabel, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+		task.delay(0.32, function()
+			if fadeToken == myToken and not isDeparting then
+				fadeGui.Enabled = false
+			end
+		end)
+	end
+end
+
+local function refreshAll()
+	local departingNow = false
+	for _, view in views do
+		refresh(view)
+		local ids = GameState.padTeam(view.model)
+		if table.find(ids, localPlayer.UserId) ~= nil and view.model:GetAttribute(PadAttr.State) == PadState.Launching then
+			departingNow = true
+		end
+	end
+	setDeparting(departingNow)
+end
+
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
@@ -231,19 +301,11 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	accumulator = 0
-	for _, view in views do
-		refresh(view)
-	end
+	refreshAll()
 end)
-for _, view in views do
-	refresh(view)
-end
+refreshAll()
 
-localPlayer:GetAttributeChangedSignal(PlayerAttr.Pad):Connect(function()
-	for _, view in views do
-		refresh(view)
-	end
-end)
+localPlayer:GetAttributeChangedSignal(PlayerAttr.Pad):Connect(refreshAll)
 
 ---------------------------------------------------------------- мигалки полицейских машин
 

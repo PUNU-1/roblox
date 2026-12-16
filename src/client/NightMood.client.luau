@@ -6,12 +6,15 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
+local UI = script.Parent:WaitForChild("UI")
+local Theme = require(UI:WaitForChild("Theme"))
 
 local Phase = GameState.Phase
 local Attr = GameState.Attr
@@ -408,5 +411,69 @@ task.spawn(function()
 				task.spawn(flickerLamp, chosen, gen)
 			end
 		end
+	end
+end)
+
+-- Storm event: occasional skylight & window lightning flash + distant thunder rumble
+local function playThunder()
+	if Config.Sounds.Smoke == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "StormThunder"
+	sound.SoundId = Config.Sounds.Smoke
+	sound.Volume = 0.42
+	sound.PlaybackSpeed = randRange(0.26, 0.36)
+	sound.Parent = SoundService
+	Theme.bindEffects(sound)
+	sound.Ended:Connect(function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+	sound:Play()
+end
+
+task.spawn(function()
+	local flashColor = Color3.fromRGB(220, 240, 255)
+	while running do
+		local waitMin, waitMax = if isLowGraphics() then 14 else 7, if isLowGraphics() then 22 else 14
+		task.wait(randRange(waitMin, waitMax))
+		if not running then
+			break
+		end
+		if not isNight() or isBlackout() or GameState.get(Attr.NightEvent) ~= "Storm" then
+			continue
+		end
+		local savedBright: { [Light]: number } = {}
+		local function pulse(on: boolean)
+			for _, win in windowGlasses do
+				if win.part.Parent then
+					win.part.Color = if on then flashColor elseif isNight() then MoonCfg.WindowGlassColor else win.dayColor
+				end
+			end
+			for _, spot in moonLights do
+				if spot.Parent then
+					if on then
+						if savedBright[spot] == nil then
+							savedBright[spot] = spot.Brightness
+						end
+						spot.Brightness = savedBright[spot] + 2.2
+					elseif savedBright[spot] ~= nil then
+						spot.Brightness = savedBright[spot]
+					end
+				end
+			end
+		end
+		pulse(true)
+		task.wait(0.07)
+		pulse(false)
+		if not isLowGraphics() then
+			task.wait(0.08)
+			pulse(true)
+			task.wait(0.11)
+			pulse(false)
+		end
+		task.delay(randRange(0.45, 0.95), playThunder)
 	end
 end)

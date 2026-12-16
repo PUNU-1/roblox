@@ -8,6 +8,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -237,7 +238,18 @@ local function creatorChanged(pad: Pad)
 	end
 end
 
+local driveConns: { [Pad]: RBXScriptConnection } = {}
+
+local function stopVanDrive(pad: Pad)
+	local conn = driveConns[pad]
+	if conn then
+		conn:Disconnect()
+		driveConns[pad] = nil
+	end
+end
+
 local function resetVanTransform(pad: Pad)
+	stopVanDrive(pad)
 	pad.model:PivotTo(pad.basePivot)
 	if pad.doorLeft and pad.doorLeftOpenCF then
 		pad.doorLeft.CFrame = pad.doorLeftOpenCF
@@ -346,23 +358,54 @@ local function animateDoorsClose(pad: Pad)
 	angleVal:Destroy()
 end
 
-local function animateVanDrive(pad: Pad)
-	local cfVal = Instance.new("CFrameValue")
-	cfVal.Value = pad.basePivot
-	local conn = cfVal.Changed:Connect(function(cf: CFrame)
-		pad.model:PivotTo(cf)
-	end)
-	local target = pad.basePivot * CFrame.new(0, 0, -Settings.Van.DriveDistance)
-	local tween = TweenService:Create(cfVal, TweenInfo.new(Settings.Van.DriveSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Value = target,
-	})
-	tween:Play()
-	tween.Completed:Wait()
-	conn:Disconnect()
-	cfVal:Destroy()
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
 end
 
--- Отсчёт кончился: двери закрываются, фургон отъезжает, затем команда телепортируется.
+-- Continuously turns the van onto the E/W road and drives downrange so it never stops abruptly while teleporting.
+local function startVanDrive(pad: Pad, token: number)
+	stopVanDrive(pad)
+	local turnDir = if pad.index <= 2 then -1 else 1
+	local radius = 6.5
+	local turnSeconds = 1.15
+	local startedAt = os.clock()
+	local lastAt = startedAt
+	local cruiseDist = 0
+	local turnEndCf = CFrame.new(-turnDir * radius, 0, -radius) * CFrame.Angles(0, turnDir * (math.pi / 2), 0)
+
+	driveConns[pad] = RunService.Heartbeat:Connect(function()
+		if pad.state ~= PadState.Launching or pad.launchToken ~= token or not pad.model.Parent then
+			stopVanDrive(pad)
+			return
+		end
+		local nowClock = os.clock()
+		local dt = math.min(0.05, nowClock - lastAt)
+		lastAt = nowClock
+		local t = nowClock - startedAt
+
+		if t <= turnSeconds then
+			local k = smooth(t / turnSeconds)
+			local absA = (math.pi / 2) * k
+			local localOff = Vector3.new(-turnDir * radius * (1 - math.cos(absA)), 0, -radius * math.sin(absA))
+			local cf = pad.basePivot * CFrame.new(localOff) * CFrame.Angles(0, turnDir * absA, 0)
+			pad.model:PivotTo(cf)
+		else
+			local afterT = t - turnSeconds
+			local speed = math.min(46, 18 + afterT * 18)
+			cruiseDist += speed * dt
+			if cruiseDist > 95 then
+				stopVanDrive(pad)
+				return
+			end
+			local bob = math.sin(afterT * 16) * 0.04
+			local cf = pad.basePivot * turnEndCf * CFrame.new(0, bob, -cruiseDist)
+			pad.model:PivotTo(cf)
+		end
+	end)
+end
+
+-- Countdown finished: doors close, van pulls smoothly onto the road and keeps driving while teleport runs in parallel.
 local function launch(pad: Pad)
 	pad.launchToken += 1
 	local token = pad.launchToken
@@ -381,7 +424,8 @@ local function launch(pad: Pad)
 		if pad.state ~= PadState.Launching or pad.launchToken ~= token then
 			return
 		end
-		animateVanDrive(pad)
+		startVanDrive(pad, token)
+		task.wait(0.95)
 		if pad.state ~= PadState.Launching or pad.launchToken ~= token then
 			return
 		end
