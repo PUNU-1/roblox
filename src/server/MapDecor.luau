@@ -695,12 +695,50 @@ local ASTRONAUT_STUB: Stub = buildAstronautStub()
 
 local function sculptures(room: Room)
 	local kit = room.kit
-	-- Кайма пола из камня
+	local terracottaBand = hex("8E4730")
+	local brassWarm = hex("C9922A")
+	local travertine = hex("D9CEBA")
+
+	local function wallDetail(name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?)
+		local p = kit.decor(name, size, cf, color, mat)
+		p.CanQuery = false
+		return p
+	end
+
+	-- Классическая парная пилястра у стены (выступ ≤ 0.55 стада, не сужает проходы)
+	local function pairedPilaster(side: string, along: number)
+		local point, facing = wallPoint(room, side, along, 0)
+		local face = CFrame.lookAt(point, point + facing)
+		wallDetail("PilasterBase", Vector3.new(2.0, 1.1, 0.46), face * CFrame.new(0, 0.55, -0.23), travertine, Enum.Material.Marble)
+		for _, dx in { -0.52, 0.52 } do
+			wallDetail("PilasterShaft", Vector3.new(0.48, 12.2, 0.34), face * CFrame.new(dx, 7.2, -0.17), MARBLE, Enum.Material.Marble)
+		end
+		wallDetail("PilasterCap", Vector3.new(2.05, 0.65, 0.5), face * CFrame.new(0, 13.6, -0.25), MARBLE, Enum.Material.Marble)
+		wallDetail("PilasterAbacus", Vector3.new(2.2, 0.28, 0.56), face * CFrame.new(0, 14.05, -0.28), travertine, Enum.Material.Marble)
+	end
+
+	-- Углублённая классическая ниша с фронтоном
+	local function wallNiche(side: string, along: number, yCenter: number, w: number, h: number)
+		local point, facing = wallPoint(room, side, along, yCenter)
+		local face = CFrame.lookAt(point, point + facing)
+		wallDetail("NicheBack", Vector3.new(w, h, 0.14), face * CFrame.new(0, 0, -0.07), hex("8C7F6A"), Enum.Material.Marble)
+		for _, sx in { -1, 1 } do
+			wallDetail("NicheJamb", Vector3.new(0.45, h + 0.4, 0.34), face * CFrame.new(sx * (w / 2 + 0.22), 0, -0.17), MARBLE, Enum.Material.Marble)
+		end
+		wallDetail("NicheSill", Vector3.new(w + 1.0, 0.32, 0.46), face * CFrame.new(0, -h / 2 - 0.16, -0.23), travertine, Enum.Material.Marble)
+		wallDetail("NicheLintel", Vector3.new(w + 1.1, 0.42, 0.44), face * CFrame.new(0, h / 2 + 0.21, -0.22), MARBLE, Enum.Material.Marble)
+		wallDetail("NichePediment", Vector3.new(w * 0.68, 0.38, 0.48), face * CFrame.new(0, h / 2 + 0.6, -0.24), travertine, Enum.Material.Marble)
+		wallDetail("NicheKeystone", Vector3.new(0.5, 0.55, 0.52), face * CFrame.new(0, h / 2 + 0.32, -0.26), GOLD, Enum.Material.Metal)
+	end
+
+	-- Кайма пола из светлого травертина с тонким золотым и терракотовым кантом
 	for _, z in { 51, 103 } do
-		deco(room, "FloorBorder", Vector3.new(84, 0.04, 1.5), CFrame.new(-52, 0.02, z), STONE, Enum.Material.Marble)
+		deco(room, "FloorBorder", Vector3.new(84, 0.04, 1.6), CFrame.new(-52, 0.02, z), travertine, Enum.Material.Marble).CanQuery = false
+		deco(room, "FloorTrim", Vector3.new(82, 0.045, 0.22), CFrame.new(-52, 0.024, z + (if z < 77 then 1.0 else -1.0)), brassWarm, Enum.Material.Metal).CanQuery = false
 	end
 	for _, x in { -93, -11 } do
-		deco(room, "FloorBorder", Vector3.new(1.5, 0.04, room.r.maxZ - room.r.minZ - 6), CFrame.new(x, 0.02, 77), STONE, Enum.Material.Marble)
+		deco(room, "FloorBorder", Vector3.new(1.6, 0.04, room.r.maxZ - room.r.minZ - 6), CFrame.new(x, 0.02, 77), travertine, Enum.Material.Marble).CanQuery = false
+		deco(room, "FloorTrim", Vector3.new(0.22, 0.045, room.r.maxZ - room.r.minZ - 8), CFrame.new(x + (if x < -52 then 1.0 else -1.0), 0.024, 77), brassWarm, Enum.Material.Metal).CanQuery = false
 	end
 	-- Фонтан посередине под стеклянным потолком, колонны вокруг, банкетки смотрят на фонтан
 	placeAt(room, Models.Fountain, -52, 0, 77, 0, 1, FOUNTAIN_STUB):SetAttribute("MapObstacle", true)
@@ -710,24 +748,63 @@ local function sculptures(room: Room)
 	for _, x in { -66, -38 } do
 		placeAt(room, Models.Bench, x, 0, 77, 1, 0, kit.bench)
 	end
-	-- Две большие статуи у дальней стены, между ними картина
+	-- Две большие статуи у дальней стены в классических нишах, между ними картина
 	for _, z in { 62, 92 } do
+		wallNiche("W", z, 6.2, 5.6, 9.6)
 		placeAt(room, Models.Statue, -92, 0, z, 1, 0, STATUE_STUB):SetAttribute("MapObstacle", true)
 	end
 	painting(room, "W", 77, 8, 10, 6)
 	hallTitle(room, "SCULPTURES", hex("5A4E3C"), MARBLE)
-	-- Рельефы на длинных стенах: каменная плита с медальоном
-	for _, side in { "N", "S" } do
-		local point, facing = wallPoint(room, side, -52, 7)
-		local look = CFrame.lookAt(point, point + facing)
-		kit.decor("Relief", Vector3.new(8, 4, 0.3), look * CFrame.new(0, 0, -0.15), STONE, Enum.Material.Marble)
-		kit.decor("ReliefInner", Vector3.new(7.2, 3.2, 0.2), look * CFrame.new(0, 0, -0.3), MARBLE, Enum.Material.Marble)
-		local medal = kit.decor("ReliefMedal", Vector3.new(0.3, 2.4, 2.4), look * CFrame.new(0, 0, -0.45) * CFrame.Angles(0, rad(90), 0), STONE, Enum.Material.Marble)
-		medal.Shape = Enum.PartType.Cylinder
-		for _, x in { -2.6, 2.6 } do
-			kit.decor("ReliefFigure", Vector3.new(0.8, 2.2, 0.25), look * CFrame.new(x, -0.1, -0.45), STONE, Enum.Material.Marble)
+
+	-- Парные пилястры по стенам (исключая проём двери зала на N x < -84)
+	for _, along in { -88, -68, -36, -16 } do
+		pairedPilaster("S", along)
+		if along > -80 then
+			pairedPilaster("N", along)
 		end
 	end
+	for _, along in { 62, 92 } do
+		pairedPilaster("E", along)
+	end
+	painting(room, "E", 77, 7, 7, 5)
+	wallNiche("E", 77, 7, 7.6, 5.6)
+
+	-- Рельефы на длинных стенах в углублённых классических нишах
+	for _, side in { "N", "S" } do
+		wallNiche(side, -52, 7.2, 8.8, 5.2)
+		local point, facing = wallPoint(room, side, -52, 7)
+		local look = CFrame.lookAt(point, point + facing)
+		wallDetail("Relief", Vector3.new(8, 4, 0.28), look * CFrame.new(0, 0, -0.2), STONE, Enum.Material.Marble)
+		wallDetail("ReliefInner", Vector3.new(7.2, 3.2, 0.2), look * CFrame.new(0, 0, -0.34), MARBLE, Enum.Material.Marble)
+		local medal = wallDetail("ReliefMedal", Vector3.new(0.28, 2.4, 2.4), look * CFrame.new(0, 0, -0.46) * CFrame.Angles(0, rad(90), 0), terracottaBand, Enum.Material.Marble)
+		medal.Shape = Enum.PartType.Cylinder
+		for _, x in { -2.6, 2.6 } do
+			wallDetail("ReliefFigure", Vector3.new(0.8, 2.2, 0.25), look * CFrame.new(x, -0.1, -0.46), STONE, Enum.Material.Marble)
+		end
+	end
+
+	-- Картины в нишах (S обе, N восточная, минуя дверь зала)
+	wallNiche("S", -80, 7, 6.6, 5.0)
+	wallNiche("S", -24, 7, 6.6, 5.0)
+	wallNiche("N", -24, 7, 6.6, 5.0)
+
+	-- Высокий терракотовый фриз со светлыми триглифами по всем стенам над проёмами
+	for _, side in { "N", "S", "W", "E" } do
+		local midAlong = if side == "N" or side == "S" then -52 else 77
+		local span = if side == "N" or side == "S" then 94 else 74
+		local center, dir = wallPoint(room, side, midAlong, 17.6)
+		local face = CFrame.lookAt(center, center + dir)
+		wallDetail("FriezeBand", Vector3.new(span, 1.85, 0.16), face * CFrame.new(0, 0, -0.08), terracottaBand, Enum.Material.SmoothPlastic)
+		wallDetail("FriezeRailB", Vector3.new(span, 0.22, 0.26), face * CFrame.new(0, -1.0, -0.13), MARBLE, Enum.Material.Marble)
+		wallDetail("FriezeRailT", Vector3.new(span, 0.28, 0.3), face * CFrame.new(0, 1.0, -0.15), travertine, Enum.Material.Marble)
+		local steps = math.floor(span / 10)
+		for i = -steps / 2, steps / 2 do
+			if math.abs(i * 10) < span / 2 - 3 then
+				wallDetail("FriezeTriglyph", Vector3.new(0.85, 1.65, 0.22), face * CFrame.new(i * 10, 0, -0.14), MARBLE, Enum.Material.Marble)
+			end
+		end
+	end
+
 	chandelierAt(room, -82, 77)
 	chandelierAt(room, -22, 77)
 	for _, spot in { { -93, 51 }, { -93, 103 }, { -11, 103 }, { -11, 51 } } do -- у восточной стены посередине — дверь зала
@@ -750,6 +827,47 @@ local function dinosaurs(room: Room)
 	placeAt(room, Models.LongneckSkeleton, -84, 1, 78, 0, -1, longneckSkeletonStub(), false)
 	infoStand(room, -76, 94, 1, 0, "BRACHIOSAURUS\n150 million years ago")
 	hallTitle(room, "DINOSAURS", hex("FFF3D6"), hex("6B4A2B"))
+	-- Vaulted dark-timber & bronze ceiling ribs spanning across the sandstone gallery
+	for _, x in { -86, -70, -52, -34, -18 } do
+		deco(room, "VaultRib", Vector3.new(1.15, 0.85, 76), CFrame.new(x, room.height - 0.45, 77), hex("4F3B28"), Enum.Material.Wood).CanQuery = false
+		deco(room, "VaultTrim", Vector3.new(1.3, 0.16, 76), CFrame.new(x, room.height - 0.9, 77), hex("A37648"), Enum.Material.Metal).CanQuery = false
+	end
+	-- Sedimentary rock strata bands framing N/S/E/W gallery walls (placed via kit.decor to avoid hallZ re-mapping)
+	local strataColors = { hex("8D6A43"), hex("B58C5A") }
+	for _, side in { "N", "S", "W", "E" } do
+		local midAlong = if side == "N" or side == "S" then -52 else 77
+		local span = if side == "N" or side == "S" then 94 else 74
+		local ptTop, dirTop = wallPoint(room, side, midAlong, 15.8)
+		local fTop = CFrame.lookAt(ptTop, ptTop + dirTop)
+		room.kit.decor("StrataCourseT", Vector3.new(span, 1.3, 0.2), fTop * CFrame.new(0, 0, -0.1), strataColors[1], Enum.Material.Sandstone).CanQuery = false
+		local ptMid, dirMid = wallPoint(room, side, midAlong, 12.6)
+		local fMid = CFrame.lookAt(ptMid, ptMid + dirMid)
+		room.kit.decor("StrataCourseM", Vector3.new(span, 0.7, 0.16), fMid * CFrame.new(0, 0, -0.08), strataColors[2], Enum.Material.Sandstone).CanQuery = false
+	end
+	-- Far-wall ("S") limestone fossil predator relief plaque (between paintings -66 and -36)
+	local function addFossilRelief()
+		local p, dir = wallPoint(room, "S", -52, 12.2)
+		local f = CFrame.lookAt(p, p + dir)
+		local function wallRel(name: string, sz: Vector3, off: CFrame, col: Color3, mat: Enum.Material?)
+			local part = room.kit.decor(name, sz, f * off, col, mat)
+			part.CanQuery = false
+			return part
+		end
+		wallRel("FossilSlabFrame", Vector3.new(15.2, 6.4, 0.28), CFrame.new(0, 0, -0.14), hex("5B4532"), Enum.Material.Wood)
+		wallRel("FossilSlab", Vector3.new(14.2, 5.4, 0.24), CFrame.new(0, 0, -0.26), hex("CBB994"), Enum.Material.Sandstone)
+		-- Embedded predator skeleton silhouette (skull + jaw + curved spine + 6 ribs + tail)
+		wallRel("ReliefSkull", Vector3.new(2.6, 1.5, 0.2), CFrame.new(-3.6, 0.7, -0.4) * CFrame.Angles(0, 0, rad(10)), BONE, Enum.Material.SmoothPlastic)
+		wallRel("ReliefJaw", Vector3.new(2.1, 0.55, 0.18), CFrame.new(-3.8, -0.2, -0.4) * CFrame.Angles(0, 0, rad(-12)), BONE_DARK, Enum.Material.SmoothPlastic)
+		wallRel("ReliefEye", Vector3.new(0.55, 0.5, 0.24), CFrame.new(-3.1, 0.85, -0.42), hex("4A3B2C"), Enum.Material.SmoothPlastic)
+		for i = 0, 5 do
+			local vx = -1.6 + i * 0.9
+			local vy = 0.45 - math.abs(i - 2) * 0.08
+			wallRel("ReliefSpine", Vector3.new(0.75, 0.48, 0.18), CFrame.new(vx, vy, -0.4), BONE, Enum.Material.SmoothPlastic)
+			wallRel("ReliefRib", Vector3.new(0.24, 1.85 - i * 0.15, 0.16), CFrame.new(vx, vy - 0.95, -0.4) * CFrame.Angles(0, 0, rad(-14)), BONE_DARK, Enum.Material.SmoothPlastic)
+		end
+		wallRel("ReliefTail", Vector3.new(3.2, 0.36, 0.16), CFrame.new(4.3, 0.25, -0.4) * CFrame.Angles(0, 0, rad(8)), BONE, Enum.Material.SmoothPlastic)
+	end
+	addFossilRelief()
 	-- Пальмы, папоротники и валуны (за валунами можно укрыться)
 	local palm = palmStub()
 	for _, spot in { { -91, 52 }, { -91, 102 }, { -13, 102 }, { -40, 52 } } do
@@ -789,15 +907,29 @@ local GEM_COLORS = { hex("E0245E"), hex("2E9BFF"), hex("3FD27F"), hex("B05CFF"),
 
 local function jewelry(room: Room)
 	local kit = room.kit
-	-- Красная ковровая дорожка вдоль зала и от двери к ней
-	local carpet = deco(room, "Carpet", Vector3.new(82, 0.05, 6), CFrame.new(-52, 0.025, 77), hex("663989"), Enum.Material.Fabric)
+	local velvet = hex("5E1629")
+	-- Deep burgundy velvet runner & gold braid matching royal jewelry theme
+	local carpet = deco(room, "Carpet", Vector3.new(82, 0.05, 6), CFrame.new(-52, 0.025, 77), velvet, Enum.Material.Fabric)
 	for _, z in { -3.1, 3.1 } do
 		kit.decor("CarpetEdge", Vector3.new(82, 0.06, 0.3), carpet.CFrame * CFrame.new(0, 0.005, z), GOLD, Enum.Material.Fabric)
 	end
-	-- Кусок дорожки от двери зала (восточная стена, z 74..82) к большой дорожке
-	kit.decor("Carpet", Vector3.new(6, 0.05, 8), room.T * CFrame.new(-11, 0.026, 79), hex("663989"), Enum.Material.Fabric)
+	kit.decor("Carpet", Vector3.new(6, 0.05, 8), room.T * CFrame.new(-11, 0.026, 79), velvet, Enum.Material.Fabric)
 	for _, spot in { { -88, 62 }, { -88, 92 } } do
 		columnAt(room, spot[1], spot[2], GOLD, Enum.Material.Metal)
+	end
+	-- Recessed walnut & brushed-gold alcove panels behind every DisplayCase along N/S walls
+	local walnut = hex("2B1710")
+	for _, side in { "N", "S" } do
+		for _, x in { -82, -56, -30 } do
+			local pt, dir = wallPoint(room, side, x, 6.2)
+			local f = CFrame.lookAt(pt, pt + dir)
+			kit.decor("AlcoveBack", Vector3.new(7.4, 11.4, 0.18), f * CFrame.new(0, 0, -0.09), velvet, Enum.Material.Fabric).CanQuery = false
+			kit.decor("AlcoveCap", Vector3.new(8.2, 0.5, 0.44), f * CFrame.new(0, 5.75, -0.22), GOLD, Enum.Material.Metal).CanQuery = false
+			for _, s in { -1, 1 } do
+				kit.decor("AlcovePilaster", Vector3.new(0.55, 11.4, 0.36), f * CFrame.new(s * 3.8, 0, -0.18), walnut, Enum.Material.Wood).CanQuery = false
+				kit.decor("AlcoveTrim", Vector3.new(0.2, 11.2, 0.42), f * CFrame.new(s * 3.8, 0, -0.21), GOLD, Enum.Material.Metal).CanQuery = false
+			end
+		end
 	end
 	-- Витрины вдоль длинных стен, в них сверкают камни (укрытия)
 	local gem = 0
@@ -834,16 +966,14 @@ local function jewelry(room: Room)
 		local bolt = kit.decor("VaultBolt", Vector3.new(1, 0.55, 0.55), face * CFrame.new(math.cos(angle) * 5.1, math.sin(angle) * 5.1, -0.6) * CFrame.Angles(0, rad(90), 0), GOLD, Enum.Material.Metal)
 		bolt.Shape = Enum.PartType.Cylinder
 	end
-	hallTitle(room, "JEWELRY", GOLD, hex("2A1A3D"))
+	hallTitle(room, "JEWELRY", GOLD, hex("5E1629"))
 	chandelierAt(room, -70, 77)
 	chandelierAt(room, -34, 77)
 	for _, spot in { { -11, 103 }, { -11, 51 } } do -- у восточной стены посередине — дверь зала
 		plantAt(room, spot[1], spot[2])
 	end
-	for _, x in { -68, -36 } do
+	for _, x in { -69, -43 } do
 		painting(room, "N", x, 7.5, 5, 3.6)
-	end
-	for _, x in { -60, -30 } do
 		painting(room, "S", x, 7.5, 5, 3.6)
 	end
 end
@@ -947,6 +1077,64 @@ local function space(room: Room, ceilingSlabs: { Part })
 	for _, spot in { { "N", -70 }, { "N", -34 }, { "S", -70 }, { "S", -34 } } do
 		porthole(room, spot[1], spot[2])
 	end
+	-- Three suspended illuminated orbital tracks high above the planetary diorama
+	local orbitColors = { kit.colors.Turquoise, GOLD, hex("70D6FF") }
+	for idx, spec in { { r = 12.5, y = 18.6, n = 20 }, { r = 18.5, y = 18.1, n = 28 }, { r = 24.5, y = 17.6, n = 36 } } do
+		local center = room.cf(CFrame.new(-50, spec.y, 77)) * CFrame.Angles(rad(if idx == 2 then -5 else 4), 0, rad(if idx == 3 then 4 else -3))
+		for i = 1, spec.n do
+			local seg = center * CFrame.Angles(0, i * 2 * math.pi / spec.n, 0) * CFrame.new(0, 0, spec.r)
+			kit.decor("CeilingOrbit", Vector3.new(2 * spec.r * math.tan(math.pi / spec.n) + 0.08, 0.16, 0.24), seg, orbitColors[idx], Enum.Material.Neon).CanQuery = false
+		end
+		for i = 1, 4 do
+			local wirePt = center * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 0, spec.r)
+			local drop = math.max(0.4, room.height - wirePt.Position.Y)
+			kit.decor("OrbitWire", Vector3.new(0.06, drop, 0.06), CFrame.new(wirePt.Position + Vector3.new(0, drop / 2, 0)), STEEL, Enum.Material.Metal).CanQuery = false
+		end
+	end
+	-- Large illuminated Solar System Planetary Charts on N/S center bays (between portholes -70 and -34)
+	for _, side in { "N", "S" } do
+		local pt, facing = wallPoint(room, side, -52, 9.0)
+		local f = CFrame.lookAt(pt, pt + facing)
+		kit.decor("ChartFrame", Vector3.new(18.8, 6.8, 0.24), f * CFrame.new(0, 0, -0.12), GOLD, Enum.Material.Metal).CanQuery = false
+		local board = kit.decor("SolarChart", Vector3.new(18.0, 6.0, 0.14), f * CFrame.new(0, 0, -0.26), hex("060A18"), Enum.Material.SmoothPlastic)
+		board.CanQuery = false
+		local gui = kit.surfaceGui(board, Enum.NormalId.Front, 28, 0)
+		local bg = kit.guiFrame(gui, UDim2.new(), UDim2.fromScale(1, 1), hex("060A18"), 1)
+		local header = Instance.new("TextLabel")
+		header.BackgroundTransparency = 1
+		header.Position = UDim2.fromScale(0.03, 0.05)
+		header.Size = UDim2.fromScale(0.94, 0.16)
+		header.Font = Enum.Font.FredokaOne
+		header.TextScaled = true
+		header.TextColor3 = kit.colors.Turquoise
+		header.Text = "SOLAR SYSTEM  //  PLANETARY ORBIT CHART"
+		header.Parent = bg
+		-- Sun glow at left + orbital ruler + 8 scaled planets
+		local sun = kit.guiFrame(bg, UDim2.fromScale(0.07, 0.56), UDim2.fromScale(0.11, 0.34), hex("FFD166"), 3)
+		sun.AnchorPoint = Vector2.new(0.5, 0.5)
+		kit.corner(sun, UDim.new(0.5, 0))
+		local ruler = kit.guiFrame(bg, UDim2.fromScale(0.13, 0.56), UDim2.fromScale(0.82, 0.015), hex("2C4E7A"), 2)
+		ruler.AnchorPoint = Vector2.new(0, 0.5)
+		local planets = {
+			{ x = 0.18, s = 0.05, c = "A8A29E" }, -- Mercury
+			{ x = 0.25, s = 0.075, c = "E9C46A" }, -- Venus
+			{ x = 0.34, s = 0.085, c = "3A86FF" }, -- Earth
+			{ x = 0.43, s = 0.065, c = "E76F51" }, -- Mars
+			{ x = 0.55, s = 0.18, c = "D4A373" }, -- Jupiter
+			{ x = 0.70, s = 0.14, c = "F4D35E", ring = true }, -- Saturn
+			{ x = 0.82, s = 0.10, c = "72EFDD" }, -- Uranus
+			{ x = 0.91, s = 0.095, c = "4361EE" }, -- Neptune
+		}
+		for _, pl in planets do
+			local dot = kit.guiFrame(bg, UDim2.fromScale(pl.x, 0.56), UDim2.fromScale(pl.s * 0.55, pl.s * 1.65), hex(pl.c), 4)
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			kit.corner(dot, UDim.new(0.5, 0))
+			if pl.ring then
+				local r = kit.guiFrame(bg, UDim2.fromScale(pl.x, 0.56), UDim2.fromScale(0.15, 0.03), hex("FFE599"), 5)
+				r.AnchorPoint = Vector2.new(0.5, 0.5)
+			end
+		end
+	end
 end
 
 local BUILDERS: { [string]: (Room, { Part }) -> () } = {
@@ -966,7 +1154,7 @@ local BUILDERS: { [string]: (Room, { Part }) -> () } = {
 -- Hall-local coordinates preserve all four rotations and existing door positions.
 local function dressGallery(room: Room, hall: string)
 	local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
-	local palette={Dinosaurs="9FC775",Jewelry="D99AFF",Space="63E3FF",Sculptures="FFCE92"}
+	local palette={Dinosaurs="C89B54",Jewelry="E04F76",Space="63E3FF",Sculptures="FFCE92"}
 	local accent=hex(palette[hall])
 	local function detail(name,size,cf,color,mat)
 		local p=deco(room,name,size,cf,color,mat)
@@ -981,17 +1169,19 @@ local function dressGallery(room: Room, hall: string)
 			p.CanQuery=false
 		end
 	end
-	-- Pair of high friezes above display cases, visible from the entry.
-	for _,side in {"N","S"} do
-		local center,dir=wallPoint(room,side,-52,17.9)
-		local face=CFrame.lookAt(center,center+dir)
-		for _,dy in {-1.22,1.22} do
-			local line=room.kit.decor("Frieze",V(85,.19,.25),face*CF(0,dy,-.3),accent,Enum.Material.Metal)
-			line.CanQuery=false
-		end
-		for i=-4,4 do
-			local tile=room.kit.decor("FriezeSeal",V(1.2,1.2,.18),face*CF(i*9.4,0,-.35)*rot(0,0,rad(45)),accent,Enum.Material.Metal)
-			tile.CanQuery=false
+	-- Pair of high friezes above display cases, visible from the entry (Sculptures uses its own classical frieze).
+	if hall ~= "Sculptures" then
+		for _,side in {"N","S"} do
+			local center,dir=wallPoint(room,side,-52,17.9)
+			local face=CFrame.lookAt(center,center+dir)
+			for _,dy in {-1.22,1.22} do
+				local line=room.kit.decor("Frieze",V(85,.19,.25),face*CF(0,dy,-.3),accent,Enum.Material.Metal)
+				line.CanQuery=false
+			end
+			for i=-4,4 do
+				local tile=room.kit.decor("FriezeSeal",V(1.2,1.2,.18),face*CF(i*9.4,0,-.35)*rot(0,0,rad(45)),accent,Enum.Material.Metal)
+				tile.CanQuery=false
+			end
 		end
 	end
 	if hall=="Space" then
@@ -1006,21 +1196,21 @@ local function dressGallery(room: Room, hall: string)
 			detail("Sunray",V(.22,.04,5.5),CF(-50,.096,77)*rot(0,i*math.pi/8,0),GOLD,Enum.Material.Metal)
 		end
 	elseif hall=="Jewelry" then
-		-- Suspend the geode above the aisle, leaving the full floor width usable.
+		-- Suspend the royal ruby-amethyst-gold geode above the aisle, leaving full floor width usable.
 		ring(-52,77,8,8,GOLD,.09)
-		ring(-52,77,7.4,8,accent,.095)
+		ring(-52,77,7.4,8,hex("5E1629"),.095)
 		local center=room.cf(CF(-52,12.4,77))
 		for i=0,5 do
 			local axis=center*rot(0,i*math.pi/3,0)*CF(0,0,2.7)*rot(rad(23),0,0)
-			local p=room.kit.decor("Amethyst",V(2.1,5.8,2.1),axis,i%2==0 and hex("803BC5") or hex("B061EB"),Enum.Material.Glass)
+			local p=room.kit.decor("Amethyst",V(2.1,5.8,2.1),axis,i%2==0 and hex("A82043") or hex("8E3B96"),Enum.Material.Glass)
 			p.CanQuery=false
-			local tip=room.kit.decor("CrystalTip",V(1.48,1.48,2.04),axis*CF(0,2.9,0)*rot(0,0,rad(45)),accent,Enum.Material.Neon)
+			local tip=room.kit.decor("CrystalTip",V(1.48,1.48,2.04),axis*CF(0,2.9,0)*rot(0,0,rad(45)),i%2==0 and hex("FF5C8A") or GOLD,Enum.Material.Neon)
 			tip.CanQuery=false
 		end
-		local core=detail("CrystalCore",V(4.7,4.7,4.7),CF(-52,13,77)*rot(rad(35),0,rad(45)),hex("AA54EF"),Enum.Material.Neon)
+		local core=detail("CrystalCore",V(4.7,4.7,4.7),CF(-52,13,77)*rot(rad(35),0,rad(45)),hex("D43D63"),Enum.Material.Neon)
 		detail("Pendant",V(.14,5,.14),CF(-52,17.5,77),GOLD,Enum.Material.Metal)
 		local light=Instance.new("PointLight")
-		light.Color,light.Range,light.Brightness=accent,17,.84
+		light.Color,light.Range,light.Brightness=hex("FF94B2"),17,.84
 		light.Parent=core
 	elseif hall=="Dinosaurs" then
 		-- A trail of fossil footprints leads from the entrance to the skeleton.
@@ -1035,7 +1225,7 @@ local function dressGallery(room: Room, hall: string)
 		end
 	else
 		ring(-52,77,9.7,16,GOLD,.064)
-		ring(-52,77,10.5,16,hex("884635"),.064)
+		ring(-52,77,10.5,16,hex("8E4730"),.064)
 		for _,x in {-66,-38} do
 			for _,z in {63,91} do
 				for _,y in {2,16.7,17.3} do

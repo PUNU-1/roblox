@@ -2212,6 +2212,7 @@ local Config = {
 			AtmosphereDensity = 0.28,
 			AtmosphereColor = Color3.fromRGB(24, 30, 48),
 		},
+		TransitionSeconds = 1.8, -- smooth lighting, post-processing and moonlight transitions on phase change
 		AtmosphereTweenSeconds = 2, -- плавное изменение тумана (Atmosphere.Density) при смене фаз (этап 7, L2)
 		ShadowLimit = 5, -- Shadows = true только у главных ламп (4–6 шт.), у остальных false ради телефонов (L2)
 		Flicker = { -- мигание случайных ламп ночью на клиенте (этап 7, L2)
