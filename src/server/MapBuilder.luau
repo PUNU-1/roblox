@@ -59,7 +59,7 @@ local STYLES: { [string]: WallStyle } = {
 	Main = { wall = hex("9E2634"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("593420"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Corridor = { wall = hex("26586B"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("593420"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Lobby = { wall = hex("F2E5C8"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
-	Sculptures = { wall = hex("B46B50"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("B8AE98"), trim = hex("FBF8F1"), trimMaterial = Enum.Material.Marble },
+	Sculptures = { wall = hex("A85E44"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("D8CEBA"), trim = hex("FBF8F1"), trimMaterial = Enum.Material.Marble },
 	Dinosaurs = { wall = hex("225644"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = hex("A37648"), trimMaterial = Enum.Material.Wood },
 	Jewelry = { wall = hex("4C2678"), wallMaterial = Enum.Material.Fabric, wainscot = hex("331D14"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Space = { wall = hex("182452"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("101838"), trim = hex("2CE6D8"), trimMaterial = Enum.Material.Neon },
@@ -267,6 +267,64 @@ local function wallSign(point: Vector3, facing: Vector3, width: number, height: 
 	decorPart("SignFrame", Vector3.new(width + 0.3, height + 0.3, 0.1), look * CFrame.new(0, 0, -0.05), COLORS.Gold, Enum.Material.Metal)
 	local board = decorPart("Sign", Vector3.new(width, height, 0.1), look * CFrame.new(0, 0, -0.12), background or COLORS.Navy)
 	textOn(board, Enum.NormalId.Front, text, color or COLORS.Gold, 0)
+	return board
+end
+
+-- Табличка с мотивом латунного компаса (повторяет компас в полу центра) для указателей крыльев и возврата в центр.
+local function compassWallSign(point: Vector3, facing: Vector3, width: number, height: number, title: string, subtitle: string?, cardinal: string, accent: Color3?): Part
+	local look = CFrame.lookAt(point, point + facing)
+	local brass = accent or COLORS.Gold
+	decorPart("SignFrame", Vector3.new(width + 0.36, height + 0.36, 0.12), look * CFrame.new(0, 0, -0.05), brass, Enum.Material.Metal).CanQuery = false
+	decorPart("SignTrim", Vector3.new(width + 0.16, height + 0.16, 0.08), look * CFrame.new(0, 0, -0.09), hex("162238"), Enum.Material.Metal).CanQuery = false
+	local board = decorPart("Sign", Vector3.new(width, height, 0.1), look * CFrame.new(0, 0, -0.14), COLORS.Navy)
+	board.CanQuery = false
+	local gui = surfaceGui(board, Enum.NormalId.Front, 45, 0)
+	local root = guiFrame(gui, UDim2.new(), UDim2.fromScale(1, 1), COLORS.Navy, 1)
+
+	-- Круглый знак компаса слева
+	local badgeW = height * 0.78 / math.max(1, width)
+	local badge = guiFrame(root, UDim2.fromScale(0.04, 0.11), UDim2.fromScale(badgeW, 0.78), brass, 2)
+	corner(badge, UDim.new(0.5, 0))
+	local inner = guiFrame(badge, UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.8, 0.8), hex("141E33"), 3)
+	corner(inner, UDim.new(0.5, 0))
+	local diag = guiFrame(inner, UDim2.fromScale(0.28, 0.28), UDim2.fromScale(0.44, 0.44), hex("B8892A"), 4)
+	diag.Rotation = 45
+	local star = guiFrame(inner, UDim2.fromScale(0.22, 0.22), UDim2.fromScale(0.56, 0.56), brass, 5)
+	corner(star, UDim.new(0.15, 0))
+	local roseText = Instance.new("TextLabel")
+	roseText.BackgroundTransparency = 1
+	roseText.Size = UDim2.fromScale(1, 1)
+	roseText.TextScaled = true
+	roseText.Font = Enum.Font.FredokaOne
+	roseText.TextColor3 = hex("141E33")
+	roseText.Text = cardinal
+	roseText.ZIndex = 6
+	roseText.Parent = star
+
+	local textLeft = 0.07 + badgeW
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Name = "Text"
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Position = UDim2.fromScale(textLeft, if subtitle then 0.06 else 0.08)
+	titleLbl.Size = UDim2.fromScale(0.96 - textLeft, if subtitle then 0.56 else 0.84)
+	titleLbl.TextScaled = true
+	titleLbl.Font = Enum.Font.FredokaOne
+	titleLbl.TextColor3 = brass
+	titleLbl.Text = title
+	titleLbl.Parent = root
+
+	if subtitle then
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Name = "Subtitle"
+		subLbl.BackgroundTransparency = 1
+		subLbl.Position = UDim2.fromScale(textLeft, 0.62)
+		subLbl.Size = UDim2.fromScale(0.96 - textLeft, 0.3)
+		subLbl.TextScaled = true
+		subLbl.Font = Enum.Font.FredokaOne
+		subLbl.TextColor3 = hex("EFE6D2")
+		subLbl.Text = subtitle
+		subLbl.Parent = root
+	end
 	return board
 end
 
@@ -1222,47 +1280,56 @@ end
 local FRAME_INNER = hex("B8892A")
 local function buildMonaLisaStub(): { ModelLibrary.StubPart }
 	local lightWarm = hex("FFE7B8")
+	local bronzeDeep = hex("78551B")
+	local goldBright = hex("FFE07D")
 	local list: { ModelLibrary.StubPart } = {
 		stubBox("Frame", Vector3.new(4.4, 6, 0.4), CFrame.new(0, 3, -0.2), COLORS.Gold, Enum.Material.Metal),
-		-- Тёмная подложка — ЗА холстом (K1: раньше стояла перед ним и закрывала портрет)
-		stubBox("Liner", Vector3.new(3.76, 5.36, 0.04), CFrame.new(0, 3, -0.42), COLORS.VelvetDark, Enum.Material.Fabric, false),
+		-- Наружная тёмно-бронзовая тень и ступенчатый резной профиль рамы (холст и портрет без изменений)
+		stubBox("FrameShadow", Vector3.new(4.78, 6.38, 0.16), CFrame.new(0, 3, -0.14), bronzeDeep, Enum.Material.Metal, false),
+		stubBox("OuterStep", Vector3.new(4.62, 6.22, 0.22), CFrame.new(0, 3, -0.26), FRAME_INNER, Enum.Material.Metal, false),
+		-- Тёмная подложка — ЗА холстом (K1: не перекрывает портрет)
+		stubBox("Liner", Vector3.new(3.78, 5.38, 0.04), CFrame.new(0, 3, -0.42), COLORS.VelvetDark, Enum.Material.Fabric, false),
 		stubBox("Canvas", Vector3.new(3.6, 5.2, 0.06), CFrame.new(0, 3, -0.47), COLORS.Canvas),
-		stubBox("Molding", Vector3.new(0.4, 6, 0.16), CFrame.new(-2, 3, -0.47), COLORS.Gold, Enum.Material.Metal),
-		stubBox("Molding", Vector3.new(0.4, 6, 0.16), CFrame.new(2, 3, -0.47), COLORS.Gold, Enum.Material.Metal),
-		stubBox("Molding", Vector3.new(3.6, 0.4, 0.16), CFrame.new(0, 5.8, -0.47), COLORS.Gold, Enum.Material.Metal),
-		stubBox("Molding", Vector3.new(3.6, 0.4, 0.16), CFrame.new(0, 0.2, -0.47), COLORS.Gold, Enum.Material.Metal),
-		stubBox("Bead", Vector3.new(0.09, 5.32, 0.12), CFrame.new(-1.84, 3, -0.52), FRAME_INNER, Enum.Material.Metal, false),
-		stubBox("Bead", Vector3.new(0.09, 5.32, 0.12), CFrame.new(1.84, 3, -0.52), FRAME_INNER, Enum.Material.Metal, false),
-		stubBox("Bead", Vector3.new(3.64, 0.09, 0.12), CFrame.new(0, 5.64, -0.52), FRAME_INNER, Enum.Material.Metal, false),
-		stubBox("Bead", Vector3.new(3.64, 0.09, 0.12), CFrame.new(0, 0.36, -0.52), FRAME_INNER, Enum.Material.Metal, false),
-		-- Стекло — не материал Glass: за ним Roblox не рисует прозрачное, и портрет (SurfaceGui) пропадал бы (K1)
-		{ name = "Glass", size = Vector3.new(3.6, 5.2, 0.02), offset = CFrame.new(0, 3, -0.55), color = hex("E6F4FF"), material = Enum.Material.SmoothPlastic, transparency = 0.9, reflectance = 0.04, collide = false },
-		-- Скульптурный гребень сверху и латунная табличка внизу рамы
-		stubBox("Crest", Vector3.new(1.6, 0.32, 0.18), CFrame.new(0, 6.12, -0.32), COLORS.Gold, Enum.Material.Metal, false),
-		stubWedge("CrestWingL", Vector3.new(0.18, 0.32, 0.6), CFrame.new(-1.1, 6.12, -0.32) * CFrame.Angles(0, math.rad(90), 0), FRAME_INNER, Enum.Material.Metal, false),
-		stubWedge("CrestWingR", Vector3.new(0.18, 0.32, 0.6), CFrame.new(1.1, 6.12, -0.32) * CFrame.Angles(0, math.rad(-90), 0), FRAME_INNER, Enum.Material.Metal, false),
-		stubAxisCyl("CrestArch", 0.2, 0.68, CFrame.new(0, 6.24, -0.34) * CFrame.Angles(0, math.rad(90), 0), COLORS.Gold, Enum.Material.Metal, false),
-		stubBall("CrestJewel", 0.28, Vector3.new(0, 6.24, -0.45), hex("E63946"), Enum.Material.Neon),
-		stubBox("NamePlate", Vector3.new(1.8, 0.28, 0.08), CFrame.new(0, 0.2, -0.58), COLORS.Navy, Enum.Material.Metal, false),
-		-- Шарнирная латунная лампа над рамой
-		stubBox("LampMount", Vector3.new(1.3, 0.2, 0.12), CFrame.new(0, 6.06, -0.5), FRAME_INNER, Enum.Material.Metal, false),
-		stubBox("LampArm", Vector3.new(0.08, 0.08, 0.48), CFrame.lookAt(Vector3.new(-0.52, 6.22, -0.76), Vector3.new(-0.52, 6.38, -1)), COLORS.Gold, Enum.Material.Metal, false),
-		stubBox("LampArm", Vector3.new(0.08, 0.08, 0.48), CFrame.lookAt(Vector3.new(0.52, 6.22, -0.76), Vector3.new(0.52, 6.38, -1)), COLORS.Gold, Enum.Material.Metal, false),
-		stubBall("LampJoint", 0.16, Vector3.new(-0.52, 6.38, -1), FRAME_INNER, Enum.Material.Metal),
-		stubBall("LampJoint", 0.16, Vector3.new(0.52, 6.38, -1), FRAME_INNER, Enum.Material.Metal),
-		stubAxisCyl("LampHood", 1.9, 0.25, CFrame.new(0, 6.38, -1), COLORS.Gold, Enum.Material.Metal, false),
-		stubAxisCyl("LampCap", 0.08, 0.29, CFrame.new(-0.98, 6.38, -1), FRAME_INNER, Enum.Material.Metal, false),
-		stubAxisCyl("LampCap", 0.08, 0.29, CFrame.new(0.98, 6.38, -1), FRAME_INNER, Enum.Material.Metal, false),
-		stubBox("LampGlow", Vector3.new(1.6, 0.06, 0.1), CFrame.new(0, 6.26, -0.98) * CFrame.Angles(math.rad(-35), 0, 0), lightWarm, Enum.Material.Neon, false),
+		stubBox("Molding", Vector3.new(0.42, 6.08, 0.18), CFrame.new(-2.01, 3, -0.47), COLORS.Gold, Enum.Material.Metal),
+		stubBox("Molding", Vector3.new(0.42, 6.08, 0.18), CFrame.new(2.01, 3, -0.47), COLORS.Gold, Enum.Material.Metal),
+		stubBox("Molding", Vector3.new(3.64, 0.42, 0.18), CFrame.new(0, 5.81, -0.47), COLORS.Gold, Enum.Material.Metal),
+		stubBox("Molding", Vector3.new(3.64, 0.42, 0.18), CFrame.new(0, 0.19, -0.47), COLORS.Gold, Enum.Material.Metal),
+		stubBox("FluteChannelL", Vector3.new(0.16, 5.4, 0.08), CFrame.new(-2.01, 3, -0.54), bronzeDeep, Enum.Material.Metal, false),
+		stubBox("FluteChannelR", Vector3.new(0.16, 5.4, 0.08), CFrame.new(2.01, 3, -0.54), bronzeDeep, Enum.Material.Metal, false),
+		stubBox("FluteChannelT", Vector3.new(3.72, 0.16, 0.08), CFrame.new(0, 5.81, -0.54), bronzeDeep, Enum.Material.Metal, false),
+		stubBox("FluteChannelB", Vector3.new(3.72, 0.16, 0.08), CFrame.new(0, 0.19, -0.54), bronzeDeep, Enum.Material.Metal, false),
+		stubBox("Bead", Vector3.new(0.09, 5.32, 0.12), CFrame.new(-1.84, 3, -0.53), goldBright, Enum.Material.Metal, false),
+		stubBox("Bead", Vector3.new(0.09, 5.32, 0.12), CFrame.new(1.84, 3, -0.53), goldBright, Enum.Material.Metal, false),
+		stubBox("Bead", Vector3.new(3.64, 0.09, 0.12), CFrame.new(0, 5.64, -0.53), goldBright, Enum.Material.Metal, false),
+		stubBox("Bead", Vector3.new(3.64, 0.09, 0.12), CFrame.new(0, 0.36, -0.53), goldBright, Enum.Material.Metal, false),
+		-- Стекло — не Glass, чтобы SurfaceGui портрет оставался видимым
+		{ name = "Glass", size = Vector3.new(3.6, 5.2, 0.02), offset = CFrame.new(0, 3, -0.56), color = hex("E6F4FF"), material = Enum.Material.SmoothPlastic, transparency = 0.92, reflectance = 0.04, collide = false },
+		-- Скульптурный ренессансный гребень сверху и латунная табличка внизу рамы
+		stubBox("Crest", Vector3.new(1.75, 0.34, 0.2), CFrame.new(0, 6.18, -0.34), COLORS.Gold, Enum.Material.Metal, false),
+		stubWedge("CrestWingL", Vector3.new(0.2, 0.34, 0.65), CFrame.new(-1.18, 6.18, -0.34) * CFrame.Angles(0, math.rad(90), 0), FRAME_INNER, Enum.Material.Metal, false),
+		stubWedge("CrestWingR", Vector3.new(0.2, 0.34, 0.65), CFrame.new(1.18, 6.18, -0.34) * CFrame.Angles(0, math.rad(-90), 0), FRAME_INNER, Enum.Material.Metal, false),
+		stubAxisCyl("CrestArch", 0.22, 0.78, CFrame.new(0, 6.32, -0.36) * CFrame.Angles(0, math.rad(90), 0), goldBright, Enum.Material.Metal, false),
+		stubBall("CrestJewel", 0.26, Vector3.new(0, 6.32, -0.49), hex("C8283B"), Enum.Material.Neon),
+		stubBox("NamePlate", Vector3.new(1.9, 0.3, 0.08), CFrame.new(0, 0.19, -0.6), COLORS.Navy, Enum.Material.Metal, false),
+		-- Шарнирная латунная музейная подсветка над рамой
+		stubBox("LampMount", Vector3.new(1.5, 0.22, 0.12), CFrame.new(0, 6.1, -0.52), FRAME_INNER, Enum.Material.Metal, false),
+		stubBox("LampArm", Vector3.new(0.08, 0.08, 0.56), CFrame.lookAt(Vector3.new(-0.56, 6.26, -0.8), Vector3.new(-0.56, 6.44, -1.08)), COLORS.Gold, Enum.Material.Metal, false),
+		stubBox("LampArm", Vector3.new(0.08, 0.08, 0.56), CFrame.lookAt(Vector3.new(0.56, 6.26, -0.8), Vector3.new(0.56, 6.44, -1.08)), COLORS.Gold, Enum.Material.Metal, false),
+		stubBall("LampJoint", 0.16, Vector3.new(-0.56, 6.44, -1.08), FRAME_INNER, Enum.Material.Metal),
+		stubBall("LampJoint", 0.16, Vector3.new(0.56, 6.44, -1.08), FRAME_INNER, Enum.Material.Metal),
+		stubAxisCyl("LampHood", 2.2, 0.27, CFrame.new(0, 6.44, -1.08), COLORS.Gold, Enum.Material.Metal, false),
+		stubAxisCyl("LampCap", 0.09, 0.31, CFrame.new(-1.14, 6.44, -1.08), FRAME_INNER, Enum.Material.Metal, false),
+		stubAxisCyl("LampCap", 0.09, 0.31, CFrame.new(1.14, 6.44, -1.08), FRAME_INNER, Enum.Material.Metal, false),
+		stubBox("LampGlow", Vector3.new(1.85, 0.06, 0.12), CFrame.new(0, 6.32, -1.06) * CFrame.Angles(math.rad(-35), 0, 0), lightWarm, Enum.Material.Neon, false),
 	}
-	for _, x in { -2, 2 } do
-		for _, y in { 0.2, 5.8 } do
-			table.insert(list, stubAxisCyl("Rosette", 0.1, 0.38, CFrame.new(x, y, -0.56) * CFrame.Angles(0, math.rad(90), 0), COLORS.Gold, Enum.Material.Metal, false))
-			table.insert(list, stubBall("RosetteGem", 0.16, Vector3.new(x, y, -0.62), FRAME_INNER, Enum.Material.Metal))
+	for _, x in { -2.01, 2.01 } do
+		for _, y in { 0.19, 5.81 } do
+			table.insert(list, stubAxisCyl("Rosette", 0.11, 0.42, CFrame.new(x, y, -0.58) * CFrame.Angles(0, math.rad(90), 0), goldBright, Enum.Material.Metal, false))
+			table.insert(list, stubBall("RosetteGem", 0.17, Vector3.new(x, y, -0.64), FRAME_INNER, Enum.Material.Metal))
 		end
 	end
-	for _, x in { -2.02, 2.02 } do
-		table.insert(list, stubBox("SideCarving", Vector3.new(0.14, 1.1, 0.12), CFrame.new(x, 3, -0.55), FRAME_INNER, Enum.Material.Metal, false))
+	for _, x in { -2.03, 2.03 } do
+		table.insert(list, stubBox("SideCarving", Vector3.new(0.15, 1.35, 0.12), CFrame.new(x, 3, -0.57), goldBright, Enum.Material.Metal, false))
 	end
 	return list
 end
@@ -1398,51 +1465,189 @@ end
 
 ---------------------------------------------------------------- центр
 
--- The brass ribs are purely architectural. The original skylight stays intact.
-local function buildRotunda(edge: number)
+-- Архитектура ротонды и светового фонаря (стеклянный потолок Skylight остаётся нетронутым).
+local function buildRotunda()
 	local V, CF, rot = Vector3.new, CFrame.new, CFrame.Angles
-	local brass, velvet = hex("E5AF51"),hex("801835")
-	local function piece(name, size, cf, color, mat)
-		local p=decorPart(name,size,cf,color,mat)
-		p.CanQuery=false
+	local brass = hex("E5AF51")
+	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?)
+		local p = decorPart(name, size, cf, color, mat)
+		p.CanQuery = false
 		return p
 	end
-	local function disc(y,d,color,mat)
-		piece("Aubusson",V(.04,d,d),CF(0,y,0)*rot(0,0,math.pi/2),color,mat).Shape=Enum.PartType.Cylinder
-	end
-	disc(.061,33,brass,Enum.Material.Metal)
-	disc(.078,32.4,velvet,Enum.Material.Fabric)
-	disc(.092,29.5,brass,Enum.Material.Fabric)
-	disc(.105,29.1,hex("9F2344"),Enum.Material.Fabric)
-	for i=0,23 do
-		local a=i*math.pi/12
-		local radial=rot(0,a,0)
-		piece("Rosette",V(.58,.04,.58),radial*CF(0,.135,15.42)*rot(0,math.pi/4,0),brass,Enum.Material.Fabric)
-		local rim=radial*CF(0,20.4,10.4)
-		piece("Corona",V(2.8,.48,.29),rim,brass,Enum.Material.Metal)
-		piece("Opal",V(.47,i%2==0 and 1.8 or 1,.47),rim*CF(0,-.76,0),hex("FFD699"),Enum.Material.Neon).Shape=Enum.PartType.Ball
-		if i%4==0 then
-			piece("Suspension",V(.09,5.7,.09),rim*CF(0,2.85,0),brass,Enum.Material.Metal)
-		end
-	end
-	-- A fan of ribs above the existing square glass, with a clear central oculus.
-	for i=0,11 do
-		local radial=rot(0,i*math.pi/6,0)
+	-- Рёбра купола и верхнее кольцо над стеклянным потолком (y = 27.3..35.24)
+	for i = 0, 11 do
+		local radial = rot(0, i * math.pi / 6, 0)
 		local function point(a)
-			return radial*V(0,27.3+8*math.sin(a),22*math.cos(a))
+			return radial * V(0, 27.3 + 8 * math.sin(a), 22 * math.cos(a))
 		end
-		for j=0,2 do
-			local a,b=point(j*.48),point((j+1)*.48)
-			piece("DomeRib",V(.3,.3,(a-b).Magnitude+.15),CFrame.lookAt((a+b)/2,b),brass,Enum.Material.Metal)
+		for j = 0, 2 do
+			local a, b = point(j * 0.48), point((j + 1) * 0.48)
+			piece("DomeRib", V(0.3, 0.3, (a - b).Magnitude + 0.15), CFrame.lookAt((a + b) / 2, b), brass, Enum.Material.Metal)
 		end
-		piece("Oculus",V(1.56,.27,.27),radial*CF(0,35.24,2.83),brass,Enum.Material.Metal)
+		piece("Oculus", V(1.56, 0.27, 0.27), radial * CF(0, 35.24, 2.83), brass, Enum.Material.Metal)
 	end
-	for _,s in {-1,1} do
-		for _,x in {19,26,33} do
-			local base=CF(x*s,9,edge+.52)
-			piece("Valance",V(4,6,.15),base,velvet,Enum.Material.Fabric)
-			piece("ValanceFringe",V(4,.22,.18),base*CF(0,-2.8,0),brass,Enum.Material.Metal)
-			piece("Seal",V(1.4,1.4,.2),base*CF(0,0,.1)*rot(0,0,math.pi/4),brass,Enum.Material.Metal)
+end
+
+-- Светлый мраморный пол центра с тонкой тёмной каймой и латунным компасом (вместо шахматки и большого красного ковра).
+local function buildCenterFloorInlay()
+	local brassDark = hex("C9922A")
+	local brassBright = hex("F5C542")
+	local darkMarble = COLORS.MarbleDark
+	local lightMarble = COLORS.WhiteMarble
+	local function inlay(name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?)
+		local p = decorPart(name, size, cf, color, mat)
+		p.CanQuery = false
+		return p
+	end
+	local function ringStrips(prefix: string, inset: number, bandW: number, y: number, h: number, color: Color3, mat: Enum.Material)
+		local inner = 60 - inset - bandW
+		local outer = 60 - inset
+		local mid = (inner + outer) / 2
+		inlay(prefix, Vector3.new(outer * 2, h, bandW), CFrame.new(0, y, -mid), color, mat)
+		inlay(prefix, Vector3.new(outer * 2, h, bandW), CFrame.new(0, y, mid), color, mat)
+		inlay(prefix, Vector3.new(bandW, h, inner * 2), CFrame.new(-mid, y, 0), color, mat)
+		inlay(prefix, Vector3.new(bandW, h, inner * 2), CFrame.new(mid, y, 0), color, mat)
+	end
+	-- Тонкая тёмная мраморная кайма и золотой кант по периметру
+	ringStrips("FloorBorder", 2.8, 0.9, 0.02, 0.04, darkMarble, Enum.Material.Marble)
+	ringStrips("FloorBorderTrim", 4.1, 0.22, 0.026, 0.036, brassBright, Enum.Material.Metal)
+
+	-- Латунный компас в открытой мраморной площади перед Моной Лизой (0, 0, 16)
+	local cx, cz = 0, 16
+	local function disc(name: string, y: number, diam: number, color: Color3, mat: Enum.Material)
+		local p = inlay(name, Vector3.new(0.025, diam, diam), CFrame.new(cx, y, cz) * CFrame.Angles(0, 0, math.pi / 2), color, mat)
+		p.Shape = Enum.PartType.Cylinder
+	end
+	disc("CompassRimDark", 0.016, 11.4, darkMarble, Enum.Material.Marble)
+	disc("CompassRimBrass", 0.022, 10.6, brassBright, Enum.Material.Metal)
+	disc("CompassField", 0.028, 9.8, lightMarble, Enum.Material.Marble)
+	disc("CompassInnerBrass", 0.034, 5.2, brassDark, Enum.Material.Metal)
+	disc("CompassInnerDark", 0.038, 4.7, darkMarble, Enum.Material.Marble)
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		inlay("CompassCardinal", Vector3.new(0.68, 0.03, 9.2), CFrame.new(cx, 0.044, cz) * CFrame.Angles(0, a, 0), brassBright, Enum.Material.Metal)
+		inlay("CompassSubPoint", Vector3.new(0.42, 0.028, 6.2), CFrame.new(cx, 0.04, cz) * CFrame.Angles(0, a + math.pi / 4, 0), darkMarble, Enum.Material.Marble)
+	end
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local markPos = CFrame.new(cx, 0.046, cz) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -5.08)
+		inlay("CompassDegree", Vector3.new(0.24, 0.026, 0.45), markPos, brassDark, Enum.Material.Metal)
+	end
+	disc("CompassCenterBoss", 0.054, 1.8, brassBright, Enum.Material.Metal)
+end
+
+-- Ступенчатый потолок вокруг Skylight и одна большая центральная люстра над залом.
+local function buildSteppedCenterCeilingAndChandelier(ceilingY: number)
+	local sMax = 24
+	local steps = {
+		{ outer = 59.5, inner = 30, y = ceilingY - 1.55, h = 0.85, trim = 30.15 },
+		{ outer = 30.2, inner = 26.8, y = ceilingY - 0.9, h = 0.7, trim = 26.95 },
+		{ outer = 27, inner = sMax, y = ceilingY - 0.35, h = 0.45, trim = 24.15 },
+	}
+	for idx, st in steps do
+		local spanNS = st.outer * 2
+		local bandN = st.outer - st.inner
+		local midN = (st.inner + st.outer) / 2
+		local spanEW = st.inner * 2
+		for _, sz in { -1, 1 } do
+			decorPart("CofferStep" .. idx, Vector3.new(spanNS, st.h, bandN), CFrame.new(0, st.y, sz * midN), COLORS.Ceiling).CanQuery = false
+		end
+		for _, sx in { -1, 1 } do
+			decorPart("CofferStep" .. idx, Vector3.new(bandN, st.h, spanEW), CFrame.new(sx * midN, st.y, 0), COLORS.Ceiling).CanQuery = false
+		end
+		local trimY = st.y - st.h / 2 + 0.06
+		local tLen = st.trim * 2
+		for _, sz in { -1, 1 } do
+			decorPart("CofferTrim" .. idx, Vector3.new(tLen, 0.14, 0.24), CFrame.new(0, trimY, sz * st.trim), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		end
+		for _, sx in { -1, 1 } do
+			decorPart("CofferTrim" .. idx, Vector3.new(0.24, 0.14, tLen - 0.4), CFrame.new(sx * st.trim, trimY, 0), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		end
+	end
+
+	-- Одна большая многоярусная центральная люстра (горит днём)
+	local settings = Config.Lighting.Chandelier
+	local hangY = 17.6
+	local rodTop = ceilingY + 0.7
+	local brassDark = hex("C9922A")
+	decorPart("ChandelierChain", Vector3.new(0.32, rodTop - hangY + 1.2, 0.32), CFrame.new(0, (rodTop + hangY - 1.2) / 2, 0), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	local crown = decorPart("ChandelierCrown", Vector3.new(0.38, 3.6, 3.6), CFrame.new(0, hangY + 3.2, 0) * CFrame.Angles(0, 0, math.rad(90)), COLORS.Gold, Enum.Material.Metal)
+	crown.Shape = Enum.PartType.Cylinder
+	crown.CanQuery = false
+
+	-- Верхний ярус (6 свечей) и нижний широкий ярус (12 свечей)
+	local upperRing = decorPart("ChandelierUpper", Vector3.new(0.4, 7.2, 7.2), CFrame.new(0, hangY + 1.4, 0) * CFrame.Angles(0, 0, math.rad(90)), brassDark, Enum.Material.Metal)
+	upperRing.Shape = Enum.PartType.Cylinder
+	upperRing.CanQuery = false
+	local mainRing = decorPart("Chandelier", Vector3.new(0.55, 11.4, 11.4), CFrame.new(0, hangY, 0) * CFrame.Angles(0, 0, math.rad(90)), COLORS.Gold, Enum.Material.Metal)
+	mainRing.Shape = Enum.PartType.Cylinder
+	mainRing.CanQuery = false
+
+	local core = decorPart("ChandelierCore", Vector3.new(1.8, 1.8, 1.8), CFrame.new(0, hangY - 0.7, 0), COLORS.Gold, Enum.Material.Metal)
+	core.Shape = Enum.PartType.Ball
+	core.CanQuery = false
+	local light = Instance.new("PointLight")
+	light.Range = 64
+	light.Brightness = 1.6
+	light.Color = settings.Color
+	light.Shadows = true
+	light:SetAttribute(DAY_LIGHT, true)
+	light.Parent = core
+
+	local finial = decorPart("ChandelierDrop", Vector3.new(0.95, 0.95, 0.95), CFrame.new(0, hangY - 2.0, 0), hex("DFF6FF"), Enum.Material.Glass)
+	finial.Shape = Enum.PartType.Ball
+	finial.Transparency = 0.3
+	finial.CanQuery = false
+
+	for i = 1, 6 do
+		local angle = i * math.pi / 3
+		local rx, rz = math.cos(angle) * 3.6, math.sin(angle) * 3.6
+		local armFrom = Vector3.new(math.cos(angle) * 0.6, hangY + 0.9, math.sin(angle) * 0.6)
+		local armTo = Vector3.new(rx, hangY + 1.45, rz)
+		decorPart("ChandelierArm", Vector3.new(0.16, 0.16, (armTo - armFrom).Magnitude), CFrame.lookAt((armFrom + armTo) / 2, armTo), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		local bulb = decorPart("Bulb", Vector3.new(0.65, 0.65, 0.65), CFrame.new(rx, hangY + 1.95, rz), settings.Color, Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+		bulb:SetAttribute(DAY_LIGHT, true)
+		bulb.CanQuery = false
+	end
+
+	for i = 1, 12 do
+		local angle = i * math.pi / 6
+		local rx, rz = math.cos(angle) * 5.7, math.sin(angle) * 5.7
+		local armFrom = Vector3.new(math.cos(angle) * 0.85, hangY - 0.6, math.sin(angle) * 0.85)
+		local armTo = Vector3.new(rx, hangY + 0.15, rz)
+		decorPart("ChandelierArm", Vector3.new(0.2, 0.2, (armTo - armFrom).Magnitude), CFrame.lookAt((armFrom + armTo) / 2, armTo), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		local cup = decorPart("CandleCup", Vector3.new(0.22, 0.62, 0.62), CFrame.new(rx, hangY + 0.28, rz) * CFrame.Angles(0, 0, math.rad(90)), brassDark, Enum.Material.Metal)
+		cup.Shape = Enum.PartType.Cylinder
+		cup.CanQuery = false
+		local bulb = decorPart("Bulb", Vector3.new(0.75, 0.75, 0.75), CFrame.new(rx, hangY + 0.68, rz), settings.Color, Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+		bulb:SetAttribute(DAY_LIGHT, true)
+		bulb.CanQuery = false
+		if i % 2 == 0 then
+			local crystal = decorPart("Crystal", Vector3.new(0.26, 0.55, 0.26), CFrame.new(rx * 0.96, hangY - 0.55, rz * 0.96) * CFrame.Angles(0, angle, math.rad(45)), hex("DFF6FF"), Enum.Material.Glass)
+			crystal.Transparency = 0.3
+			crystal.CanQuery = false
+		end
+	end
+
+	-- 4 угловых потолочных подсветки без теней для ровного дневного света в углах большого зала
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local disc = decorPart("CeilingSpot", Vector3.new(0.24, 3.2, 3.2), CFrame.new(sx * 38, ceilingY - 1.98, sz * 38) * CFrame.Angles(0, 0, math.rad(90)), settings.Color, Enum.Material.Neon)
+			disc.Shape = Enum.PartType.Cylinder
+			disc:SetAttribute(DAY_LIGHT, true)
+			disc.CanQuery = false
+			local rim = decorPart("CeilingSpotRim", Vector3.new(0.2, 3.8, 3.8), CFrame.new(sx * 38, ceilingY - 1.92, sz * 38) * CFrame.Angles(0, 0, math.rad(90)), COLORS.Gold, Enum.Material.Metal)
+			rim.Shape = Enum.PartType.Cylinder
+			rim.CanQuery = false
+			local fill = Instance.new("PointLight")
+			fill.Range = 46
+			fill.Brightness = 0.9
+			fill.Color = settings.Color
+			fill.Shadows = false
+			fill:SetAttribute(DAY_LIGHT, true)
+			fill.Parent = disc
 		end
 	end
 end
@@ -1454,7 +1659,7 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		rect = CENTER,
 		height = CENTER_H,
 		style = main,
-		floorColor = COLORS.Marble,
+		floorColor = COLORS.WhiteMarble,
 		floorMaterial = Enum.Material.Marble,
 		hall = GameState.Hall.Main,
 		skylight = SKYLIGHT,
@@ -1462,7 +1667,7 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		lampSpacing = 22,
 		area = "CENTER HALL",
 	}, "Center")
-	checkerTiles(CENTER, 12, hex("D6C5A9"))
+	buildCenterFloorInlay()
 
 	-- Стена в самом центре из тёмно-красного бархата, на ней Мона Лиза (лицом на юг)
 	local displayWall = solidPart("DisplayWall", Vector3.new(24, 12, 2), CFrame.new(0, 6, 0), COLORS.Velvet, Enum.Material.Fabric)
@@ -1472,7 +1677,11 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 	for _, x in { -12.15, 12.15 } do
 		decorPart("DisplayWallEdge", Vector3.new(0.4, 12, 2.4), CFrame.new(x, 6, 0), COLORS.Gold, Enum.Material.Metal)
 	end
-	decorPart("MonaLisaBackdrop", Vector3.new(7.6, 8.6, 0.15), CFrame.new(0, 7, 1.08), COLORS.VelvetDark, Enum.Material.Fabric)
+	decorPart("MonaLisaBackdrop", Vector3.new(8.2, 9.2, 0.16), CFrame.new(0, 7, 1.08), COLORS.VelvetDark, Enum.Material.Fabric).CanQuery = false
+	for _, sx in { -1, 1 } do
+		decorPart("MonaLisaNicheTrim", Vector3.new(0.24, 9.4, 0.24), CFrame.new(sx * 4.2, 7, 1.1), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	end
+	decorPart("MonaLisaNicheTop", Vector3.new(8.64, 0.28, 0.28), CFrame.new(0, 11.7, 1.12), COLORS.Gold, Enum.Material.Metal).CanQuery = false
 	local plaque = decorPart("MonaLisaPlaque", Vector3.new(2.8, 0.8, 0.1), CFrame.lookAt(Vector3.new(0, 3.1, 1.2), Vector3.new(0, 3.1, 2)), COLORS.Gold, Enum.Material.Metal)
 	textOn(plaque, Enum.NormalId.Front, "MONA LISA\nLeonardo da Vinci", hex("2A1A12"), 1)
 	-- Картина на обратной стороне стены
@@ -1582,10 +1791,9 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 	-- Слева от картины — банкетка лицом к ней (справа, зеркально, — касса SHOP, Config.Shop.CounterPosition)
 	local benchAt = Vector3.new(-12, 0, 9)
 	placeModel(MapSchema.Models.Bench, CFrame.lookAt(benchAt, benchAt - Vector3.new(0, 0, 1)), BENCH_STUB)
-	-- Ковровые дорожки крестом от 4 дверей к Моне Лизе (этап 8, блок N): юг — к ограждению, север — к обороту
-	-- стены с картиной, запад и восток — к колоннам по бокам стены
+	-- Ковровые дорожки крестом от 4 дверей к Моне Лизе (южная дорожка не перекрывает компас на z = 16)
 	local carpets = {
-		{ axis = "Z", from = 8.6, to = CENTER.maxZ },
+		{ axis = "Z", from = 22.4, to = CENTER.maxZ },
 		{ axis = "Z", from = CENTER.minZ, to = -2.2 },
 		{ axis = "X", from = 16.4, to = CENTER.maxX },
 		{ axis = "X", from = CENTER.minX, to = -16.4 },
@@ -1633,13 +1841,9 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 			decorPart("WindowBar", Vector3.new(4.5, 0.2, 0.18), look * CFrame.new(0, -1.4, -0.76), COLORS.WhiteMarble, Enum.Material.Marble)
 		end
 	end
-	-- Люстры симметрично: по одной над каждой парой перегородок и над северной и южной дорожками.
-	-- Тени (Shadows = true) только у 4 угловых люстр + подсветки Моны Лизы (итого 5 ламп, L2).
-	for index, spot in { { -34, 31 }, { 34, 31 }, { -34, -31 }, { 34, -31 }, { 0, 40 }, { 0, -40 } } do
-		chandelier(spot[1], spot[2], CENTER_H, 7, index <= 4)
-	end
-	-- Края центра (этап 5, блок E): витрины, статуи, скамейки, кадки, лампы, баннеры, большие картины
-	buildRotunda(edge)
+	-- Ступенчатый потолок и одна центральная люстра
+	buildSteppedCenterCeilingAndChandelier(CENTER_H)
+	buildRotunda()
 	MapDecor.centerEdges(makeKit(), CENTER)
 end
 
@@ -1673,8 +1877,15 @@ local function buildWing(k: number, doorsFolder: Folder)
 		local spot=at(s*(halfWidth-2.3),0,reach-5)
 		if k~=0 or s<0 then plant(spot.X,spot.Z) end
 	end
-	wallSign(at(0,12.6,60),dir(0,-1),8,1.4,string.upper(side).." EXIT", COLORS.Gold)
-	wallSign(at(0,12,split+1),dir(0,1),10,1.5,"GRAND ATRIUM",COLORS.Gold)
+	local WING_SIGN_INFO: { [number]: { title: string, sub: string, card: string } } = {
+		[0] = { title = "SOUTH WING", sub = "ENTRANCE • STAFF", card = "S" },
+		[1] = { title = "WEST WING", sub = "SCULPTURES • DINOSAURS", card = "W" },
+		[2] = { title = "NORTH WING", sub = "LOUNGE • ARCHIVE", card = "N" },
+		[3] = { title = "EAST WING", sub = "JEWELRY • SPACE", card = "E" },
+	}
+	local info = WING_SIGN_INFO[k]
+	compassWallSign(at(0, 12.6, 60), dir(0, -1), 10.5, 2.0, info.title, info.sub, info.card)
+	compassWallSign(at(0, 12, split + 1), dir(0, 1), 10.5, 1.9, "CENTER HALL", "MAIN GALLERY • MONA LISA", "C")
 	-- Дверь входа: две стеклянные створки, разъезжаются в стену, когда рядом кто-то есть (DoorService)
 	local door = Instance.new("Model")
 	door.Name = side .. "Door"

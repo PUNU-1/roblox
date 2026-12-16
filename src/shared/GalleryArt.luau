@@ -35,20 +35,20 @@ local function sculpt()
 		local function carve(name,x,y,z,w,h,d,c,a)
 			put(name,base*F(x*k,y*k,z*k)*R(0,0,a or 0),V(w*k,h*k,d*k),c,"oval")
 		end
-		carve("Face",0,0,0,.92,1.13,.91,ivory)
+		carve("Face",0,0,0,.92,1.15,.92,ivory)
 		carve("Jaw",0,-.26,-.11,.72,.62,.68,ivory)
-		carve("Chin",0,-.45,-.28,.4,.22,.32,ivory)
-		carve("Bridge",0,-.055,-.45,.132,.36,.19,ivory)
-		carve("Lip",0,-.295,-.448,.25,.045,.048,shadow)
-		carve("Hair",0,.31,.08,1.03,.73,1.01,edge)
+		carve("Chin",0,-.46,-.28,.38,.22,.32,ivory)
+		carve("Bridge",0,-.04,-.46,.13,.38,.2,ivory)
+		carve("Lip",0,-.295,-.45,.24,.048,.05,shadow)
+		carve("Hair",0,.32,.08,1.04,.74,1.02,edge)
 		for _,s in {-1,1} do
 			carve("Ear",s*.45,-.04,.01,.16,.29,.15,edge)
-			carve("Brow",s*.186,.098,-.411,.32,.082,.095,edge,s*.15)
-			carve("Lid",s*.179,.005,-.421,.177,.048,.043,shadow,s*.13)
+			carve("Brow",s*.186,.105,-.415,.32,.085,.095,edge,s*.15)
+			carve("Lid",s*.179,.005,-.424,.175,.048,.043,shadow,s*.13)
 			for j=0,4 do
 				local a=j*.49+.19
 				carve("Curl",s*.42*math.sin(a),.35-.15*math.sin(a),-.405*math.cos(a),.24,.26,.224,edge,s*.3)
-				carve("Laurel",s*.492*math.sin(a),.49-.19*math.sin(a),-.479*math.cos(a),.145,.29,.105,gold,-s*.68)
+				carve("Laurel",s*.495*math.sin(a),.49-.19*math.sin(a),-.48*math.cos(a),.145,.29,.105,gold,-s*.68)
 			end
 		end
 	end
@@ -57,114 +57,163 @@ end
 
 function Art.bust()
 	local list,_,oval,tier,arc,base,face=sculpt()
-	base(1.8,1.3)
-	tier(.41,.14,1.16,brass)
-	tier(.58,.25,.82,edge)
-	tier(.74,.1,1.16,gold)
-	oval("Mantle",0,1.15,0,2.22,.88,1.12,edge)
-	oval("Neck",0,1.62,0,.71,.94,.68,ivory)
+	base(1.86,1.34)
+	tier(.42,.15,1.18,brass)
+	tier(.60,.26,.82,edge)
+	tier(.76,.11,1.18,gold)
+	oval("Mantle",0,1.18,0,2.28,.92,1.14,edge)
+	oval("Clavicle",0,1.45,-.12,1.56,.46,.76,ivory)
+	oval("Neck",0,1.66,0,.68,.92,.66,ivory)
 	for i=0,3 do
-		arc("Toga",V(-.94+.11*i,1.17+.095*i,-.25),V(.58, .82+.13*i,-.42),.18,if i%2==0 then ivory else edge)
+		arc("Toga",V(-.96+.11*i,1.18+.095*i,-.25),V(.6,.84+.13*i,-.43),.19,if i%2==0 then ivory else edge)
 	end
-	oval("Fibula",.65,1.23,-.42,.39,.39,.16,gold)
-	oval("Jade",.65,1.23,-.5,.24,.24,.12,green)
-	face(F(0,2.22,-.02)*R(.03,-.22,0),1.21)
+	oval("Fibula",.66,1.25,-.43,.39,.39,.16,gold)
+	oval("Jade",.66,1.25,-.51,.23,.23,.12,green)
+	face(F(0,2.25,-.02)*R(.03,-.2,0),1.22)
 	return list
 end
 
 function Art.victory()
 	local list,put,oval,tier,arc,_,face=sculpt()
-	tier(.08,.16,1.64,ink)
-	tier(.19,.065,1.55,gold)
-	tier(.295,.15,1.41,edge)
+	tier(.08,.16,1.72,ink)
+	tier(.195,.07,1.62,gold)
+	tier(.30,.15,1.46,edge)
 	for _,s in {-1,1} do
 		oval("Sandal",s*.215,.44,-.17,.32,.18,.56,brass)
-		for j=0,4 do
-			local x=.44+j*.171
-			local y=2.91-j*.212
-			arc("Wing",V(s*.27,1.72,.24),V(s*(x+.29),y+.31,.38),.245,if j%2==0 then edge else ivory)
-			arc("GiltFeather",V(s*.42,2.03,.13),V(s*(x+.22),y+.21,.265),.073,gold)
+		for j=0,5 do
+			local x=.46+j*.185
+			local y=3.05-j*.215
+			arc("Wing",V(s*.26,1.78,.24),V(s*(x+.34),y+.34,.42),.24,if j%2==0 then edge else ivory)
+			arc("GiltFeather",V(s*.4,2.08,.14),V(s*(x+.24),y+.22,.28),.07,gold)
 		end
 	end
-	oval("Robe",0,1.2,0,1.03,1.87,.81,ivory)
+	oval("Robe",0,1.22,0,1.06,1.9,0.82,ivory)
 	for i=0,11 do
 		local a=i*pi/6
-		arc("Pleat",V(.54*math.sin(a),.52,.44*math.cos(a)),V(.3*math.sin(a),1.84,.25*math.cos(a)),.19,if i%2==0 then ivory else edge)
+		arc("Pleat",V(.54*math.sin(a),.54,.44*math.cos(a)),V(.3*math.sin(a),1.88,.25*math.cos(a)),.185,if i%2==0 then ivory else edge)
 	end
-	oval("Tunic",0,2.06,-.015,.94,.92,.61,ivory)
-	oval("Sash",0,1.83,0,.93,.16,.74,gold)
-	arc("Drape",V(-.33,2.4,-.15),V(.35,1.89,-.24),.2,edge)
-	oval("Neck",0,2.48,0,.31,.46,.33,edge)
-	face(F(0,2.85,0)*R(.12,.22,0),.64)
-	arc("Sleeve",V(-.37,2.29,0),V(-.63,1.91,-.07),.34,edge)
-	arc("Arm",V(-.63,1.94,-.07),V(-.42,1.8,-.45),.21,ivory)
-	oval("Hand",-.4,1.81,-.47,.23,.25,.18,ivory)
-	arc("Sleeve",V(.34,2.35,-.03),V(.69,2.14,-.19),.32,edge)
-	arc("Arm",V(.68,2.12,-.19),V(.82,2.49,-.48),.204,ivory)
-	oval("Palm",.82,2.5,-.48,.3,.14,.25,ivory)
-	oval("Sun",.82,2.76,-.48,.43,.43,.43,gold)
-	put("Star",F(.82,2.76,-.68)*R(0,0,pi/4),V(.16,.16,.06),green)
+	oval("Tunic",0,2.08,-.015,.94,.92,.61,ivory)
+	oval("Sash",0,1.85,0,.94,.16,.74,gold)
+	arc("Drape",V(-.33,2.42,-.15),V(.35,1.9,-.24),.2,edge)
+	oval("Neck",0,2.5,0,.31,.46,.33,edge)
+	face(F(0,2.87,0)*R(.12,.2,0),.64)
+	arc("Sleeve",V(-.37,2.31,0),V(-.63,1.93,-.07),.33,edge)
+	arc("Arm",V(-.63,1.96,-.07),V(-.42,1.82,-.45),.21,ivory)
+	oval("Hand",-.4,1.83,-.47,.23,.25,.18,ivory)
+	arc("Sleeve",V(.34,2.37,-.03),V(.69,2.16,-.19),.32,edge)
+	arc("Arm",V(.68,2.14,-.19),V(.83,2.52,-.48),.2,ivory)
+	oval("Palm",.83,2.53,-.48,.3,.14,.25,ivory)
+	oval("Sun",.83,2.78,-.48,.43,.43,.43,gold)
+	put("Star",F(.83,2.78,-.68)*R(0,0,pi/4),V(.16,.16,.06),green)
 	return list
 end
 
 function Art.lion()
 	local list,_,oval,_,arc,base=sculpt()
-	base(2.18,2.38)
-	oval("Body",0,1.05,.36,1.48,1.46,1.47,edge)
-	oval("Chest",0,1.42,-.12,1.29,1.68,1.11,ivory)
+	base(2.26,2.46)
+	oval("Body",0,1.05,.36,1.48,1.46,1.52,edge)
+	oval("Chest",0,1.45,-.14,1.32,1.72,1.14,ivory)
 	for _,s in {-1,1} do
-		oval("Haunch",.55*s,.87,.46,.75,1.07,1.09,edge)
-		oval("Foreleg",.416*s,.99,-.46,.432,1.28,.49,ivory,-s*.085)
-		oval("Paw",s*.46,.52,-.695,.56,.36,.71,edge)
-		for t=-1,1 do oval("Toe",s*.46+t*.157,.48,-.954,.18,.23,.26,ivory) end
+		oval("Haunch",.56*s,.88,.48,.76,1.08,1.12,edge)
+		oval("Foreleg",.42*s,.99,-.46,.43,1.28,.5,ivory,-s*.085)
+		oval("Paw",s*.46,.52,-.72,.58,.36,.74,edge)
+		for t=-1,1 do oval("Toe",s*.46+t*.157,.48,-.98,.18,.23,.26,ivory) end
 	end
-	for i=0,13 do
-		local a=i*pi/7
-		oval("Mane",.61*math.sin(a),2.05+.61*math.cos(a),-.38,.425,.71,.66,if i%2==0 then brass else gold,-a)
+	for i=0,15 do
+		local a=i*pi/8
+		oval("Mane",.63*math.sin(a),2.07+.63*math.cos(a),-.38,.44,.72,.68,if i%2==0 then brass else gold,-a)
 	end
-	oval("Face",0,2.09,-.656,1.21,1.28,1.03,ivory)
-	oval("Chin",0,1.72,-1.04,.6,.39,.45,edge)
+	oval("Face",0,2.11,-.66,1.22,1.28,1.04,ivory)
+	oval("Chin",0,1.74,-1.05,.6,.39,.46,edge)
 	for _,s in {-1,1} do
-		oval("Ear",s*.51,2.62,-.56,.34,.41,.25,edge,s*.25)
-		oval("Eye",s*.243,2.17,-1.128,.124,.106,.095,green)
-		oval("Brow",s*.29,2.29,-1.078,.429,.136,.162,edge,s*.33)
-		oval("Muzzle",s*.167,1.92,-1.114,.43,.359,.39,ivory)
+		oval("Ear",s*.52,2.64,-.56,.34,.42,.25,edge,s*.25)
+		oval("Eye",s*.245,2.19,-1.135,.124,.106,.095,green)
+		oval("Brow",s*.29,2.31,-1.085,.43,.14,.16,edge,s*.33)
+		oval("Muzzle",s*.168,1.94,-1.12,.44,.36,.4,ivory)
 	end
-	oval("Nose",0,2.013,-1.28,.279,.169,.155,ink)
-	arc("Tail",V(.26,.7,.9),V(.97,.6,.79),.16,edge)
-	arc("Tail",V(.92,.6,.8),V(.99,1.3,.52),.135,edge)
-	oval("Tuft",.97,1.34,.5,.25,.45,.28,gold)
+	oval("Nose",0,2.03,-1.29,.28,.17,.16,ink)
+	arc("Tail",V(.26,.7,.92),V(.98,.62,.82),.16,edge)
+	arc("Tail",V(.94,.62,.82),V(1.02,1.34,.52),.14,edge)
+	oval("Tuft",1.0,1.38,.5,.26,.46,.28,gold)
 	return list
 end
 
+-- GoldVase (royal = true): broad burnished-gold ceremonial urn with embossed dark-lapis relief band and high S-scroll handles.
+-- Amphora (royal = false): taller, slimmer classical Greek terracotta amphora with obsidian black-figure frieze & vertical loop handles.
 function Art.vase(royal)
 	local list,put,oval,tier,arc=sculpt()
-	local glaze=if royal then green else "B45431"
-	local trim=if royal then gold else "FFCB7C"
-	tier(.072,.144,1.18,ink)
-	tier(.19,.105,1.02,trim)
-	tier(.328,.18,.697,glaze)
-	oval("Glaze",0,1.21,0,1.575,1.935,1.575,glaze)
-	tier(1.235,.53,1.59,ink)
-	for _,y in {.96,1.51} do tier(y,.054,1.615,trim) end
-	for j=0,11 do
-		local cf=R(0,j*pi/6,0)*F(0,1.235,-.793)*R(0,0,pi/4)
-		put("Diamond",cf,V(.261,.261,.048),trim)
-		put("Inlay",cf*F(0,0,-.026),V(.151,.151,.034),glaze)
-	end
-	tier(2.235,.695,.607,glaze)
-	tier(2.024,.09,.93,trim)
-	tier(2.438,.088,.68,ink)
-	tier(2.575,.15,.925,trim)
-	tier(2.653,.023,.746,ink)
-	for _,s in {-1,1} do
-		local prev=V(.245*s,2.45,0)
-		for j=1,8 do
-			local a=pi*j/8
-			local pos=V(s*(.245+.202*(1-math.cos(a))+.512*math.sin(a)),2.04+.41*math.cos(a),0)
-			arc("Scroll",prev,pos,.149,trim)
-			prev=pos
+	if royal then
+		local goldBright="F6CC5B"
+		tier(.075,.15,1.28,ink)
+		tier(.195,.1,1.08,brass)
+		tier(.34,.2,.72,gold)
+		-- Fluted golden chalice belly
+		oval("GoldBelly",0,1.22,0,1.68,1.88,1.68,gold)
+		for i=0,11 do
+			local a=i*pi/6
+			arc("Flute",V(.62*math.sin(a),.62,.62*math.cos(a)),V(.82*math.sin(a),1.1,.82*math.cos(a)),.14,if i%2==0 then brass else goldBright)
 		end
+		-- Embossed contrasting relief frieze band around the belly
+		tier(1.28,.46,1.71,ink)
+		for _,y in {1.03,1.53} do tier(y,.065,1.75,goldBright) end
+		for j=0,11 do
+			local cf=R(0,j*pi/6,0)*F(0,1.28,-.855)
+			put("ReliefMedallion",cf*R(0,0,pi/4),V(.27,.27,.06),goldBright)
+			put("ReliefBead",cf*F(0,0,-.035),V(.13,.13,.07),green,"oval")
+		end
+		-- Narrowed neck, double collar and wide flared ceremonial rim
+		tier(2.14,.48,.68,gold)
+		tier(1.94,.1,1.04,brass)
+		tier(2.38,.1,.82,goldBright)
+		tier(2.5,.14,1.08,gold)
+		tier(2.58,.04,.86,ink)
+		-- Ornate S-scroll twin handles with shoulder bosses
+		for _,s in {-1,1} do
+			oval("HandleBoss",s*.72,1.64,0,.26,.26,.22,brass)
+			oval("HandleCurl",s*.42,2.42,0,.22,.22,.18,goldBright)
+			local pts={
+				V(s*.72,1.64,0),
+				V(s*1.04,1.86,0),
+				V(s*1.12,2.24,0),
+				V(s*.94,2.56,0),
+				V(s*.56,2.56,0),
+				V(s*.42,2.42,0),
+			}
+			for k=1,#pts-1 do
+				arc("Scroll",pts[k],pts[k+1],.145,if k%2==0 then goldBright else gold)
+			end
+		end
+		return list
+	end
+
+	-- Classical Greek terracotta Amphora: taller tapered silhouette, dark neck-ring, angular loop handles
+	local clay,clayLight,obsidian,ochre="C45C36","DA754A","1E1B20","EBB46B"
+	tier(.07,.14,.92,obsidian)
+	tier(.18,.1,.78,ochre)
+	tier(.32,.2,.54,clay)
+	oval("AmphoraBody",0,1.2,0,1.32,2.04,1.32,clay)
+	oval("ShoulderCap",0,1.76,0,1.22,.72,1.22,clayLight)
+	-- Black-figure Greek key frieze band around shoulder
+	tier(1.66,.34,1.28,obsidian)
+	for _,y in {1.48,1.84} do tier(y,.045,1.30,ochre) end
+	for j=0,11 do
+		local cf=R(0,j*pi/6,0)*F(0,1.66,-.64)
+		put("GreekMeander",cf,V(.16,.18,.04),clayLight)
+	end
+	-- Tall slender neck + flat echinos lip
+	tier(2.38,.78,.46,clay)
+	tier(2.04,.08,.68,obsidian)
+	tier(2.78,.14,.74,obsidian)
+	tier(2.86,.04,.58,ochre)
+	-- Tall vertical angular loop handles from shoulder to upper neck
+	for _,s in {-1,1} do
+		local p0=V(s*.56,1.82,0)
+		local p1=V(s*.88,2.14,0)
+		local p2=V(s*.86,2.62,0)
+		local p3=V(s*.26,2.68,0)
+		arc("AmphoraHandle",p0,p1,.12,clayLight)
+		arc("AmphoraHandle",p1,p2,.12,clay)
+		arc("AmphoraHandle",p2,p3,.11,ochre)
 	end
 	return list
 end

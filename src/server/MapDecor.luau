@@ -695,12 +695,50 @@ local ASTRONAUT_STUB: Stub = buildAstronautStub()
 
 local function sculptures(room: Room)
 	local kit = room.kit
-	-- Кайма пола из камня
+	local terracottaBand = hex("8E4730")
+	local brassWarm = hex("C9922A")
+	local travertine = hex("D9CEBA")
+
+	local function wallDetail(name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?)
+		local p = kit.decor(name, size, cf, color, mat)
+		p.CanQuery = false
+		return p
+	end
+
+	-- Классическая парная пилястра у стены (выступ ≤ 0.55 стада, не сужает проходы)
+	local function pairedPilaster(side: string, along: number)
+		local point, facing = wallPoint(room, side, along, 0)
+		local face = CFrame.lookAt(point, point + facing)
+		wallDetail("PilasterBase", Vector3.new(2.0, 1.1, 0.46), face * CFrame.new(0, 0.55, -0.23), travertine, Enum.Material.Marble)
+		for _, dx in { -0.52, 0.52 } do
+			wallDetail("PilasterShaft", Vector3.new(0.48, 12.2, 0.34), face * CFrame.new(dx, 7.2, -0.17), MARBLE, Enum.Material.Marble)
+		end
+		wallDetail("PilasterCap", Vector3.new(2.05, 0.65, 0.5), face * CFrame.new(0, 13.6, -0.25), MARBLE, Enum.Material.Marble)
+		wallDetail("PilasterAbacus", Vector3.new(2.2, 0.28, 0.56), face * CFrame.new(0, 14.05, -0.28), travertine, Enum.Material.Marble)
+	end
+
+	-- Углублённая классическая ниша с фронтоном
+	local function wallNiche(side: string, along: number, yCenter: number, w: number, h: number)
+		local point, facing = wallPoint(room, side, along, yCenter)
+		local face = CFrame.lookAt(point, point + facing)
+		wallDetail("NicheBack", Vector3.new(w, h, 0.14), face * CFrame.new(0, 0, -0.07), hex("8C7F6A"), Enum.Material.Marble)
+		for _, sx in { -1, 1 } do
+			wallDetail("NicheJamb", Vector3.new(0.45, h + 0.4, 0.34), face * CFrame.new(sx * (w / 2 + 0.22), 0, -0.17), MARBLE, Enum.Material.Marble)
+		end
+		wallDetail("NicheSill", Vector3.new(w + 1.0, 0.32, 0.46), face * CFrame.new(0, -h / 2 - 0.16, -0.23), travertine, Enum.Material.Marble)
+		wallDetail("NicheLintel", Vector3.new(w + 1.1, 0.42, 0.44), face * CFrame.new(0, h / 2 + 0.21, -0.22), MARBLE, Enum.Material.Marble)
+		wallDetail("NichePediment", Vector3.new(w * 0.68, 0.38, 0.48), face * CFrame.new(0, h / 2 + 0.6, -0.24), travertine, Enum.Material.Marble)
+		wallDetail("NicheKeystone", Vector3.new(0.5, 0.55, 0.52), face * CFrame.new(0, h / 2 + 0.32, -0.26), GOLD, Enum.Material.Metal)
+	end
+
+	-- Кайма пола из светлого травертина с тонким золотым и терракотовым кантом
 	for _, z in { 51, 103 } do
-		deco(room, "FloorBorder", Vector3.new(84, 0.04, 1.5), CFrame.new(-52, 0.02, z), STONE, Enum.Material.Marble)
+		deco(room, "FloorBorder", Vector3.new(84, 0.04, 1.6), CFrame.new(-52, 0.02, z), travertine, Enum.Material.Marble).CanQuery = false
+		deco(room, "FloorTrim", Vector3.new(82, 0.045, 0.22), CFrame.new(-52, 0.024, z + (if z < 77 then 1.0 else -1.0)), brassWarm, Enum.Material.Metal).CanQuery = false
 	end
 	for _, x in { -93, -11 } do
-		deco(room, "FloorBorder", Vector3.new(1.5, 0.04, room.r.maxZ - room.r.minZ - 6), CFrame.new(x, 0.02, 77), STONE, Enum.Material.Marble)
+		deco(room, "FloorBorder", Vector3.new(1.6, 0.04, room.r.maxZ - room.r.minZ - 6), CFrame.new(x, 0.02, 77), travertine, Enum.Material.Marble).CanQuery = false
+		deco(room, "FloorTrim", Vector3.new(0.22, 0.045, room.r.maxZ - room.r.minZ - 8), CFrame.new(x + (if x < -52 then 1.0 else -1.0), 0.024, 77), brassWarm, Enum.Material.Metal).CanQuery = false
 	end
 	-- Фонтан посередине под стеклянным потолком, колонны вокруг, банкетки смотрят на фонтан
 	placeAt(room, Models.Fountain, -52, 0, 77, 0, 1, FOUNTAIN_STUB):SetAttribute("MapObstacle", true)
@@ -710,24 +748,63 @@ local function sculptures(room: Room)
 	for _, x in { -66, -38 } do
 		placeAt(room, Models.Bench, x, 0, 77, 1, 0, kit.bench)
 	end
-	-- Две большие статуи у дальней стены, между ними картина
+	-- Две большие статуи у дальней стены в классических нишах, между ними картина
 	for _, z in { 62, 92 } do
+		wallNiche("W", z, 6.2, 5.6, 9.6)
 		placeAt(room, Models.Statue, -92, 0, z, 1, 0, STATUE_STUB):SetAttribute("MapObstacle", true)
 	end
 	painting(room, "W", 77, 8, 10, 6)
 	hallTitle(room, "SCULPTURES", hex("5A4E3C"), MARBLE)
-	-- Рельефы на длинных стенах: каменная плита с медальоном
-	for _, side in { "N", "S" } do
-		local point, facing = wallPoint(room, side, -52, 7)
-		local look = CFrame.lookAt(point, point + facing)
-		kit.decor("Relief", Vector3.new(8, 4, 0.3), look * CFrame.new(0, 0, -0.15), STONE, Enum.Material.Marble)
-		kit.decor("ReliefInner", Vector3.new(7.2, 3.2, 0.2), look * CFrame.new(0, 0, -0.3), MARBLE, Enum.Material.Marble)
-		local medal = kit.decor("ReliefMedal", Vector3.new(0.3, 2.4, 2.4), look * CFrame.new(0, 0, -0.45) * CFrame.Angles(0, rad(90), 0), STONE, Enum.Material.Marble)
-		medal.Shape = Enum.PartType.Cylinder
-		for _, x in { -2.6, 2.6 } do
-			kit.decor("ReliefFigure", Vector3.new(0.8, 2.2, 0.25), look * CFrame.new(x, -0.1, -0.45), STONE, Enum.Material.Marble)
+
+	-- Парные пилястры по стенам (исключая проём двери зала на N x < -84)
+	for _, along in { -88, -68, -36, -16 } do
+		pairedPilaster("S", along)
+		if along > -80 then
+			pairedPilaster("N", along)
 		end
 	end
+	for _, along in { 62, 92 } do
+		pairedPilaster("E", along)
+	end
+	painting(room, "E", 77, 7, 7, 5)
+	wallNiche("E", 77, 7, 7.6, 5.6)
+
+	-- Рельефы на длинных стенах в углублённых классических нишах
+	for _, side in { "N", "S" } do
+		wallNiche(side, -52, 7.2, 8.8, 5.2)
+		local point, facing = wallPoint(room, side, -52, 7)
+		local look = CFrame.lookAt(point, point + facing)
+		wallDetail("Relief", Vector3.new(8, 4, 0.28), look * CFrame.new(0, 0, -0.2), STONE, Enum.Material.Marble)
+		wallDetail("ReliefInner", Vector3.new(7.2, 3.2, 0.2), look * CFrame.new(0, 0, -0.34), MARBLE, Enum.Material.Marble)
+		local medal = wallDetail("ReliefMedal", Vector3.new(0.28, 2.4, 2.4), look * CFrame.new(0, 0, -0.46) * CFrame.Angles(0, rad(90), 0), terracottaBand, Enum.Material.Marble)
+		medal.Shape = Enum.PartType.Cylinder
+		for _, x in { -2.6, 2.6 } do
+			wallDetail("ReliefFigure", Vector3.new(0.8, 2.2, 0.25), look * CFrame.new(x, -0.1, -0.46), STONE, Enum.Material.Marble)
+		end
+	end
+
+	-- Картины в нишах (S обе, N восточная, минуя дверь зала)
+	wallNiche("S", -80, 7, 6.6, 5.0)
+	wallNiche("S", -24, 7, 6.6, 5.0)
+	wallNiche("N", -24, 7, 6.6, 5.0)
+
+	-- Высокий терракотовый фриз со светлыми триглифами по всем стенам над проёмами
+	for _, side in { "N", "S", "W", "E" } do
+		local midAlong = if side == "N" or side == "S" then -52 else 77
+		local span = if side == "N" or side == "S" then 94 else 74
+		local center, dir = wallPoint(room, side, midAlong, 17.6)
+		local face = CFrame.lookAt(center, center + dir)
+		wallDetail("FriezeBand", Vector3.new(span, 1.85, 0.16), face * CFrame.new(0, 0, -0.08), terracottaBand, Enum.Material.SmoothPlastic)
+		wallDetail("FriezeRailB", Vector3.new(span, 0.22, 0.26), face * CFrame.new(0, -1.0, -0.13), MARBLE, Enum.Material.Marble)
+		wallDetail("FriezeRailT", Vector3.new(span, 0.28, 0.3), face * CFrame.new(0, 1.0, -0.15), travertine, Enum.Material.Marble)
+		local steps = math.floor(span / 10)
+		for i = -steps / 2, steps / 2 do
+			if math.abs(i * 10) < span / 2 - 3 then
+				wallDetail("FriezeTriglyph", Vector3.new(0.85, 1.65, 0.22), face * CFrame.new(i * 10, 0, -0.14), MARBLE, Enum.Material.Marble)
+			end
+		end
+	end
+
 	chandelierAt(room, -82, 77)
 	chandelierAt(room, -22, 77)
 	for _, spot in { { -93, 51 }, { -93, 103 }, { -11, 103 }, { -11, 51 } } do -- у восточной стены посередине — дверь зала
@@ -981,17 +1058,19 @@ local function dressGallery(room: Room, hall: string)
 			p.CanQuery=false
 		end
 	end
-	-- Pair of high friezes above display cases, visible from the entry.
-	for _,side in {"N","S"} do
-		local center,dir=wallPoint(room,side,-52,17.9)
-		local face=CFrame.lookAt(center,center+dir)
-		for _,dy in {-1.22,1.22} do
-			local line=room.kit.decor("Frieze",V(85,.19,.25),face*CF(0,dy,-.3),accent,Enum.Material.Metal)
-			line.CanQuery=false
-		end
-		for i=-4,4 do
-			local tile=room.kit.decor("FriezeSeal",V(1.2,1.2,.18),face*CF(i*9.4,0,-.35)*rot(0,0,rad(45)),accent,Enum.Material.Metal)
-			tile.CanQuery=false
+	-- Pair of high friezes above display cases, visible from the entry (Sculptures uses its own classical frieze).
+	if hall ~= "Sculptures" then
+		for _,side in {"N","S"} do
+			local center,dir=wallPoint(room,side,-52,17.9)
+			local face=CFrame.lookAt(center,center+dir)
+			for _,dy in {-1.22,1.22} do
+				local line=room.kit.decor("Frieze",V(85,.19,.25),face*CF(0,dy,-.3),accent,Enum.Material.Metal)
+				line.CanQuery=false
+			end
+			for i=-4,4 do
+				local tile=room.kit.decor("FriezeSeal",V(1.2,1.2,.18),face*CF(i*9.4,0,-.35)*rot(0,0,rad(45)),accent,Enum.Material.Metal)
+				tile.CanQuery=false
+			end
 		end
 	end
 	if hall=="Space" then
@@ -1035,7 +1114,7 @@ local function dressGallery(room: Room, hall: string)
 		end
 	else
 		ring(-52,77,9.7,16,GOLD,.064)
-		ring(-52,77,10.5,16,hex("884635"),.064)
+		ring(-52,77,10.5,16,hex("8E4730"),.064)
 		for _,x in {-66,-38} do
 			for _,z in {63,91} do
 				for _,y in {2,16.7,17.3} do
