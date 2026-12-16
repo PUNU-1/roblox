@@ -87,44 +87,131 @@ function Outfits.build(id: string, character: Model?, override: {torso: Color3, 
 	local function box(bone,name,x,y,z,w,h,d,tint,angle,material)
 		return mount(bone,name,V(w,h,d),CF(x,y,z)*CFrame.Angles(0,0,math.rad(angle or 0)),tint,material)
 	end
+	local function rbox(bone,name,x,y,z,w,h,d,tint,rx,ry,rz,material)
+		return mount(bone,name,V(w,h,d),CF(x,y,z)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0)),tint,material)
+	end
 	local function trim(name,x,y,z,w,h,d,tint,angle,material)
 		return box(T,name,x,y,z,w,h,d,tint,angle,material)
 	end
-	local function disk(name,x,y,z,diam,tint,material)
-		mount(T,name,V(.064,diam,diam),CF(x,y,z)*CFrame.Angles(0,math.pi/2,0),tint,material,Enum.PartType.Cylinder)
+	local function disk(name,x,y,z,diam,tint,material,depth)
+		mount(T,name,V(depth or .064,diam,diam),CF(x,y,z)*CFrame.Angles(0,math.pi/2,0),tint,material,Enum.PartType.Cylinder)
 	end
-	local long = id=="Detective" or id=="Keeper" or id=="Scientist" or id=="Curator" or id=="Timekeeper"
-	local formal = long or id=="Assault" or id=="Guide"
-	trim("Placket",0,0,-.512,formal and .52 or .34,1.57,.055,panel)
-	for _,s in {-1,1} do
-		local side = s<0 and "Left" or "Right"
-		local arm, wrist, thigh = side.."UpperArm",side.."LowerArm",side.."UpperLeg"
-		body(arm,1.5*s,3.5,1,1,sleeve)
-		body(wrist,1.5*s,2.65,1,.7,sleeve)
-		body(side.."Hand",1.5*s,2.15,1,.3,ink)
-		body(thigh,.5*s,1.55,1,.9,pants)
-		body(side.."LowerLeg",.5*s,.7,1,.8,pants)
-		body(side.."Foot",.5*s,.15,1,.3,ink)
-		box(arm,"Shoulder",0,.39,0,1.045,.23,1.06,formal and edge or panel)
-		box(arm,"Rank",0,.22,0,1.035,.08,1.05,edge)
-		box(wrist,"Cuff",0,-.17,0,1.04,.32,1.05,panel)
-		box(wrist,"Piping",0,-.04,0,1.055,.07,1.06,edge)
-		box(side.."Foot","Toe",0,.02,-.07,.99,.29,1.18,ink)
-		box(side.."Foot","Sole",0,-.09,-.07,.995,.085,1.19,edge)
-		box(side.."LowerLeg","Boot",0,-.18,0,.99,.44,1.04,ink)
-		if long then
-			box(thigh,"Coat tail",.08*s,.09,0,.86,.82,1.1,coat)
-			box(thigh,"Hem",.08*s,-.27,0,.87,.08,1.12,edge)
-		else
-			box(thigh,"Side stripe",.47*s,0,0,.085,.87,.26,edge)
+	local function collar(tint,edgeTint)
+		trim("Collar back",0,.74,.5,1.32,.11,.1,tint)
+		for _,s in {-1,1} do
+			trim("Collar side",s*.62,.74,0,.16,.11,1.04,tint)
+			if edgeTint then
+				trim("Collar trim",s*.58,.795,0,.1,.035,1.05,edgeTint)
+			end
 		end
-		trim("Lapel",s*.32,.4,-.56,.22,.81,.08,formal and sleeve or panel,-s*29)
-		trim("Lapel edge",s*.215,.35,-.61,.055,.79,.055,edge,-s*29)
-		trim("Back seam",s*.76,0,.52,.07,1.5,.06,edge)
 	end
-	if not character or id=="Technician" then
-		box("LowerTorso","Belt",0,.06,0,2.07,.25,1.07,ink)
-		box("LowerTorso","Buckle",0,.06,-.56,.37,.21,.08,edge,0,metal)
+	local function jacketHem(tint,edgeTint)
+		trim("Jacket hem",0,-.76,0,2.06,.09,1.06,tint)
+		if edgeTint then
+			trim("Hem piping",0,-.705,0,2.07,.045,1.07,edgeTint)
+		end
+	end
+	local function coatSkirt(s,thigh,skirtTint,hemTint,liningTint)
+		box(thigh,"Coat tail",.025*s,.05,0,1.01,.84,1.1,skirtTint)
+		box(thigh,"Hem",.025*s,-.34,0,1.02,.075,1.11,hemTint)
+		if liningTint then
+			box(thigh,"Lining",-.41*s,-.06,-.53,.045,.58,.05,liningTint)
+		end
+	end
+	local function epaulette(s,arm,tint,edgeTint)
+		box(arm,"Epaulette",.02*s,.44,0,1.03,.14,.36,tint)
+		if edgeTint then
+			box(arm,"Epaulette trim",.02*s,.5,0,1.04,.04,.38,edgeTint)
+		end
+	end
+	local function cuffs(s,wrist,cuffTint,pipeTint,doublePipe)
+		box(wrist,"Cuff",.015*s,-.17,0,1.035,.28,1.05,cuffTint)
+		box(wrist,"Piping",.015*s,-.04,0,1.05,.055,1.06,pipeTint)
+		if doublePipe then
+			box(wrist,"Piping2",.015*s,-.26,0,1.05,.045,1.06,pipeTint)
+		end
+	end
+	local function boots(s,side,bootTint,soleTint)
+		box(side.."Foot","Toe",.02*s,.01,-.06,1.03,.3,1.16,bootTint)
+		box(side.."Foot","Sole",.02*s,-.105,-.06,1.045,.09,1.18,soleTint)
+		box(side.."LowerLeg","Boot",.02*s,-.17,0,1.03,.48,1.05,bootTint)
+	end
+
+	local m1 = id=="Patrol" or id=="Detective" or id=="Timekeeper"
+	if m1 then
+		for _,s in {-1,1} do
+			local side = s<0 and "Left" or "Right"
+			local arm, wrist, thigh = side.."UpperArm",side.."LowerArm",side.."UpperLeg"
+			body(arm,1.5*s,3.5,1,1,sleeve)
+			body(wrist,1.5*s,2.65,1,.7,sleeve)
+			body(side.."Hand",1.5*s,2.15,1,.3,ink)
+			body(thigh,.5*s,1.55,1,.9,pants)
+			body(side.."LowerLeg",.5*s,.7,1,.8,pants)
+			body(side.."Foot",.5*s,.15,1,.3,ink)
+			if id=="Patrol" then
+				epaulette(s,arm,panel,edge)
+				for i=0,1 do
+					rbox(arm,"Arm chevron",s*.52,.04-i*.16,-.085,.045,.22,.06,edge,-34,0,0)
+					rbox(arm,"Arm chevron",s*.52,.04-i*.16,.085,.045,.22,.06,edge,34,0,0)
+				end
+				cuffs(s,wrist,panel,edge,true)
+				boots(s,side,ink,edge)
+				box(thigh,"Side stripe",.485*s,0,0,.07,.88,.2,edge)
+			elseif id=="Detective" then
+				epaulette(s,arm,sleeve,panel)
+				box(arm,"Coat sleeve",.015*s,.15,0,1.02,.52,1.04,coat)
+				cuffs(s,wrist,coat,panel,false)
+				box(wrist,"Cuff buckle",.38*s,-.12,-.53,.16,.12,.05,gold,0,metal)
+				boots(s,side,panel,ink)
+				coatSkirt(s,thigh,coat,panel)
+				box(thigh,"Vent fold",-.25*s,-.02,.54,.32,.76,.05,sleeve)
+			elseif id=="Timekeeper" then
+				epaulette(s,arm,coat,gold)
+				box(arm,"Epaulette stud",.02*s,.44,-.15,.1,.08,.1,gold,0,metal)
+				cuffs(s,wrist,coat,edge,true)
+				box(wrist,"Cuff trim",.015*s,-.15,0,1.045,.04,1.06,panel)
+				boots(s,side,ink,edge)
+				coatSkirt(s,thigh,coat,edge,panel)
+			end
+		end
+		if not character and id~="Detective" then
+			box("LowerTorso","Belt",0,.06,0,2.07,.24,1.07,ink)
+			box("LowerTorso","Buckle",0,.06,-.56,.34,.2,.08,edge,0,metal)
+		end
+	else
+		local long = id=="Keeper" or id=="Scientist" or id=="Curator"
+		local formal = long or id=="Assault" or id=="Guide"
+		trim("Placket",0,0,-.512,formal and .52 or .34,1.57,.055,panel)
+		for _,s in {-1,1} do
+			local side = s<0 and "Left" or "Right"
+			local arm, wrist, thigh = side.."UpperArm",side.."LowerArm",side.."UpperLeg"
+			body(arm,1.5*s,3.5,1,1,sleeve)
+			body(wrist,1.5*s,2.65,1,.7,sleeve)
+			body(side.."Hand",1.5*s,2.15,1,.3,ink)
+			body(thigh,.5*s,1.55,1,.9,pants)
+			body(side.."LowerLeg",.5*s,.7,1,.8,pants)
+			body(side.."Foot",.5*s,.15,1,.3,ink)
+			box(arm,"Shoulder",0,.39,0,1.045,.23,1.06,formal and edge or panel)
+			box(arm,"Rank",0,.22,0,1.035,.08,1.05,edge)
+			box(wrist,"Cuff",0,-.17,0,1.04,.32,1.05,panel)
+			box(wrist,"Piping",0,-.04,0,1.055,.07,1.06,edge)
+			box(side.."Foot","Toe",0,.02,-.07,.99,.29,1.18,ink)
+			box(side.."Foot","Sole",0,-.09,-.07,.995,.085,1.19,edge)
+			box(side.."LowerLeg","Boot",0,-.18,0,.99,.44,1.04,ink)
+			if long then
+				box(thigh,"Coat tail",.08*s,.09,0,.86,.82,1.1,coat)
+				box(thigh,"Hem",.08*s,-.27,0,.87,.08,1.12,edge)
+			else
+				box(thigh,"Side stripe",.47*s,0,0,.085,.87,.26,edge)
+			end
+			trim("Lapel",s*.32,.4,-.56,.22,.81,.08,formal and sleeve or panel,-s*29)
+			trim("Lapel edge",s*.215,.35,-.61,.055,.79,.055,edge,-s*29)
+			trim("Back seam",s*.76,0,.52,.07,1.5,.06,edge)
+		end
+		if not character or id=="Technician" then
+			box("LowerTorso","Belt",0,.06,0,2.07,.25,1.07,ink)
+			box("LowerTorso","Buckle",0,.06,-.56,.37,.21,.08,edge,0,metal)
+		end
 	end
 	local function pack(tint,w,h)
 		trim("Pack",0,0,.72,w,h,.49,tint)
@@ -136,15 +223,28 @@ function Outfits.build(id: string, character: Model?, override: {torso: Color3, 
 		trim("Clasp",.39,.34,-.695,.24,.17,.04,gold,-49,metal)
 	end
 	if id=="Patrol" then
-		trim("Tie",0,-.14,-.62,.18,1,.07,ink)
-		trim("Knot",0,.4,-.63,.2,.2,.08,ink,45)
+		-- Tailored blue guard jacket with shirt V-neck, gold piping, chest pockets and back chevron
+		collar(panel,edge)
+		trim("Shirt",0,.47,-.512,.48,.6,.04,cream)
+		trim("Tie",0,.27,-.542,.13,.46,.04,ink)
+		trim("Knot",0,.54,-.548,.16,.16,.05,ink,45)
+		trim("Placket",0,-.28,-.515,.22,.98,.045,panel)
+		trim("Placket piping",0,-.28,-.536,.045,.98,.035,edge)
+		for i=0,1 do disk("Button",0,-.14-i*.28,-.56,.09,gold,metal) end
+		jacketHem(panel,edge)
 		for _,s in {-1,1} do
-			trim("Pocket",s*.64,-.25,-.56,.5,.39,.11,panel)
-			trim("Flap",s*.64,-.12,-.63,.52,.13,.06,sleeve)
-			disk("Stud",s*.64,-.14,-.68,.08,gold)
+			trim("Lapel",s*.29,.44,-.55,.22,.72,.07,panel,-s*28)
+			trim("Lapel edge",s*.19,.41,-.585,.05,.71,.05,edge,-s*28)
+			trim("Pocket",s*.57,-.33,-.54,.54,.4,.09,panel)
+			trim("Flap",s*.57,-.17,-.565,.56,.12,.06,sleeve)
+			trim("Pocket trim",s*.57,-.22,-.585,.56,.035,.04,edge)
+			disk("Stud",s*.57,-.2,-.6,.075,gold,metal)
+			for i=0,1 do
+				trim("Back chevron",s*.27,.02-i*.21,.54,.64,.11,.07,edge,-s*28)
+			end
 		end
-		for i=0,6 do disk("Cord",-.86+i*.065,.55-.29*math.sin(i*.5),-.65,.1,edge) end
-		trim("Reflector",0,.27,.56,1.7,.16,.08,edge)
+		trim("Back yoke",0,.55,.525,1.98,.38,.06,panel)
+		trim("Back yoke trim",0,.35,.535,1.98,.06,.06,edge)
 	elseif id=="Operator" then
 		pack(ink,1.32,1.2)
 		trim("Monitor",0,-.26,-.64,1.48,.9,.21,ink)
@@ -194,12 +294,27 @@ function Outfits.build(id: string, character: Model?, override: {torso: Color3, 
 		end
 		trim("Whistle",-.79,.15,-.68,.14,.41,.12,silver,-15,metal)
 	elseif id=="Detective" then
-		strap()
-		trim("Handle",-.56,-.41,-.74,.14,.7,.13,ink,-35)
-		disk("Rim",-.2,.08,-.765,.82,gold,metal)
-		disk("Glass",-.2,.08,-.81,.67,"317AA0")
-		trim("Glint",-.34,.19,-.86,.085,.26,.04,cyan,-34)
-		trim("Storm flap",0,.39,.56,1.92,.69,.15,sleeve)
+		-- Double-breasted sandy trench coat with waist belt, storm cape and back pleat
+		collar(sleeve,edge)
+		trim("Shirt",0,.5,-.512,.44,.52,.04,cream)
+		trim("Tie",0,.38,-.536,.11,.36,.035,panel)
+		trim("Front overlap",0,-.2,-.518,.88,1.04,.05,sleeve)
+		trim("Gun flap",-.49,.42,-.54,.84,.48,.06,sleeve)
+		for _,s in {-1,1} do
+			trim("Lapel",s*.31,.43,-.55,.28,.72,.065,sleeve,-s*27)
+			trim("Lapel edge",s*.2,.39,-.582,.045,.7,.045,edge,-s*27)
+			for i=0,1 do disk("Button",s*.23,-.02-i*.28,-.556,.09,panel) end
+			trim("Pleat fold",s*.25,-.28,.53,.34,1.02,.06,sleeve,s*4)
+			trim("Belt loop",s*.65,-.52,.58,.11,.24,.07,coat)
+		end
+		trim("Trench belt",0,-.52,0,2.1,.21,1.14,panel)
+		trim("Trench buckle",-.05,-.52,-.59,.3,.23,.06,gold,0,metal)
+		trim("Belt tail",-.45,-.73,-.57,.16,.34,.055,panel,-12)
+		box("LowerTorso","Coat waist",0,.01,0,2.04,.41,1.04,coat)
+		box("LowerTorso","Vent shadow",0,-.02,.525,.16,.38,.05,panel)
+		trim("Storm cape",0,.45,.56,1.96,.62,.11,sleeve)
+		trim("Cape edge",0,.15,.575,1.98,.05,.11,edge)
+		trim("Back pleat",0,-.26,.518,.16,1.02,.05,panel)
 	elseif id=="Engineer" then
 		trim("Bib",0,-.25,-.61,1.45,1,.15,coat)
 		for _,s in {-1,1} do
@@ -266,19 +381,31 @@ function Outfits.build(id: string, character: Model?, override: {torso: Color3, 
 		disk("Portal",.37,-.23,-.86,.42,edge,glow)
 		disk("Void",.37,-.23,-.91,.27,panel)
 	elseif id=="Timekeeper" then
-		disk("Clock",0,0,.59,1.5,gold,metal)
-		disk("Enamel",0,0,.64,1.32,ink)
-		for i=0,11 do
-			local a=math.rad(i*30)
-			trim("Tick",.54*math.sin(a),.54*math.cos(a),.7,.055,.14,.05,edge,-30*i)
+		-- Dark-navy ceremonial coat with asymmetric brass clasps and back clock dial
+		collar(coat,edge)
+		trim("Inner front",.08,0,-.512,.76,1.54,.045,sleeve)
+		trim("Asym flap",-.28,0,-.522,.82,1.52,.055,coat)
+		trim("Asym seam",-.16,0,-.545,.06,1.5,.04,edge,-16)
+		for i=0,3 do
+			local y = .46 - i*.3
+			local x = -.35 + i*.1
+			trim("Frog clasp",x,y,-.566,.3,.07,.045,gold,-14,metal)
+			disk("Clasp stud",x+.13,y,-.572,.085,edge,metal)
 		end
-		trim("Minute",0,.22,.73,.06,.49,.06,cyan,0,glow)
-		trim("Hour",.13,.08,.73,.36,.08,.07,cream,30)
-		for _,s in {-1,1} do
-			trim("Frame",0,.51*s,-.69,.95,.13,.2,gold,0,metal)
-			trim("Brace",.41*s,0,-.69,.075,.98,.1,edge)
-			for i=0,2 do trim("Sand",0,s*(.08+i*.14),-.7,.16+.18*i,.14,.13,panel,0,glow) end
+		trim("Waist trim",0,-.73,0,2.06,.08,1.06,edge)
+		disk("Fob rim",-.56,-.45,-.56,.34,gold,metal)
+		disk("Fob face",-.56,-.45,-.585,.23,ink)
+		trim("Fob chain",-.37,-.36,-.56,.32,.04,.04,gold,22,metal)
+		box("LowerTorso","Coat waist",0,.01,0,2.04,.41,1.04,coat)
+		disk("Clock",0,.06,.56,1.38,gold,metal,.085)
+		disk("Enamel",0,.06,.605,1.14,ink,nil,.075)
+		for i=0,3 do
+			local a=math.rad(i*90)
+			trim("Tick",.46*math.sin(a),.06+.46*math.cos(a),.645,.06,.16,.045,edge,-90*i)
 		end
+		trim("Minute",0,.24,.66,.055,.42,.05,cyan,0,glow)
+		trim("Hour",.12,.12,.66,.32,.07,.055,cream,30)
+		disk("Clock hub",0,.06,.675,.14,gold,metal)
 	end
 	model.Parent = character
 	return model
