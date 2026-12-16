@@ -1,6 +1,6 @@
 # Guard the Museum
 
-[Задание для Gemini](CLASS_TASK.md) · [Сборки Roblox Studio](builds/) · [Установка инструментов](scripts/README.md)
+[Задание для Gemini](MUSEUM_TASK.md) · [Сборки Roblox Studio](builds/) · [Установка инструментов](scripts/README.md)
 
 Скачайте оба файла через **Download raw file** на странице каждого файла.
 
