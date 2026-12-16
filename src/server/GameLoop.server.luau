@@ -201,44 +201,55 @@ local function nightSeconds(night: number): number
 	return math.min(phases.NightMaxSeconds, phases.NightFirstSeconds + (night - 1) * phases.NightGrowSeconds)
 end
 
-local atmosphereTween: Tween? = nil
+local lightingTweens: { Tween } = {}
+
+local function playLightingTween(target: Instance, info: TweenInfo, props: { [string]: any })
+	local tween = TweenService:Create(target, info, props)
+	table.insert(lightingTweens, tween)
+	tween:Play()
+end
 
 local function setLighting(settings: { [string]: any })
+	for _, active in lightingTweens do
+		active:Cancel()
+	end
+	table.clear(lightingTweens)
+
 	Lighting.ClockTime = settings.ClockTime
-	Lighting.Brightness = settings.Brightness
-	Lighting.Ambient = settings.Ambient
-	Lighting.OutdoorAmbient = settings.OutdoorAmbient
+	local duration = Config.Lighting.TransitionSeconds or Config.Lighting.AtmosphereTweenSeconds or 1.8
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+
+	local lightingProps: { [string]: any } = {
+		Brightness = settings.Brightness,
+		Ambient = settings.Ambient,
+		OutdoorAmbient = settings.OutdoorAmbient,
+	}
 	if settings.DiffuseScale ~= nil then
-		Lighting.EnvironmentDiffuseScale = settings.DiffuseScale
+		lightingProps.EnvironmentDiffuseScale = settings.DiffuseScale
 	end
 	if settings.SpecularScale ~= nil then
-		Lighting.EnvironmentSpecularScale = settings.SpecularScale
+		lightingProps.EnvironmentSpecularScale = settings.SpecularScale
 	end
+	playLightingTween(Lighting, info, lightingProps)
+
 	if settings.BloomIntensity ~= nil then
-		museumBloom.Intensity = settings.BloomIntensity
-		museumBloom.Threshold = settings.BloomThreshold or 1.1
+		playLightingTween(museumBloom, info, {
+			Intensity = settings.BloomIntensity,
+			Threshold = settings.BloomThreshold or 1.1,
+		})
 	end
 	if settings.Contrast ~= nil then
-		museumColor.Contrast = settings.Contrast
-		museumColor.Saturation = settings.Saturation or 0
-		museumColor.TintColor = settings.TintColor or Color3.new(1, 1, 1)
+		playLightingTween(museumColor, info, {
+			Contrast = settings.Contrast,
+			Saturation = settings.Saturation or 0,
+			TintColor = settings.TintColor or Color3.new(1, 1, 1),
+		})
 	end
 	if settings.AtmosphereDensity ~= nil then
-		if atmosphereTween then
-			atmosphereTween:Cancel()
-			atmosphereTween = nil
-		end
-		local duration = Config.Lighting.AtmosphereTweenSeconds or 2
-		local tween = TweenService:Create(
-			museumAtmosphere,
-			TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-			{
-				Density = settings.AtmosphereDensity,
-				Color = settings.AtmosphereColor or Color3.fromRGB(200, 200, 210),
-			}
-		)
-		atmosphereTween = tween
-		tween:Play()
+		playLightingTween(museumAtmosphere, info, {
+			Density = settings.AtmosphereDensity,
+			Color = settings.AtmosphereColor or Color3.fromRGB(200, 200, 210),
+		})
 	end
 end
 
