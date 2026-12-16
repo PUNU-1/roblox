@@ -6,13 +6,12 @@
 -- BuyClass; сервер сам проверяет класс, цену и алмазы (ProfileStore) и отвечает ShopResult. Закрыть — B или крестик.
 -- Этап 5, блок A: окно в пиксельном стиле (UI/PixelWindow), кнопки BUY / OWNED / YES / NO — пиксельные.
 --
--- Витрина: сервер строит подставки (HubBuilder), клиент ставит на каждую модель класса (те же 3D-картинки, что на
--- карточках; собака сидит и машет хвостом) и пишет на табличке над ней название и цену или OWNED — у каждого своё.
+-- Витрина: сервер строит подставки (HubBuilder), клиент ставит на каждую манекен в костюме и пишет на табличке над ней название и цену или OWNED — у каждого своё.
 -- Модуль один на клиента: его берут HubHUD (кнопка SHOP, клавиша B, серые карточки) и он сам (кнопки F витрины).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
+
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -28,7 +27,7 @@ local ClassCards = require(UI:WaitForChild("ClassCards"))
 local PixelIcon = require(UI:WaitForChild("PixelIcon"))
 local PixelButton = require(UI:WaitForChild("PixelButton"))
 local PixelWindow = require(UI:WaitForChild("PixelWindow"))
-local DogAnimator = require(script.Parent:WaitForChild("DogAnimator"))
+local Outfits = require(Shared:WaitForChild("GuardOutfits"))
 
 local Colors = Theme.Colors
 local Classes = Config.Classes
@@ -137,11 +136,6 @@ type ShopCard = {
 	owned: Frame,
 	lock: TextLabel,
 	viewport: ViewportFrame,
-	model: Model,
-	base: CFrame,
-	rig: DogAnimator.Rig?,
-	pose: DogAnimator.Pose,
-	angle: number,
 }
 
 local cards: { ShopCard } = {}
@@ -183,18 +177,8 @@ for index, role in Classes.Order do
 		Size = UDim2.fromOffset(CARD_W, CARD_H),
 		BackgroundColor3 = Colors.White,
 		Parent = scroll,
-	}, {
-		Theme.corner(16),
-		Theme.new("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, color:Lerp(Colors.Navy, 0.5)),
-				ColorSequenceKeypoint.new(0.5, Colors.Navy),
-				ColorSequenceKeypoint.new(1, Colors.Dark),
-			}),
-		}),
 	})
-	local stroke = Theme.stroke(color, 2)
+	local stroke = Theme.stockCard(frame,color)
 	stroke.Transparency = 0.3
 	stroke.Parent = frame
 
@@ -219,12 +203,7 @@ for index, role in Classes.Order do
 		ZIndex = 2,
 		Parent = frame,
 	})
-	local camera = Instance.new("Camera")
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-	local model, rig = ClassCards.picture(role)
-	model.Parent = viewport
-	ClassCards.frameCamera(camera, model)
+	ClassCards.outfit(viewport,role,0)
 
 	local lock = Theme.label({
 		Name = "Lock",
@@ -245,13 +224,14 @@ for index, role in Classes.Order do
 		ZIndex = 3,
 		Parent = frame,
 	}, { Theme.corner(11) })
-	Theme.label({ Size = UDim2.fromScale(1, 1), Text = "✔ OWNED", MaxTextSize = 13, ZIndex = 3, Parent = owned })
+	Theme.label({ Size = UDim2.fromScale(1, 1), Text = "OWNED", TextColor3 = Colors.Dark, MaxTextSize = 13, ZIndex = 3, Parent = owned })
 
 	Theme.label({
 		Name = "Title",
 		Position = UDim2.fromOffset(8, 146),
 		Size = UDim2.new(1, -16, 0, 28),
 		Text = string.upper(info.Title),
+		TextColor3 = Colors.Dark,
 		MaxTextSize = 24,
 		ZIndex = 2,
 		Parent = frame,
@@ -262,7 +242,7 @@ for index, role in Classes.Order do
 		Size = UDim2.new(1, -16, 0, 16),
 		Font = Theme.BodyFont,
 		Text = ClassCards.abilityLine(info, touchOnly),
-		TextColor3 = color:Lerp(Colors.White, 0.25),
+		TextColor3 = color:Lerp(Colors.Dark, 0.75),
 		MaxTextSize = 13,
 		ZIndex = 2,
 		Parent = frame,
@@ -273,7 +253,7 @@ for index, role in Classes.Order do
 		Size = UDim2.new(1, -20, 0, 68),
 		Font = Theme.BodyFont,
 		Text = ClassCards.infoText(role, touchOnly),
-		TextColor3 = Colors.Marble,
+		TextColor3 = Colors.NavyLight,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		MaxTextSize = 12,
@@ -282,6 +262,7 @@ for index, role in Classes.Order do
 	})
 	local price = Theme.label({
 		Name = "Price",
+		BackgroundColor3 = Colors.Navy, BackgroundTransparency = 0,
 		Position = UDim2.fromOffset(8, 266),
 		Size = UDim2.new(1, -16, 0, 28),
 		RichText = true,
@@ -289,6 +270,7 @@ for index, role in Classes.Order do
 		ZIndex = 2,
 		Parent = frame,
 	})
+	Theme.corner(10).Parent = price
 	local button = PixelButton.text({
 		name = "Buy",
 		text = "",
@@ -312,11 +294,6 @@ for index, role in Classes.Order do
 		owned = owned,
 		lock = lock,
 		viewport = viewport,
-		model = model,
-		base = model.WorldPivot,
-		rig = rig,
-		pose = DogAnimator.newPose(),
-		angle = (index - 1) * 0.9,
 	})
 end
 
@@ -451,7 +428,7 @@ local function refresh()
 	for _, card in cards do
 		local text, color, enabled = buttonState(card.role)
 		card.button.setText((string.gsub(text, " 💎", "")))
-		card.button.setColor(color, if color == Colors.Gold then Colors.Navy else Colors.White)
+		card.button.setColor(color)
 		card.button.setEnabled(enabled or text == "OWNED" or text == "FREE")
 		local cost = GameState.classPrice(card.role)
 		local has = GameState.ownsClass(localPlayer, card.role)
@@ -462,7 +439,7 @@ local function refresh()
 			then '<font color="#3FB56B">FREE</font>'
 			else ('<font color="#%s">💎 %d</font>'):format(diamondHex(), cost)
 		local focused = card.role == focusRole
-		card.stroke.Color = if focused then Colors.Gold else (Classes :: any)[card.role].Color
+		card.stroke.Color = if focused then Colors.Turquoise else (Classes :: any)[card.role].Color
 		card.stroke.Thickness = if focused then 4 else 2
 		card.stroke.Transparency = if focused then 0 else 0.3
 	end
@@ -600,19 +577,11 @@ end
 
 type Display = {
 	role: string,
-	top: BasePart,
-	model: Model,
-	base: CFrame,
-	rig: DogAnimator.Rig?,
-	pose: DogAnimator.Pose,
-	angle: number,
 	nameLabel: TextLabel,
 	statusLabel: TextLabel,
 }
 
 local displays: { Display } = {}
-local DISPLAY_SIZE = 2.6 -- модель на подставке не больше стольких стадов (кроме собаки — она в настоящий рост)
-
 local function refreshLabels()
 	for _, display in displays do
 		local cost = GameState.classPrice(display.role)
@@ -628,7 +597,7 @@ end
 
 local function buildDisplay(stand: Instance)
 	local role = stand:GetAttribute("Class")
-	if typeof(role) ~= "string" or not GameState.classInfo(role) then
+	if typeof(role) ~= "string" or not table.find(Outfits.order,role) then
 		return
 	end
 	local top = stand:WaitForChild("Top", 10)
@@ -636,24 +605,11 @@ local function buildDisplay(stand: Instance)
 	if not (top and top:IsA("BasePart") and label and label:IsA("BasePart")) then
 		return
 	end
-	local model, rig = ClassCards.picture(role)
-	if not rig then
-		local _, size = model:GetBoundingBox()
-		local biggest = math.max(size.X, size.Y, size.Z)
-		if biggest > 0 then
-			model:ScaleTo(DISPLAY_SIZE / biggest)
-		end
-	end
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored = true
-			item.CanCollide = false
-			item.CanQuery = false
-			item.CanTouch = false
-		end
-	end
-	model.Name = "ClassShopDisplay_" .. role
-	model.Parent = Workspace
+	local model = Outfits.build(role)
+	model.WorldPivot = CFrame.identity
+	model:ScaleTo(.53)
+	model:PivotTo(top.CFrame * CFrame.new(0,-.08,0))
+	model.Parent = stand
 
 	-- Табличка: название класса и цена / OWNED (у каждого игрока своё)
 	local surface = Instance.new("SurfaceGui")
@@ -665,7 +621,7 @@ local function buildDisplay(stand: Instance)
 	local nameLabel = Theme.label({
 		Position = UDim2.fromScale(0.05, 0.06),
 		Size = UDim2.fromScale(0.9, 0.48),
-		Text = string.upper(title(role)),
+		Text = string.upper(if GameState.classInfo(role) then title(role) else Outfits.names[role] or role),
 		TextColor3 = Colors.Gold,
 		MaxTextSize = 60,
 		Parent = surface,
@@ -678,6 +634,11 @@ local function buildDisplay(stand: Instance)
 		Parent = surface,
 	})
 
+	if not GameState.classInfo(role) then
+		statusLabel.Text="PREVIEW"
+		statusLabel.TextColor3=Colors.Turquoise
+		return
+	end
 	local prompt = top:WaitForChild("ShopPrompt", 10)
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.Triggered:Connect(function()
@@ -687,12 +648,6 @@ local function buildDisplay(stand: Instance)
 
 	table.insert(displays, {
 		role = role,
-		top = top,
-		model = model,
-		base = model.WorldPivot,
-		rig = rig,
-		pose = DogAnimator.newPose(),
-		angle = #displays * 1.1,
 		nameLabel = nameLabel,
 		statusLabel = statusLabel,
 	})
@@ -702,7 +657,7 @@ end
 task.spawn(function()
 	local map = Workspace:WaitForChild(MapSchema.Root)
 	local folder = map:WaitForChild(MapSchema.ClassShop)
-	for _, role in Classes.Order do
+	for _, role in Outfits.order do
 		local stand = folder:WaitForChild(MapSchema.ClassStandPrefix .. role, 20)
 		if stand then
 			buildDisplay(stand)
@@ -713,36 +668,5 @@ end)
 for _, name in { PlayerAttr.OwnedClasses, PlayerAttr.ProfileStatus } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(refreshLabels)
 end
-
----------------------------------------------------------------- каждый кадр: модели крутятся
-
-RunService.RenderStepped:Connect(function(dt)
-	local t = os.clock()
-	for _, display in displays do
-		display.angle += dt * 0.6
-		local surface = display.top.CFrame * CFrame.new(0, -display.top.Size.Y / 2, 0)
-		local rig = display.rig
-		if rig then
-			DogAnimator.previewPose(display.pose, t + display.angle)
-			DogAnimator.solve(rig, surface * CFrame.Angles(0, display.angle, 0) * display.base:Inverse(), display.pose, true)
-		else
-			display.model:PivotTo(surface * CFrame.Angles(0, display.angle, 0))
-		end
-	end
-	if not window.isOpen() then
-		return
-	end
-	for _, card in cards do
-		local speed = if card.role == focusRole then 1.3 else 0.5
-		card.angle += dt * speed
-		local rig = card.rig
-		if rig then
-			DogAnimator.previewPose(card.pose, t)
-			DogAnimator.solve(rig, card.base * CFrame.Angles(0, card.angle, 0) * card.base:Inverse(), card.pose, false)
-		else
-			card.model:PivotTo(card.base * CFrame.Angles(0, card.angle, 0))
-		end
-	end
-end)
 
 return ClassShop

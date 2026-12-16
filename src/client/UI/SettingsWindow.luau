@@ -350,7 +350,7 @@ local function createRow(index: number, titleText: string): Frame
 		Parent = content,
 	})
 	local _, inset = PixelIcon.box(row, 2, {
-		layers = { PixelIcon.Outline, Colors.NavyLight },
+		layers = { PixelIcon.Outline, Colors.Marble },
 		shadow = false,
 		zIndex = 3,
 	})
@@ -359,11 +359,11 @@ local function createRow(index: number, titleText: string): Frame
 		Position = UDim2.fromOffset(inset + 12, 0),
 		Size = UDim2.new(0, 230, 1, 0),
 		Text = titleText,
-		TextColor3 = Colors.Marble,
+		TextColor3 = Colors.Dark,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 5,
 		Parent = row,
-	}, 12, 1)
+	}, 17, 0)
 	return row
 end
 
@@ -398,11 +398,11 @@ local function createStepperRow(
 		Position = UDim2.new(1, -(rightPad + btnW + 6), 0.5, 0),
 		Size = UDim2.fromOffset(valW, btnH),
 		Text = "",
-		TextColor3 = Colors.White,
+		TextColor3 = Colors.NavyLight,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 5,
 		Parent = row,
-	}, 12, 2)
+	}, 18, 0)
 	local minusBtn = PixelButton.text({
 		name = "Minus",
 		text = "-",

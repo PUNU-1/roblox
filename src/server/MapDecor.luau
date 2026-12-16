@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
+local Art = require(Shared:WaitForChild("GalleryArt"))
 local Server = script.Parent
 local ModelLibrary = require(Server:WaitForChild("ModelLibrary"))
 
@@ -496,9 +497,8 @@ MapDecor.FountainStub = FOUNTAIN_STUB
 
 -- Большая мраморная статуя на постаменте (R3): ступенчатый пьедестал, фигура в тоге со свитком и лавровым венком.
 -- Перед в −Z (y = 1.2, z = -1.56 оставлен чистым для frontPlaque).
-local function buildStatueStub(): Stub
+local function buildStatueStub(figure: Stub, scale: number): Stub
 	local marbleWarm = hex("E8DCC4")
-	local brassDark = hex("C9922A")
 	local list: Stub = {
 		{ name = "PlinthBase", size = Vector3.new(3.3, 0.34, 3.3), offset = CFrame.new(0, 0.17, 0), color = STONE, material = Enum.Material.Marble },
 		{ name = "Plinth", size = Vector3.new(3, 1.66, 3), offset = CFrame.new(0, 1.17, 0), color = STONE, material = Enum.Material.Marble },
@@ -508,37 +508,13 @@ local function buildStatueStub(): Stub
 		{ name = "PanelBack", size = Vector3.new(2.1, 1.15, 0.06), offset = CFrame.new(0, 1.18, 1.52), color = MARBLE, material = Enum.Material.Marble, collide = false },
 		{ name = "PanelL", size = Vector3.new(0.06, 1.15, 2.1), offset = CFrame.new(-1.52, 1.18, 0), color = MARBLE, material = Enum.Material.Marble, collide = false },
 		{ name = "PanelR", size = Vector3.new(0.06, 1.15, 2.1), offset = CFrame.new(1.52, 1.18, 0), color = MARBLE, material = Enum.Material.Marble, collide = false },
-		-- Ноги, сандалии и складки тоги
-		{ name = "FootL", size = Vector3.new(0.58, 0.26, 0.9), offset = CFrame.new(-0.46, 2.62, -0.18), color = marbleWarm, material = Enum.Material.Marble, collide = false },
-		{ name = "FootR", size = Vector3.new(0.58, 0.26, 0.9), offset = CFrame.new(0.46, 2.62, 0.08), color = marbleWarm, material = Enum.Material.Marble, collide = false },
-		{ name = "LegL", size = Vector3.new(2.3, 0.68, 0.68), offset = CFrame.new(-0.46, 3.7, -0.04) * CFrame.Angles(0, 0, rad(90)), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "LegR", size = Vector3.new(2.3, 0.68, 0.68), offset = CFrame.new(0.46, 3.7, 0.12) * CFrame.Angles(rad(-7), 0, rad(90)), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "Robe", size = Vector3.new(1.9, 1.85, 1.15), offset = CFrame.new(0, 4.45, 0.02), color = MARBLE, material = Enum.Material.Marble, collide = false },
-		{ name = "RobeFoldL", size = Vector3.new(1.75, 0.34, 0.34), offset = CFrame.new(-0.55, 4.45, -0.52) * CFrame.Angles(0, 0, rad(90)), color = marbleWarm, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "RobeFoldC", size = Vector3.new(1.85, 0.36, 0.36), offset = CFrame.new(0, 4.42, -0.55) * CFrame.Angles(0, 0, rad(90)), color = marbleWarm, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "RobeFoldR", size = Vector3.new(1.75, 0.34, 0.34), offset = CFrame.new(0.55, 4.45, -0.52) * CFrame.Angles(0, 0, rad(90)), color = marbleWarm, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		-- Торс, перевязь, свиток в левой руке, лавровый венок в поднятой правой
-		{ name = "Torso", size = Vector3.new(1.82, 2.05, 1.05), offset = CFrame.new(0, 6.05, 0), color = MARBLE, material = Enum.Material.Marble, collide = false },
-		{ name = "Chest", size = Vector3.new(1.56, 0.9, 1.12), offset = CFrame.new(0, 6.45, -0.05), color = MARBLE, material = Enum.Material.Marble, sphere = true, collide = false },
-		{ name = "Drape", size = Vector3.new(2.26, 0.44, 1.18), offset = CFrame.new(0, 6.32, 0) * CFrame.Angles(0, 0, rad(28)), color = marbleWarm, material = Enum.Material.Marble, collide = false },
-		{ name = "Clasp", size = Vector3.new(0.14, 0.36, 0.36), offset = CFrame.new(-0.68, 6.72, -0.56) * CFrame.Angles(0, rad(90), 0), color = GOLD, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "ShoulderL", size = Vector3.new(0.65, 0.65, 0.65), offset = CFrame.new(-1.1, 6.75, 0), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Ball, collide = false },
-		{ name = "ArmL", size = Vector3.new(1.85, 0.56, 0.56), offset = CFrame.new(-1.24, 5.85, -0.1) * CFrame.Angles(rad(-12), 0, rad(84)), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "HandL", size = Vector3.new(0.42, 0.42, 0.42), offset = CFrame.new(-1.35, 4.95, -0.28), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Ball, collide = false },
-		{ name = "Scroll", size = Vector3.new(1.1, 0.24, 0.24), offset = CFrame.new(-1.35, 4.95, -0.35) * CFrame.Angles(0, rad(75), 0), color = marbleWarm, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "ShoulderR", size = Vector3.new(0.65, 0.65, 0.65), offset = CFrame.new(1.1, 6.8, -0.05), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Ball, collide = false },
-		{ name = "ArmR", size = Vector3.new(2.15, 0.56, 0.56), offset = CFrame.new(1.32, 7.65, -0.18) * CFrame.Angles(rad(-10), 0, rad(68)), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "HandR", size = Vector3.new(0.42, 0.42, 0.42), offset = CFrame.new(1.72, 8.62, -0.34), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Ball, collide = false },
-		{ name = "Wreath", size = Vector3.new(0.16, 1.04, 1.04), offset = CFrame.new(1.78, 8.95, -0.36) * CFrame.Angles(0, 0, rad(90)), color = GOLD, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "WreathCore", size = Vector3.new(0.2, 0.62, 0.62), offset = CFrame.new(1.78, 8.95, -0.36) * CFrame.Angles(0, 0, rad(90)), color = brassDark, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "WreathGem", size = Vector3.new(0.22, 0.22, 0.22), offset = CFrame.new(1.78, 9.46, -0.36), color = RED, material = Enum.Material.Neon, shape = Enum.PartType.Ball, collide = false },
-		-- Голова с профилем и лавровой лентой
-		{ name = "Neck", size = Vector3.new(0.5, 0.48, 0.48), offset = CFrame.new(0, 7.18, 0) * CFrame.Angles(0, 0, rad(90)), color = MARBLE, material = Enum.Material.Marble, shape = Enum.PartType.Cylinder, collide = false },
-		{ name = "Head", size = Vector3.new(1.06, 1.18, 1.12), offset = CFrame.new(0, 7.8, -0.02), color = MARBLE, material = Enum.Material.Marble, sphere = true, collide = false },
-		{ name = "Nose", size = Vector3.new(0.16, 0.26, 0.22), offset = CFrame.new(0, 7.78, -0.58), color = MARBLE, material = Enum.Material.Marble, wedge = true, collide = false },
-		{ name = "Hair", size = Vector3.new(1.18, 1.02, 1.16), offset = CFrame.new(0, 8.05, 0.14), color = marbleWarm, material = Enum.Material.Marble, sphere = true, collide = false },
-		{ name = "Laurel", size = Vector3.new(0.14, 1.14, 1.14), offset = CFrame.new(0, 8.08, -0.02) * CFrame.Angles(rad(12), 0, rad(90)), color = GOLD, material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, collide = false },
 	}
+	for _,piece in figure do
+		local cf=piece.offset
+		piece.size*=scale
+		piece.offset=CFrame.new(0,2.52,0)*CFrame.new(cf.Position*scale)*cf.Rotation
+		table.insert(list,piece)
+	end
 	for _, x in { -1.48, 1.48 } do
 		for _, z in { -1.48, 1.48 } do
 			table.insert(list, { name = "PlinthCorner", size = Vector3.new(0.24, 1.66, 0.24), offset = CFrame.new(x, 1.17, z), color = marbleWarm, material = Enum.Material.Marble, collide = false })
@@ -546,7 +522,8 @@ local function buildStatueStub(): Stub
 	end
 	return list
 end
-local STATUE_STUB: Stub = buildStatueStub()
+local STATUE_STUB: Stub = buildStatueStub(Art.victory(),1.87)
+local galleryStatues={buildStatueStub(Art.bust(),1.56), STATUE_STUB, buildStatueStub(Art.lion(),1.42)}
 
 -- Сатурн (R3): многослойные полосы облаков, штормовой овал, многоступенчатые кольца с щелью Кассини,
 -- спутник Титан с дымкой атмосферы и ледяной спутник. Точка привязки — центр планеты.
@@ -813,12 +790,12 @@ local GEM_COLORS = { hex("E0245E"), hex("2E9BFF"), hex("3FD27F"), hex("B05CFF"),
 local function jewelry(room: Room)
 	local kit = room.kit
 	-- Красная ковровая дорожка вдоль зала и от двери к ней
-	local carpet = deco(room, "Carpet", Vector3.new(82, 0.05, 6), CFrame.new(-52, 0.025, 77), RED, Enum.Material.Fabric)
+	local carpet = deco(room, "Carpet", Vector3.new(82, 0.05, 6), CFrame.new(-52, 0.025, 77), hex("663989"), Enum.Material.Fabric)
 	for _, z in { -3.1, 3.1 } do
 		kit.decor("CarpetEdge", Vector3.new(82, 0.06, 0.3), carpet.CFrame * CFrame.new(0, 0.005, z), GOLD, Enum.Material.Fabric)
 	end
 	-- Кусок дорожки от двери зала (восточная стена, z 74..82) к большой дорожке
-	kit.decor("Carpet", Vector3.new(6, 0.05, 8), room.T * CFrame.new(-11, 0.026, 79), RED, Enum.Material.Fabric)
+	kit.decor("Carpet", Vector3.new(6, 0.05, 8), room.T * CFrame.new(-11, 0.026, 79), hex("663989"), Enum.Material.Fabric)
 	for _, spot in { { -88, 62 }, { -88, 92 } } do
 		columnAt(room, spot[1], spot[2], GOLD, Enum.Material.Metal)
 	end
@@ -986,10 +963,95 @@ local BUILDERS: { [string]: (Room, { Part }) -> () } = {
 }
 
 -- Украшает зал hall. T — поворот зала, r — его пол в координатах зала Скульптур, ceilingSlabs — плиты потолка (мир).
+-- Hall-local coordinates preserve all four rotations and existing door positions.
+local function dressGallery(room: Room, hall: string)
+	local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
+	local palette={Dinosaurs="9FC775",Jewelry="D99AFF",Space="63E3FF",Sculptures="FFCE92"}
+	local accent=hex(palette[hall])
+	local function detail(name,size,cf,color,mat)
+		local p=deco(room,name,size,cf,color,mat)
+		p.CanQuery=false
+		return p
+	end
+	local function ring(x,z,r,n,color,y)
+		local base=room.cf(CF(x,y,z))
+		for i=1,n do
+			local t=base*rot(0,i*2*math.pi/n,0)*CF(0,0,r)
+			local p=room.kit.decor("Marquetry",V(2*r*math.tan(math.pi/n)+.04,.036,.17),t,color,Enum.Material.Metal)
+			p.CanQuery=false
+		end
+	end
+	-- Pair of high friezes above display cases, visible from the entry.
+	for _,side in {"N","S"} do
+		local center,dir=wallPoint(room,side,-52,17.9)
+		local face=CFrame.lookAt(center,center+dir)
+		for _,dy in {-1.22,1.22} do
+			local line=room.kit.decor("Frieze",V(85,.19,.25),face*CF(0,dy,-.3),accent,Enum.Material.Metal)
+			line.CanQuery=false
+		end
+		for i=-4,4 do
+			local tile=room.kit.decor("FriezeSeal",V(1.2,1.2,.18),face*CF(i*9.4,0,-.35)*rot(0,0,rad(45)),accent,Enum.Material.Metal)
+			tile.CanQuery=false
+		end
+	end
+	if hall=="Space" then
+		for i,r in {4,9,15} do
+			ring(-50,77,r,24,i==2 and GOLD or accent,.065)
+			local a=i*2.4
+			local p=room.kit.decor("OrbitNode",V(.06,1.45,1.45),room.cf(CF(-50,.1,77))*rot(0,a,0)*CF(0,0,r)*rot(0,0,math.pi/2),GOLD,Enum.Material.Neon)
+			p.Shape=Enum.PartType.Cylinder
+			p.CanQuery=false
+		end
+		for i=1,8 do
+			detail("Sunray",V(.22,.04,5.5),CF(-50,.096,77)*rot(0,i*math.pi/8,0),GOLD,Enum.Material.Metal)
+		end
+	elseif hall=="Jewelry" then
+		-- Suspend the geode above the aisle, leaving the full floor width usable.
+		ring(-52,77,8,8,GOLD,.09)
+		ring(-52,77,7.4,8,accent,.095)
+		local center=room.cf(CF(-52,12.4,77))
+		for i=0,5 do
+			local axis=center*rot(0,i*math.pi/3,0)*CF(0,0,2.7)*rot(rad(23),0,0)
+			local p=room.kit.decor("Amethyst",V(2.1,5.8,2.1),axis,i%2==0 and hex("803BC5") or hex("B061EB"),Enum.Material.Glass)
+			p.CanQuery=false
+			local tip=room.kit.decor("CrystalTip",V(1.48,1.48,2.04),axis*CF(0,2.9,0)*rot(0,0,rad(45)),accent,Enum.Material.Neon)
+			tip.CanQuery=false
+		end
+		local core=detail("CrystalCore",V(4.7,4.7,4.7),CF(-52,13,77)*rot(rad(35),0,rad(45)),hex("AA54EF"),Enum.Material.Neon)
+		detail("Pendant",V(.14,5,.14),CF(-52,17.5,77),GOLD,Enum.Material.Metal)
+		local light=Instance.new("PointLight")
+		light.Color,light.Range,light.Brightness=accent,17,.84
+		light.Parent=core
+	elseif hall=="Dinosaurs" then
+		-- A trail of fossil footprints leads from the entrance to the skeleton.
+		for i=1,7 do
+			local base=CF(-12-i*3.4,.06,77+(-1)^i*1.65)
+			for j=-1,1 do
+				detail("FossilTrack",V(1.6,.065,.45),base*rot(0,rad(j*34),0)*CF(-.5,0,0),hex("38563B"),Enum.Material.Slate).Shape=Enum.PartType.Ball
+			end
+		end
+		for _,x in {-62,-57,-47,-42} do
+			for _,z in {70,84} do fern(room,x,z,.74) end
+		end
+	else
+		ring(-52,77,9.7,16,GOLD,.064)
+		ring(-52,77,10.5,16,hex("884635"),.064)
+		for _,x in {-66,-38} do
+			for _,z in {63,91} do
+				for _,y in {2,16.7,17.3} do
+					detail("GiltBand",V(.26,2.23,2.23),CF(x,y,z)*rot(0,0,rad(90)),GOLD,Enum.Material.Metal).Shape=Enum.PartType.Cylinder
+				end
+			end
+		end
+	end
+end
+
 function MapDecor.hall(kit: Kit, hall: string, T: CFrame, r: Rect, ceilingSlabs: { Part })
 	local builder = BUILDERS[hall]
 	if builder then
-		builder(newRoom(kit, T, r), ceilingSlabs)
+		local room=newRoom(kit,T,r)
+		builder(room, ceilingSlabs)
+		dressGallery(room,hall)
 	end
 end
 
@@ -1121,7 +1183,7 @@ local CASE_ITEMS = {
 	{ kind = "Mask", label = "GOLDEN MASK\nSouth America" },
 	{ kind = "Jewels", label = "ROYAL JEWELS\n17th century" },
 }
-local STATUE_LABELS = { "THE THINKER\nMarble", "GODDESS OF WISDOM\nMarble", "THE ATHLETE\nMarble", "THE POET\nMarble" }
+local STATUE_LABELS = { "CAESAR\nMarble", "WINGED VICTORY\nMarble", "THE GUARDIAN\nStone" }
 local BANNERS = {
 	{ text = "ANCIENT\nEGYPT", color = hex("1E4E79") },
 	{ text = "THE\nRENAISSANCE", color = hex("7A1E24") },
@@ -1158,12 +1220,21 @@ local function fillCase(kit: Kit, base: CFrame, kind: string)
 			for level = 1, stack do
 				local coin = kit.decor("Coin", Vector3.new(0.12, 0.55, 0.55), base * CFrame.new(-1.35 + (i - 1) * 0.9, 2.66 + level * 0.12, (i % 2) * 0.3 - 0.15) * CFrame.Angles(0, 0, rad(90)), GOLD, Enum.Material.Metal)
 				coin.Shape = Enum.PartType.Cylinder
+				if level==stack then
+					local seal=kit.decor("CoinSeal",Vector3.new(.026,.39,.39),coin.CFrame*CFrame.new(.065,0,0),hex("B07A35"),Enum.Material.Metal)
+					seal.Shape=Enum.PartType.Cylinder
+					kit.decor("CoinStar",Vector3.new(.036,.18,.18),coin.CFrame*CFrame.new(.083,0,0)*CFrame.Angles(.78,0,0),GOLD,Enum.Material.Metal)
+				end
 			end
 		end
 	elseif kind == "Scrolls" then
 		for i, x in { -0.8, 0.9 } do
 			local roll = kit.decor("Scroll", Vector3.new(1.5, 0.42, 0.42), base * CFrame.new(x, 2.95, (i - 1.5) * 0.6) * CFrame.Angles(0, rad(i * 12), 0), hex("E9D9B0"), Enum.Material.Fabric)
 			roll.Shape = Enum.PartType.Cylinder
+			local ribbon=kit.decor("Ribbon",Vector3.new(.24,.46,.46),roll.CFrame,hex("923043"),Enum.Material.Fabric)
+			ribbon.Shape=Enum.PartType.Cylinder
+			local wax=kit.decor("Seal",Vector3.new(.077,.25,.25),roll.CFrame*CFrame.new(0,.232,0)*CFrame.Angles(0,0,math.pi/2),GOLD,Enum.Material.Metal)
+			wax.Shape=Enum.PartType.Cylinder
 			for _, e in { -0.8, 0.8 } do
 				local cap = kit.decor("ScrollRod", Vector3.new(0.14, 0.55, 0.55), roll.CFrame * CFrame.new(e, 0, 0), hex("6B4A2E"), Enum.Material.Wood)
 				cap.Shape = Enum.PartType.Cylinder
@@ -1175,6 +1246,16 @@ local function fillCase(kit: Kit, base: CFrame, kind: string)
 		for _, x in { -0.25, 0.25 } do
 			kit.decor("MaskEye", Vector3.new(0.28, 0.14, 0.05), face * CFrame.new(x, 0.18, -0.16), hex("1A1A1A"))
 		end
+		for _,side in {-1,1} do
+			local rim=kit.decor("EarDisc",Vector3.new(.14,.44,.44),face*CFrame.new(.639*side,-.132,0)*CFrame.Angles(0,math.pi/2,0),GOLD,Enum.Material.Metal)
+			rim.Shape=Enum.PartType.Cylinder
+			kit.decor("Inlay",Vector3.new(.2,.2,.07),face*CFrame.new(.639*side,-.132,-.085)*CFrame.Angles(0,0,.785),hex("098078"))
+			for j=0,3 do
+				kit.decor("SunRay",Vector3.new(.16,.52,.12),face*CFrame.Angles(0,0,side*(.13+.246*j))*CFrame.new(0,.84,0),if j%2==0 then GOLD else hex("087D86"),Enum.Material.Metal)
+			end
+			kit.decor("Brow",Vector3.new(.44,.061,.095),face*CFrame.new(.265*side,.32,-.185)*CFrame.Angles(0,0,.18*side),hex("96582E"))
+		end
+		kit.decor("MaskNose",Vector3.new(.139,.335,.173),face*CFrame.new(0,.018,-.197),GOLD,Enum.Material.Metal)
 		kit.decor("MaskMouth", Vector3.new(0.4, 0.08, 0.05), face * CFrame.new(0, -0.35, -0.16), hex("1A1A1A"))
 		kit.decor("MaskGem", Vector3.new(0.18, 0.18, 0.05), face * CFrame.new(0, 0.5, -0.17) * CFrame.Angles(0, 0, rad(45)), hex("2E9BFF"), Enum.Material.Neon)
 		kit.decor("MaskStand", Vector3.new(0.15, 0.7, 0.15), base * CFrame.new(0, 2.95, 0.35), DARK_METAL, Enum.Material.Metal)
@@ -1214,7 +1295,7 @@ local GRID = {
 	rowOffset = 11, -- ряды экспонатов: на столько от середины дорожки
 	rowSpots = { 22, 33, 44 }, -- и на столько от центра
 	wallNS = { 18, 26, 34, 42, 50 }, -- южная и северная стены: лампа, дерево, банкетка, витрина, лампа
-	wallWE = { 14, 22, 38, 46, 52 }, -- западная и восточная (южная половина): лампа, дерево, банкетка, витрина, лампа
+	wallWE = { 9, 31, 38, 46, 52 }, -- западная и восточная (южная половина): лампа, дерево, банкетка, витрина, лампа
 	corner = 56, -- деревья в углах
 }
 
@@ -1230,7 +1311,7 @@ function MapDecor.centerEdges(kit: Kit, r: Rect)
 		frontPlaque(kit, base, 1.6, -1.06, item.label)
 	end
 	local function statue(position: Vector3, facing: Vector3)
-		local model = kit.place(Models.Statue, CFrame.lookAt(position, position + facing), STATUE_STUB)
+		local model = kit.place(Models.Statue, CFrame.lookAt(position, position + facing), galleryStatues[statueIndex%#galleryStatues+1])
 		model:SetAttribute("MapObstacle", true)
 		statueIndex += 1
 		frontPlaque(kit, model:GetPivot(), 1.2, -1.56, STATUE_LABELS[(statueIndex - 1) % #STATUE_LABELS + 1])
@@ -1307,7 +1388,7 @@ function MapDecor.centerEdges(kit: Kit, r: Rect)
 		end
 	end
 	-- Баннеры выставок высоко на стенах — между картинами той же сетки
-	local spots = { { "S", -26 }, { "S", 26 }, { "W", 22 }, { "W", -36 }, { "E", 22 }, { "E", -36 } }
+	local spots = { { "S", -26 }, { "S", 26 }, { "W", 34 }, { "W", -36 }, { "E", 34 }, { "E", -36 } }
 	for index, spot in spots do
 		banner(kit, r, spot[1], spot[2], BANNERS[index])
 	end

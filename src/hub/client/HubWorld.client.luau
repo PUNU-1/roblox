@@ -68,7 +68,10 @@ local function registerReward(folder: Instance, modelName: string, promptName: s
 			end
 		end))
 	end
-	table.insert(zones, { key = modelName, pad = padInst, open = openFn, inside = false })
+	-- Opening gifts is always an explicit choice, even when passing the chest.
+	if modelName ~= MapSchema.GiftChest then
+		table.insert(zones, { key = modelName, pad = padInst, open = openFn, inside = false })
+	end
 end
 
 local worldFolder = map:WaitForChild(MapSchema.HubWorld, 15)

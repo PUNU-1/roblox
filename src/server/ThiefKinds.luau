@@ -605,16 +605,7 @@ local function cutter(): Model?
 	return model
 end
 
--- Всё, что носят на голове, у копии игрока остаётся (как у настоящих охранников, решение 55).
-local HEAD_TYPES: { [Enum.AccessoryType]: boolean } = {
-	[Enum.AccessoryType.Hat] = true,
-	[Enum.AccessoryType.Hair] = true,
-	[Enum.AccessoryType.Face] = true,
-	[Enum.AccessoryType.Eyebrow] = true,
-	[Enum.AccessoryType.Eyelash] = true,
-}
-
--- Фальшивый охранник: аватар игрока (лицо, голова, шапки, волосы, рост) в тёмно-синей форме охраны,
+-- Фальшивый охранник: стандартное тело охранника в тёмно-синей форме охраны,
 -- со значком, костюмом его класса и фонариком — как настоящий охранник на смене.
 local function fakeGuard(player: Player?): Model?
 	local description: HumanoidDescription? = nil
@@ -642,7 +633,6 @@ local function fakeGuard(player: Player?): Model?
 	look.Shirt = 0
 	look.Pants = 0
 	look.GraphicTShirt = 0
-	look.NeckAccessory = ""
 	look.ShouldersAccessory = ""
 	look.FrontAccessory = ""
 	look.BackAccessory = ""
@@ -650,7 +640,7 @@ local function fakeGuard(player: Player?): Model?
 	pcall(function()
 		local keep = {}
 		for _, accessory in look:GetAccessories(true) do
-			if HEAD_TYPES[accessory.AccessoryType] then
+			if Uniform.keepsAccessory(accessory.AccessoryType) then
 				table.insert(keep, accessory)
 			end
 		end

@@ -39,12 +39,16 @@ function LevelBar.new(parent: Instance, touchOnly: boolean, onActivated: (() -> 
 		Parent = parent,
 	})
 	local box, inset = PixelIcon.box(frame, 3, {
-		layers = { PixelIcon.Outline, Colors.Gold, Colors.Navy },
+		layers = { PixelIcon.Outline, Colors.Marble, Colors.Navy },
 		shadow = true,
 	})
+	local portrait = PixelIcon.new("Guard", false, 4)
+	portrait.Size = UDim2.fromOffset(38, 38)
+	portrait.Position = UDim2.fromOffset(inset, inset)
+	portrait.Parent = frame
 	local topRow = Theme.new("Frame", {
 		Name = "TopRow",
-		Position = UDim2.fromOffset(inset + 6, inset + 3),
+		Position = UDim2.fromOffset(inset + 42, inset + 1),
 		Size = UDim2.fromOffset(108, 18),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
@@ -86,17 +90,17 @@ function LevelBar.new(parent: Instance, touchOnly: boolean, onActivated: (() -> 
 	local rankLabel = Theme.pixelLabel({
 		Name = "Rank",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -inset - 6, 0, inset + 8),
-		Size = UDim2.new(1, -2 * inset - 114, 0, 8),
+		Position = UDim2.new(1, -inset - 6, 0, inset + 4),
+		Size = UDim2.new(1, -2 * inset - 121, 0, 14),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 3,
 		Parent = frame,
-	}, 8, 1)
+	}, 11, 1)
 	local track = Theme.new("Frame", {
 		Name = "Track",
-		Position = UDim2.fromOffset(inset + 6, inset + 26),
-		Size = UDim2.new(1, -2 * inset - 12, 0, 14),
+		Position = UDim2.fromOffset(inset + 42, inset + 23),
+		Size = UDim2.new(1, -2 * inset - 48, 0, 15),
 		BackgroundColor3 = Colors.Dark,
 		BorderSizePixel = 0,
 		ZIndex = 3,
@@ -105,17 +109,19 @@ function LevelBar.new(parent: Instance, touchOnly: boolean, onActivated: (() -> 
 	local fill = Theme.new("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Colors.Green,
+		BackgroundColor3 = Colors.Turquoise,
 		BorderSizePixel = 0,
 		ZIndex = 4,
 		Parent = track,
 	})
+	Theme.corner(7).Parent = track
+	Theme.corner(7).Parent = fill
 	local xpLabel = Theme.pixelLabel({
 		Name = "Xp",
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 5,
 		Parent = track,
-	}, 8, 1)
+	}, 11, 1)
 
 	local readyDot = PixelIcon.new("Dot", true, 8)
 	readyDot.AnchorPoint = Vector2.new(1, 0)
@@ -169,7 +175,7 @@ function LevelBar.new(parent: Instance, touchOnly: boolean, onActivated: (() -> 
 		levelLabel.Text = ("LV %d"):format(level)
 		rankLabel.Text = rank.Name
 		rankLabel.TextColor3 = rank.Color
-		fill.BackgroundColor3 = rank.Color
+		fill.BackgroundColor3 = Colors.Turquoise
 		local part = if need > 0 then into / need else 1
 		TweenService:Create(fill, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(part, 1) }):Play()
 		local canPrestige = Progress.canPrestige(xp, prestige)

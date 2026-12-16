@@ -635,6 +635,30 @@ function TrapService.beginNight()
 end
 
 -- Сохранение забега (этап 11, U4): экспонаты с лазерной сеткой и сигнализация.
+function TrapService.saveDeposits(data: { [string]: number })
+ if not alarmOwned then data.Alarm = alarmPaid end
+ for exhibit, grid in grids do
+  if not grid.model and grid.paid > 0 then data["Grid/" .. exhibit.id] = grid.paid end
+ end
+end
+
+function TrapService.restoreDeposits(data: { [string]: number })
+ if not alarmOwned then
+  alarmPaid = math.clamp(math.floor(tonumber(data.Alarm) or 0), 0, Alarm.Price - 1)
+  refreshAlarmPrompt()
+ end
+ for _, exhibit in ExhibitService.list() do
+  local amount = tonumber(data["Grid/" .. exhibit.id])
+  if amount and amount > 0 then
+   local grid = ensureGrid(exhibit)
+   if grid and not grid.model then
+    grid.paid = math.min(math.floor(amount), Laser.Price - 1)
+    refreshGridPrompt(grid)
+   end
+  end
+ end
+end
+
 function TrapService.snapshot(): ({ string }, boolean)
 	local list = {}
 	for exhibit, grid in grids do

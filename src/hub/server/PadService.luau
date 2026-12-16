@@ -64,6 +64,7 @@ type Pad = {
 	endsAt: number, -- когда кончится отсчёт; 0 — отсчёта нет
 	state: string, -- GameState.PadState
 	stateUntil: number, -- Blocked — до какого времени висит надпись; Launching — когда сдаться и открыть фургон
+	draft: number,
 	launchToken: number,
 	message: string,
 }
@@ -77,6 +78,7 @@ local launcher: Launcher = function(_team: { Player }, _run: Run)
 end
 local lastTouch: { [Player]: number } = {}
 local lastRemote: { [Player]: number } = {}
+local lastSelect: { [Player]: number } = {}
 local friendCache: { [string]: boolean } = {}
 local friendPending: { [string]: boolean } = {}
 local friendWaiters: { [Player]: boolean } = {}
@@ -220,6 +222,10 @@ end
 
 -- Ушёл создатель — им становится следующий; сохранение было у прежнего, поэтому дальше новая игра.
 local function creatorChanged(pad: Pad)
+	if pad.state == PadState.Creating then
+		pad.state = PadState.Open
+		pad.stateUntil = 0
+	end
 	if #pad.members == 0 then
 		resetConfig(pad)
 		return
@@ -397,7 +403,11 @@ end
 
 local function findFreeSeat(pad: Pad): Seat?
 	for _, seat in pad.seats do
-		if seat.Occupant == nil then
+		local assigned=false
+		for _,taken in pad.seatOf do
+			if taken==seat then assigned=true; break end
+		end
+		if seat.Occupant==nil and not assigned then
 			return seat
 		end
 	end
@@ -415,6 +425,9 @@ local function seatPlayer(pad: Pad, player: Player): boolean
 	pad.seatOf[player] = seat
 	pad.joinedAt[player] = now()
 	setPlayerPad(player, pad.index)
+	if player.Character then
+		player.Character:PivotTo(seat.CFrame * CFrame.new(0, 2, 0))
+	end
 	seat:Sit(humanoid)
 	AnalyticsService.funnelStep(player, Config.Analytics.Funnel.EnteredVan)
 	if #pad.members == 2 and pad.teamAt == 0 then
@@ -423,20 +436,11 @@ local function seatPlayer(pad: Pad, player: Player): boolean
 	return true
 end
 
--- Игрок рядом с фургоном (окно открыто недавно, мог чуть отойти).
-local function nearPad(pad: Pad, player: Player): boolean
-	local alive, humanoid, root = isAlive(player)
-	if not (alive and humanoid and root) then
-		return false
-	end
-	return (root.Position - pad.model:GetPivot().Position).Magnitude <= Barrier.TouchDistance * 2
-end
-
 local function tryJoin(pad: Pad, player: Player)
 	if pad.state ~= PadState.Open or PadService.isLaunching(player) then
 		return
 	end
-	if table.find(pad.members, player) or padOfPlayer(player) ~= nil or not nearPad(pad, player) then
+	if table.find(pad.members, player) or padOfPlayer(player) ~= nil then
 		return
 	end
 	local creator = pad.members[1]
@@ -464,7 +468,7 @@ local function tryJoin(pad: Pad, player: Player)
 				if ok and creator.Parent and player.Parent then
 					friendCache[key] = result == true
 				end
-				if ok and result == true and player.Parent then
+				if ok and result == true and player.Parent and pad.members[1]==creator then
 					tryJoin(pad, player)
 				elseif player.Parent then
 					banner({ player }, ("Friends of %s only"):format(creator.DisplayName), "danger")
@@ -481,8 +485,41 @@ local function tryJoin(pad: Pad, player: Player)
 	end
 end
 
+local function onLeave(player: Player)
+	local pad = padOfPlayer(player)
+	if not pad or pad.state == PadState.Launching then
+		return
+	end
+	local seat = pad.seatOf[player]
+	local slot = if seat then table.find(pad.seats, seat) else nil
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		humanoid.Sit = false
+	end
+	if seat then
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+	end
+	removeMember(pad, player)
+	publish(pad)
+	task.delay(0.05, function()
+		if player.Parent and not padOfPlayer(player) and pad.state ~= PadState.Launching then
+			movePlayerToExit(pad, player, slot)
+		end
+	end)
+end
+
 local function update(pad: Pad)
 	local time = now()
+	if pad.state == PadState.Creating and time >= pad.stateUntil and pad.members[1] then
+		local owner = pad.members[1]
+		onLeave(owner)
+		banner({owner}, "Room setup expired. Choose a van again.", "info")
+		return
+	end
 	if pad.state == PadState.Launching then
 		local still: { Player } = {}
 		for _, player in pad.members do
@@ -607,13 +644,49 @@ local function remoteRateOk(player: Player): boolean
 	return true
 end
 
--- Создатель настроил пустой фургон в окне VAN и нажал START.
-local function onConfigure(player: Player, index: any, seats: any, access: any, difficulty: any, mode: any)
-	if not remoteRateOk(player) then
+local function ownsDraft(pad: Pad, player: Player, draft: any): boolean
+	return pad.state == PadState.Creating and pad.members[1] == player and pad.draft == draft
+end
+
+local function selectVan(player: Player, pad: Pad, expectedLeader: any, solo: boolean?)
+	if padOfPlayer(player) or not isAlive(player) then return end
+	if pad.state ~= PadState.Open or (pad.members[1] and pad.members[1].UserId or nil) ~= expectedLeader then
+		banner({player}, "Van unavailable. Please choose another.", "info")
 		return
 	end
+	if pad.members[1] then
+		Remotes.get(Remotes.Names.VanOpen):FireClient(player,pad.index,nil,nil,expectedLeader)
+		return
+	end
+	-- Lock before any yielding save lookup. A new draft invalidates older callbacks.
+	pad.draft += 1
+	local draft=pad.draft
+	pad.state=PadState.Creating
+	pad.stateUntil=now()+90
+	if not seatPlayer(pad,player) then
+		creatorChanged(pad)
+		publish(pad)
+		banner({player}, "Unable to sit. Try again.", "info")
+		return
+	end
+	publish(pad)
+	task.spawn(function()
+		local ok,save,loaded=pcall(RunSave.summary,player.UserId,solo == true)
+		if not player.Parent or not ownsDraft(pad,player,draft) then return end
+		if not ok or loaded == false then
+			onLeave(player)
+			banner({player},"Could not load your save. Please retry.","danger")
+			return
+		end
+		pad.stateUntil=now()+90
+		Remotes.get(Remotes.Names.VanOpen):FireClient(player,pad.index,save,draft,nil,pad.stateUntil,solo == true)
+	end)
+end
+
+-- Создатель настроил пустой фургон в окне VAN и нажал START.
+local function onConfigure(player: Player, index: any, seats: any, access: any, difficulty: any, mode: any, draft: any)
 	local pad = padByIndex(index)
-	if not pad or pad.state ~= PadState.Open or #pad.members > 0 then
+	if not pad or not ownsDraft(pad,player,draft) then
 		return
 	end
 	if typeof(seats) ~= "number" or seats ~= math.floor(seats) or seats < 1 or seats > Config.Players.Max then
@@ -628,14 +701,13 @@ local function onConfigure(player: Player, index: any, seats: any, access: any, 
 	if mode ~= "New" and mode ~= "Continue" then
 		return
 	end
-	if padOfPlayer(player) ~= nil or PadService.isLaunching(player) or not nearPad(pad, player) then
-		return
-	end
 	local saveNight = 0
 	local level: string = difficulty
 	if mode == "Continue" then
-		local save = RunSave.summary(player.UserId) -- может подождать DataStore
-		if not save then
+		local ok,save,loaded = pcall(RunSave.summary,player.UserId,true)
+		if not ownsDraft(pad,player,draft) then return end
+		if not ok or loaded == false or not save then
+			onLeave(player)
 			banner({ player }, "No saved run", "danger")
 			return
 		end
@@ -643,7 +715,7 @@ local function onConfigure(player: Player, index: any, seats: any, access: any, 
 		saveNight = save.night
 	end
 	-- пока ждали DataStore, фургон могли занять
-	if not player.Parent or pad.state ~= PadState.Open or #pad.members > 0 or padOfPlayer(player) ~= nil then
+	if not player.Parent or not ownsDraft(pad,player,draft) then
 		return
 	end
 	resetConfig(pad)
@@ -652,55 +724,24 @@ local function onConfigure(player: Player, index: any, seats: any, access: any, 
 	pad.difficulty = level
 	pad.mode = mode
 	pad.saveNight = saveNight
-	if not seatPlayer(pad, player) then
-		resetConfig(pad)
-		return
-	end
+	pad.state = PadState.Open
+	pad.stateUntil = 0
 	pad.createdAt = now()
+	AnalyticsService.custom(player, if access == "OnlyMe" then "SoloConfigured" else "TeamConfigured", 1)
 	if access == "OnlyMe" then
 		pad.startAt = now() -- только я — едет сразу
 	end
 	update(pad)
 end
 
-local function onJoin(player: Player, index: any)
+local function onJoin(player: Player, index: any, leaderId: any)
 	if not remoteRateOk(player) then
 		return
 	end
 	local pad = padByIndex(index)
-	if pad then
+	if pad and pad.members[1] and pad.members[1].UserId==leaderId then
 		tryJoin(pad, player)
 	end
-end
-
-local function onLeave(player: Player)
-	if not remoteRateOk(player) then
-		return
-	end
-	local pad = padOfPlayer(player)
-	if not pad or pad.state == PadState.Launching then
-		return
-	end
-	local seat = pad.seatOf[player]
-	local slot = if seat then table.find(pad.seats, seat) else nil
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if humanoid then
-		humanoid.Sit = false
-	end
-	if seat then
-		local weld = seat:FindFirstChild("SeatWeld")
-		if weld then
-			weld:Destroy()
-		end
-	end
-	removeMember(pad, player)
-	publish(pad)
-	task.delay(0.05, function()
-		if player.Parent and pad.state ~= PadState.Launching then
-			movePlayerToExit(pad, player, slot)
-		end
-	end)
 end
 
 local function onStart(player: Player)
@@ -731,16 +772,15 @@ local function onBarrierTouched(pad: Pad, hit: BasePart)
 		return
 	end
 	lastTouch[player] = time
+	if pad.state==PadState.Creating then
+		banner({player},"Room locked while the host sets up.","info")
+		return
+	end
 	if pad.state ~= PadState.Open then
 		banner({ player }, if pad.message ~= "" then pad.message else ("Van %d is leaving"):format(pad.index), "info")
 		return
 	end
-	task.spawn(function()
-		local save = if #pad.members == 0 then RunSave.summary(player.UserId) else nil
-		if player.Parent then
-			Remotes.get(Remotes.Names.VanOpen):FireClient(player, pad.index, save)
-		end
-	end)
+	selectVan(player,pad,if pad.members[1] then pad.members[1].UserId else nil)
 end
 
 function PadService.init(models: { Model })
@@ -795,6 +835,7 @@ function PadService.init(models: { Model })
 			endsAt = 0,
 			state = PadState.Open,
 			stateUntil = 0,
+			draft = 0,
 			launchToken = 0,
 			message = "",
 		}
@@ -826,7 +867,7 @@ function PadService.init(models: { Model })
 						removeMember(pad, player)
 						publish(pad)
 						task.defer(function()
-							if player.Parent and pad.state ~= PadState.Launching then
+							if player.Parent and not padOfPlayer(player) and pad.state ~= PadState.Launching then
 								movePlayerToExit(pad, player, seatIndex)
 							end
 						end)
@@ -837,6 +878,16 @@ function PadService.init(models: { Model })
 		end
 	end
 
+	Remotes.get(Remotes.Names.VanSelect).OnServerEvent:Connect(function(player,index,leaderId,solo)
+		if os.clock()-(lastSelect[player] or -math.huge)<Settings.RemoteCooldown then return end
+		lastSelect[player]=os.clock()
+		local pad=padByIndex(index)
+		if pad then selectVan(player,pad,leaderId,solo == true) end
+	end)
+	Remotes.get(Remotes.Names.VanCancel).OnServerEvent:Connect(function(player,index,draft)
+		local pad=padByIndex(index)
+		if pad and ownsDraft(pad,player,draft) then onLeave(player) end
+	end)
 	Remotes.get(Remotes.Names.VanConfigure).OnServerEvent:Connect(onConfigure)
 	Remotes.get(Remotes.Names.VanJoin).OnServerEvent:Connect(onJoin)
 	Remotes.get(Remotes.Names.VanLeave).OnServerEvent:Connect(onLeave)
@@ -853,6 +904,7 @@ function PadService.init(models: { Model })
 		friendWaiters[player] = nil
 		lastTouch[player] = nil
 		lastRemote[player] = nil
+		lastSelect[player] = nil
 		RunSave.forget(player.UserId)
 		local pad = padOfPlayer(player)
 		if pad then

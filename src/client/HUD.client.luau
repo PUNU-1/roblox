@@ -13,12 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
-local Progress = require(Shared:WaitForChild("Progress"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ClassCards = require(script.Parent:WaitForChild("UI"):WaitForChild("ClassCards"))
 local PixelButton = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelButton"))
-local GoalBar = require(script.Parent:WaitForChild("UI"):WaitForChild("GoalBar"))
 local PixelIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelIcon"))
 local SettingsWindow = require(script.Parent:WaitForChild("UI"):WaitForChild("SettingsWindow"))
 local MobileMenu = require(script.Parent:WaitForChild("UI"):WaitForChild("MobileMenu"))
@@ -127,12 +125,11 @@ local function updateSettingsButton()
 	settingsButton.root.Visible = allowed
 	inviteButton.root.Visible = allowed
 	if allowed then
-		local onShift = localPlayer:GetAttribute(PlayerAttr.InRound) == true
-		local statsVisible = phase == Phase.Day or phase == Phase.Night
-		local slot = (if onShift then 1 else 0) + (if statsVisible then 1 else 0)
+		local inGame = phase == Phase.Day or phase == Phase.Night
+		local y = if inGame then 62 + settingsButton.height() + 8 else 62
 		local step = settingsButton.width() + Config.Settings.ButtonGap
-		settingsButton.root.Position = UDim2.new(1, -(12 + slot * step), 0, 62)
-		inviteButton.root.Position = UDim2.new(1, -(12 + (slot + 1) * step), 0, 62)
+		settingsButton.root.Position = UDim2.new(1, -12, 0, y)
+		inviteButton.root.Position = UDim2.new(1, -(12 + step), 0, y)
 	elseif SettingsWindow.isOpen() then
 		SettingsWindow.close()
 	end
@@ -173,6 +170,7 @@ local topBar = Theme.new("Frame", {
 	BackgroundTransparency = 1, -- без рамки и фона: пиксельный шрифт с чёрной обводкой (этап 5, блок D)
 	Parent = gui,
 })
+Theme.new("UISizeConstraint", { MaxSize = Vector2.new(530, 46), Parent = topBar })
 local topLabel = Theme.label({ Size = UDim2.fromScale(1, 1), MaxTextSize = 20, TextWrapped = TOUCH_TOP, Parent = topBar })
 
 local moneyFrame = Theme.new("Frame", {
@@ -197,6 +195,7 @@ if moneyPlate then
 	moneyLabel.Position = UDim2.fromOffset(36, 0)
 	moneyLabel.Size = UDim2.new(1, -36, 1, 0)
 end
+local phaseArt: { [string]: Frame } = {}
 local timerPlate = PixelIcon.plate(topBar, "Timer", 1)
 local topPad = if TOUCH_TOP and not timerPlate then 2 else 6
 Theme.padding(topPad).Parent = topBar
@@ -205,11 +204,15 @@ if timerPlate then
 	timerPlate.Size = UDim2.new(1, 2 * topPad, 1, 2 * topPad)
 	topLabel.ZIndex = 3
 	if not TOUCH_TOP then
-		local clock = PixelIcon.new("Clock", true, 3)
-		clock.AnchorPoint = Vector2.new(0, 0.5)
-		clock.Position = UDim2.new(0, 4, 0.5, 0)
-		clock.Size = UDim2.fromOffset(28, 28)
-		clock.Parent = topBar
+		for _, name in { "Clock", "Moon", "Sun" } do
+			local icon = PixelIcon.new(name, false, 3)
+			icon.AnchorPoint = Vector2.new(0, 0.5)
+			icon.Position = UDim2.new(0, 4, 0.5, 0)
+			icon.Size = UDim2.fromOffset(30, 30)
+			icon.Visible = name == "Clock"
+			icon.Parent = topBar
+			phaseArt[name] = icon
+		end
 		topLabel.Position = UDim2.fromOffset(36, 0)
 		topLabel.Size = UDim2.new(1, -36, 1, 0)
 	end
@@ -222,7 +225,7 @@ Theme.pixelize(topLabel, moneyLabel)
 local diffBadge = Theme.new("Frame", {
 	Name = "DifficultyBadge",
 	AnchorPoint = if TOUCH_TOP then Vector2.new(1, 0) else Vector2.new(0, 0),
-	Position = if TOUCH_TOP then UDim2.new(1, -12, 0, 10) else UDim2.new(0, 14, 0, 16),
+	Position = if TOUCH_TOP then UDim2.new(1, -12, 0, 10) else UDim2.new(0, 14, 0, 62),
 	Size = UDim2.fromOffset(108, 28),
 	BackgroundTransparency = 1,
 	Visible = false,
@@ -418,7 +421,7 @@ end)
 ---------------------------------------------------------------- итог ночи
 
 local PANEL_SOLO_W = 640
-local PANEL_H = 584
+local PANEL_H = 500
 local CHOICE_H = 114
 
 local resultsFrame = Theme.new("Frame", {
@@ -451,9 +454,21 @@ local resultsPanel = Theme.new("Frame", {
 	BackgroundColor3 = Colors.Navy,
 	ZIndex = 5,
 	Parent = resultsContainer,
-}, { Theme.corner(18), Theme.stroke(Colors.Gold, 3), Theme.padding(16) })
+})
+Theme.passPanel(resultsPanel, Colors.Gold, 16)
+Theme.new("Frame", {
+	Name = "ShiftHeader", Size = UDim2.new(1,0,0,54), BackgroundColor3 = Colors.Dark,
+	BorderSizePixel = 0, ZIndex = 4, Parent = resultsPanel,
+}, { Theme.corner(8) })
 
-local resultsTitle = Theme.label({ Size = UDim2.new(1, 0, 0, 54), MaxTextSize = 50, ZIndex = 5, Parent = resultsPanel })
+local winIcon = PixelIcon.new("Medal", false, 6)
+local lossIcon = PixelIcon.new("Painting", false, 6)
+for _, icon in { winIcon, lossIcon } do
+	icon.Position = UDim2.fromOffset(2, 1)
+	icon.Size = UDim2.fromOffset(52, 52)
+	icon.Parent = resultsPanel
+end
+local resultsTitle = Theme.label({ Position = UDim2.fromOffset(60, 0), Size = UDim2.new(1, -120, 0, 54), MaxTextSize = 50, ZIndex = 5, Parent = resultsPanel })
 local resultsCaught = Theme.label({
 	Position = UDim2.fromOffset(0, 56),
 	Size = UDim2.new(1, 0, 0, 28),
@@ -476,7 +491,7 @@ local resultsDifficulty = Theme.label({
 local resultsLeftCol = Theme.new("Frame", {
 	Name = "LeftColumn",
 	Position = UDim2.fromOffset(0, 114),
-	Size = UDim2.new(1, 0, 0, 392),
+	Size = UDim2.new(1, 0, 0, 307),
 	BackgroundTransparency = 1,
 	ZIndex = 5,
 	Parent = resultsPanel,
@@ -503,52 +518,37 @@ local resultsDiamonds = Theme.label({
 	Parent = resultsLeftCol,
 })
 Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = resultsDiamonds })
+-- A single set of columns keeps the names and all four totals aligned on small screens.
+local columns = {0.02, 0.365, 0.505, 0.655, 0.83, 0.99}
+local function resultCell(row: Frame, index: number, value: string, color: Color3, size: number)
+	Theme.label({
+		Position = UDim2.fromScale(columns[index],0), Size = UDim2.new(columns[index+1]-columns[index],-3,1,0),
+		Text = value, TextColor3 = color, Font = if index == 1 then Theme.BodyFont else Theme.Font,
+		TextXAlignment = if index == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
+		MaxTextSize = size, ZIndex = 6, Parent = row,
+	})
+end
+local columnsHeader = Theme.new("Frame", {
+	Position = UDim2.fromOffset(0,66), Size = UDim2.new(1,0,0,23),
+	BackgroundTransparency = 1, ZIndex = 5, Parent = resultsLeftCol,
+})
+for i, value in {"GUARD","CAUGHT","PAY","WALLET","GEMS"} do
+	resultCell(columnsHeader,i,value,Colors.Gray,15)
+end
 local resultsList = Theme.new("Frame", {
-	Position = UDim2.fromOffset(0, 68),
-	Size = UDim2.new(1, 0, 0, 146),
-	BackgroundTransparency = 1,
-	ZIndex = 5,
-	Parent = resultsLeftCol,
+	Position = UDim2.fromOffset(0,93), Size = UDim2.new(1,0,0,159),
+	BackgroundTransparency = 1, ZIndex = 5, Parent = resultsLeftCol,
 })
-Theme.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = resultsList })
--- Низ панели (этап 6, блок H2): полоска до ближайшей награды, «чуть-чуть не хватило» на GAME OVER
-local resultsExtras = Theme.new("Frame", {
-	Name = "Extras",
-	Position = UDim2.fromOffset(0, 220),
-	Size = UDim2.new(1, 0, 0, 168),
-	BackgroundTransparency = 1,
-	ZIndex = 5,
-	Parent = resultsLeftCol,
+Theme.new("UIListLayout", {Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder,Parent=resultsList})
+local recordLine = Theme.label({
+	Name = "ShiftSummary", Position = UDim2.fromOffset(0,261), Size = UDim2.new(1,0,0,37),
+	TextColor3 = Colors.Marble, MaxTextSize = 19, ZIndex = 5, Parent = resultsLeftCol,
 })
--- GAME OVER (этап 6, блок H2): крупно ближайшая цель — «1 NIGHT TO BEAT YOUR RECORD!», «30 💎 TO TECHNICIAN»
-local nearMiss = Theme.label({
-	Name = "NearMiss",
-	Size = UDim2.new(1, 0, 0, 40),
-	TextColor3 = Colors.Gold,
-	MaxTextSize = 34,
-	Visible = false,
-	ZIndex = 6,
-	Parent = resultsExtras,
-})
-Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 3, Parent = nearMiss })
-local resultsGoal = GoalBar.new(resultsExtras, { width = 380, zIndex = 6 })
--- GAME OVER (этап 6, блок H2): «Your friend Alex survived 9 nights — beat it!» (рекорды друзей; нет данных — пусто)
-local friendRecord = Theme.label({
-	Name = "FriendRecord",
-	Position = UDim2.new(0, 0, 0, 104),
-	Size = UDim2.new(1, 0, 0, 24),
-	Font = Theme.BodyFont,
-	TextColor3 = Colors.Turquoise,
-	MaxTextSize = 20,
-	Visible = false,
-	ZIndex = 6,
-	Parent = resultsExtras,
-})
-resultsGoal.frame.AnchorPoint = Vector2.new(0.5, 0)
-resultsGoal.frame.Position = UDim2.fromScale(0.5, 0)
+Theme.new("Frame", {Name="Rule", Position=UDim2.fromOffset(0,417), Size=UDim2.new(1,0,0,2),
+	BackgroundColor3=Colors.Gold, BorderSizePixel=0, ZIndex=5, Parent=resultsPanel})
 
 local resultsFooter = Theme.label({
-	Position = UDim2.fromOffset(0, 516),
+	Position = UDim2.fromOffset(0, 425),
 	Size = UDim2.new(1, 0, 0, 34),
 	Font = Theme.BodyFont,
 	TextColor3 = Colors.Gray,
@@ -618,7 +618,7 @@ end
 watchViewport()
 local camPropConn = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchViewport)
 -- Этап 6, блок H2: PLAY AGAIN крупнее, ярче и «дышит», LOBBY — маленькая и спокойная
-local AGAIN_COLOR = Color3.fromHex("56D97F")
+local AGAIN_COLOR = Colors.Gold
 -- Пиксельные кнопки с текстом, как в хабе (этап 5, блок D)
 local chooseEnd: (choice: string) -> ()
 local againButton = PixelButton.text({
@@ -634,7 +634,6 @@ local againButton = PixelButton.text({
 	end,
 })
 againButton.root.Modal = true -- курсор свободен, пока кнопки на экране
-local againScale = Theme.new("UIScale", { Parent = againButton.root })
 local lobbyButton = PixelButton.text({
 	name = "Lobby",
 	text = if touchOnly then "LOBBY" else "LOBBY [L]",
@@ -687,8 +686,8 @@ local function refreshChoice()
 	local chosen = myChoice()
 	local locked = chosen ~= ""
 	-- Выбранная — золотая, другая после выбора бледнеет
-	againButton.setColor(if chosen == "PlayAgain" then Colors.Gold else AGAIN_COLOR)
-	lobbyButton.setColor(if chosen == "Lobby" then Colors.Gold else Colors.NavyLight)
+	againButton.setColor(if chosen == "PlayAgain" then Colors.Turquoise else AGAIN_COLOR)
+	lobbyButton.setColor(if chosen == "Lobby" then Colors.Turquoise else Colors.NavyLight)
 	againButton.setEnabled(not locked or chosen == "PlayAgain")
 	lobbyButton.setEnabled(not locked or chosen == "Lobby")
 	if chosen == "PlayAgain" then
@@ -702,31 +701,9 @@ end
 
 -- «Чуть-чуть не хватило» (этап 6, блок H2): до личного рекорда пара ночей — об этом; побил рекорд — праздник;
 -- иначе — ближайшая награда (класс, задание, уровень). Только честные цели, без давления.
-local function nearMissText(survivedNights: number, best: number, countsForRecords: boolean): string
-	if countsForRecords and best > 0 and survivedNights > best then
-		return ("NEW PERSONAL RECORD: %d NIGHTS!"):format(survivedNights)
-	end
-	if not countsForRecords then
-		local goal = GoalBar.current()
-		if goal then
-			return goal.near
-		end
-		return "EASY MODE - DOES NOT COUNT FOR RECORDS"
-	end
-	local gap = best + 1 - survivedNights
-	if best > 0 and gap >= 1 and gap <= Config.GameOver.NearRecordNights then
-		return if gap == 1 then "1 NIGHT TO BEAT YOUR RECORD!" else ("%d NIGHTS TO BEAT YOUR RECORD!"):format(gap)
-	end
-	local goal = GoalBar.current()
-	if goal then
-		return goal.near
-	end
-	return if best > 0 then ("YOUR RECORD: %d NIGHTS - BEAT IT!"):format(best) else ""
-end
-
 local function showResults(results: { [string]: any })
 	for _, child in resultsList:GetChildren() do
-		if child:IsA("TextLabel") then
+		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
@@ -747,6 +724,8 @@ local function showResults(results: { [string]: any })
 			tonumber(results.tickets) or 0
 		)
 	end
+	winIcon.Visible = survived
+	lossIcon.Visible = not survived
 	resultsTitle.TextColor3 = if survived then Colors.Gold else Colors.Red
 	local diff = if typeof(results.difficulty) == "string" and Difficulty.isValid(results.difficulty)
 		then results.difficulty
@@ -773,8 +752,11 @@ local function showResults(results: { [string]: any })
 	local notSaved = if results.diamondsSaved == false then '  <font size="16" color="#8A93A6">(not saved in Studio)</font>' else ""
 	-- Бонус за друга в команде (этап 6, блок H2; этап 9, S1: +1 💎 за забег от 3 ночей)
 	local bonus = if typeof(results.friendsBonus) == "table" then tonumber(results.friendsBonus[myKey]) or 0 else 0
-	if bonus > 0 then
-		notSaved = ('   <font size="18" color="#%s">Friends bonus +%d 💎</font>'):format(
+	if results.perfect then
+  notSaved = '  <font size="16" color="#65EDD4">Perfect +1 included</font>' .. notSaved
+ end
+ if bonus > 0 then
+  notSaved = ('   <font size="18" color="#%s">Friends bonus +%d 💎</font>'):format(
 			Colors.Turquoise:ToHex(),
 			bonus
 		) .. notSaved
@@ -798,58 +780,42 @@ local function showResults(results: { [string]: any })
 	local wallets = if typeof(results.wallets) == "table" then results.wallets else {}
 	local gems = if typeof(results.diamonds) == "table" then results.diamonds else {}
 	local best = tonumber(results.bestUserId) or 0
-	local order = 0
-	for userIdText, amount in earnings do
-		order += 1
-		local userId = tonumber(userIdText) or 0
-		local player = Players:GetPlayerByUserId(userId)
-		local name = if player then player.DisplayName else "Guard"
-		if userId == best and (tonumber(catches[userIdText]) or 0) > 0 then
-			name = '<font color="#FFD23F">MVP</font> ' .. name -- лучший охранник ночи (вместо витрины с танцем)
-		end
-		Theme.label({
-			LayoutOrder = order,
-			Font = Theme.BodyFont,
-			RichText = true,
-			Size = UDim2.new(1, 0, 0, 24),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			MaxTextSize = 18,
-			ZIndex = 5,
-			-- Имя, поймал (и сколько заработал арестами), сколько денег у него сейчас, алмазы за ночь
-			Text = ('%s   caught: %d <font color="#3FB56B">(+$%d)</font>   money: <font color="#D4A93A">$%d</font>   <font color="#%s">+%d 💎</font>'):format(
-				name,
-				tonumber(catches[userIdText]) or 0,
-				tonumber(amount) or 0,
-				tonumber(wallets[userIdText]) or 0,
-				Colors.Diamond:ToHex(),
-				tonumber(gems[userIdText]) or 0
-			),
-			Parent = resultsList,
-		})
+	local keys: {string} = {}
+	for key in earnings do table.insert(keys,key) end
+	table.sort(keys,function(a,b)
+		local left, right = tonumber(catches[a]) or 0, tonumber(catches[b]) or 0
+		if left ~= right then return left > right end
+		if earnings[a] ~= earnings[b] then return earnings[a] > earnings[b] end
+		return a < b
+	end)
+	for order, key in keys do
+		local id = tonumber(key) or 0
+		local guard = Players:GetPlayerByUserId(id)
+		local mine = key == myKey
+		local name = if guard then guard.DisplayName else "Guard"
+		local caught = tonumber(catches[key]) or 0
+		if id == best and caught > 0 then name = "MVP  /  " .. name end
+		local row = Theme.new("Frame", {
+			Name = "Guard"..order, LayoutOrder = order, Size = UDim2.new(1,0,0,28),
+			BackgroundColor3 = if mine then Colors.NavyLight else Colors.Dark,
+			BorderSizePixel = 0, ZIndex = 5, Parent = resultsList,
+		}, {Theme.corner(6)})
+		if mine then Theme.stroke(Colors.Turquoise,1).Parent = row end
+		resultCell(row,1,name,if mine then Colors.Turquoise else Colors.Marble,16)
+		resultCell(row,2,tostring(caught),Colors.White,19)
+		resultCell(row,3,"+$"..tostring(earnings[key]),Colors.Green,17)
+		resultCell(row,4,"$"..tostring(wallets[key] or 0),Colors.Gold,17)
+		resultCell(row,5,"+"..tostring(gems[key] or 0),Colors.Diamond,17)
+	end
+	local played = if results.played then tonumber(results.played[myKey]) or 0 else tonumber(results.nightsSurvived) or 0
+	local previous = if results.personalBest then tonumber(results.personalBest[myKey]) or 0 else 0
+	if resultsGameOver and countsForRecords then
+		recordLine.Text = ("YOUR NIGHTS   %d     /     %s   %d"):format(played,
+			if played > previous then "NEW PERSONAL BEST" else "PERSONAL BEST", math.max(previous,played))
+	else
+		recordLine.Text = ("YOUR NIGHTS   %d     /     RUN TOTAL   %d GEMS"):format(played,runDiamonds or 0)
 	end
 	rescaleResults()
-	resultsGoal.refresh()
-	-- Низ панели: на GAME OVER сверху крупная цель, под ней полоска; после ночи — полоска
-	if resultsGameOver then
-		local bests = if typeof(results.personalBest) == "table" then results.personalBest else {}
-		nearMiss.Text = nearMissText(tonumber(results.nightsSurvived) or 0, tonumber(bests[myKey]) or 0, countsForRecords)
-		nearMiss.Visible = nearMiss.Text ~= ""
-		resultsGoal.frame.Position = UDim2.new(0.5, 0, 0, 46)
-		local survivedNights = tonumber(results.nightsSurvived) or 0
-		local rival, beaten = Progress.friendRival(
-			Progress.decodeFriendRecords(localPlayer:GetAttribute(PlayerAttr.FriendRecords)),
-			survivedNights
-		)
-		friendRecord.Text = if not rival
-			then ""
-			elseif beaten then ("You beat your friend %s (%d nights)!"):format(rival.n, rival.v)
-			else ("Your friend %s survived %d nights — beat it!"):format(rival.n, rival.v)
-		friendRecord.Visible = friendRecord.Text ~= ""
-	else
-		friendRecord.Visible = false
-		nearMiss.Visible = false
-		resultsGoal.frame.Position = UDim2.fromScale(0.5, 0)
-	end
 	closeResults.root.Visible = not resultsGameOver
 	resultsFrame.Visible = true
 end
@@ -939,6 +905,10 @@ RunService.Heartbeat:Connect(function(dt)
 
 	local phase = GameState.phase()
 	topBar.Visible = phase ~= Phase.Results
+	local currentArt = if phase == Phase.Day then "Sun" elseif phase == Phase.Night then "Moon" else "Clock"
+	for name, icon in phaseArt do
+		icon.Visible = name == currentArt
+	end
 	topLabel.Text = Theme.pixelText(if TOUCH_TOP then touchTopText(phase) else topBarText(phase))
 	moneyLabel.Text = "$" .. tostring(localPlayer:GetAttribute(PlayerAttr.Money) or 0)
 
@@ -963,8 +933,6 @@ RunService.Heartbeat:Connect(function(dt)
 		if choiceOpen then
 			refreshChoice()
 		end
-		-- PLAY AGAIN «дышит», пока не выбрал
-		againScale.Scale = if choiceOpen and myChoice() == "" then 1 + 0.04 * math.sin(os.clock() * 4) else 1
 		resultsFooter.Text = if resultsGameOver
 			then "Back to the lobby in " .. left
 			else ("Day %d starts in %s"):format((tonumber(GameState.get(Attr.NightNumber)) or 0) + 1, left)

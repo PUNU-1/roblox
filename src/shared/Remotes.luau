@@ -29,6 +29,8 @@ local NAMES: { [string]: string } = {
 	UseAbility = "UseAbility", -- (name: string, arg: any?) "Dash" / "SprintPlus" / "Sensor" / "Mark" (lookDir) / "Safe"
 	-- блок 6: хаб и конец забега
 	-- Фургоны хаба (этап 11, U3): касание барьера — окно; создатель настраивает, остальные входят
+	VanSelect = "VanSelect",
+	VanCancel = "VanCancel",
 	VanOpen = "VanOpen", -- сервер → клиент: (index: number, save: { night: number, difficulty: string }?) открыть окно фургона
 	VanConfigure = "VanConfigure", -- (index: number, seats: number, access: string, difficulty: string, mode: string) создать команду
 	VanJoin = "VanJoin", -- (index: number) войти в чужой фургон
@@ -65,6 +67,7 @@ local NAMES: { [string]: string } = {
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)
+	Contract = "Contract",
 	Banner = "Banner", -- (text: string, kind: string) крупная надпись вверху экрана
 	NightResults = "NightResults", -- (results: table) экран итога
 	VoteRequest = "VoteRequest", -- (voteId: number, name: string, seconds: number) пустить ли опоздавшего
@@ -79,7 +82,7 @@ local NAMES: { [string]: string } = {
 	PrestigeResult = "PrestigeResult", -- (ok: boolean, prestige: number, diamonds: number, message: string) ответ на RequestPrestige
 	HitConfirm = "HitConfirm", -- (kind: string) стрелку: попал ("hit"), в голову ("head"), грабитель упал ("ko"), шокер ("stun")
 	-- этап 6, блок H1: прогресс (хаб и музей). kind: "LevelUp" (level, rank: string — "" если звание прежнее, diamonds),
-	-- "Quest" (text, reward), "Badge" (title), "Newbie" (diamonds, freeTries), "TrialOver" (className, price);
+	-- "Quest" (text, reward), "Badge" (title);
 	-- этап 6, блок H2: "Card" (title, group: "Thief" | "Exhibit") — новая карточка коллекции,
 	-- "Collection" (name: "thieves" | "exhibits", diamonds) — собрана вся коллекция;
 	-- этап 9, S6: "InviteReward" (diamonds) — приглашённый друг впервые зашёл по ссылке;

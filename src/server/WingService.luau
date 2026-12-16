@@ -56,9 +56,13 @@ function WingService.openCount(): number
 end
 
 -- Цена следующего крыла: дорожает с каждым купленным.
-function WingService.price(): number
-	local prices = Settings.Prices
-	return prices[math.min(WingService.openCount() + 1, #prices)]
+local reserved: { [string]: number } = {}
+function WingService.price(id: string?): number
+ if id and reserved[id] then return reserved[id] end
+ local count = 0
+ for _ in reserved do count += 1 end
+ local prices = Settings.Prices
+ return prices[math.min(count + 1, #prices)]
 end
 
 -- Входы музея сейчас: у закрытого крыла — дверь центра, у купленного — наружная дверь в конце крыла.
@@ -79,7 +83,7 @@ local function panelOf(wing: Wing): BasePart?
 end
 
 local function updateSign(wing: Wing)
-	local price = WingService.price()
+	local price = WingService.price(wing.id)
 	local sign = wing.model:FindFirstChild(MapSchema.HallDoorSign, true)
 	local gui = sign and sign:FindFirstChild("SignGui")
 	local label = gui and gui:FindFirstChild("Text")
@@ -159,20 +163,21 @@ local function contribute(wing: Wing, player: Player, fromShop: boolean?): numbe
 	if not panel then
 		return 0
 	end
-	local price = WingService.price()
+	local price = WingService.price(wing.id)
 	local amount = 0
 	if wing.paid < price then
 		amount = Purchase.take(player, panel, wing.paid, price, fromShop)
 		if amount <= 0 then
 			return 0
 		end
+		reserved[wing.id] = price
 		wing.paid += amount
 	end
 	if wing.paid >= price then
 		ProgressService.teamBought(Purchase.backers(panel), "Wing")
 		openWing(wing)
 	else
-		updateSign(wing)
+		refreshAll()
 	end
 	return amount
 end
@@ -183,7 +188,7 @@ local function attachPrompt(wing: Wing)
 		warn("[WingService] У стены крыла нет щита", wing.model:GetFullName())
 		return
 	end
-	local prompt = Purchase.newPrompt(panel, "BuyPrompt", WingService.price())
+	local prompt = Purchase.newPrompt(panel, "BuyPrompt", WingService.price(wing.id))
 	prompt.Triggered:Connect(function(player)
 		contribute(wing, player)
 	end)
@@ -208,6 +213,7 @@ function WingService.restore(ids: { string })
 	for _, id in ids do
 		local wing = wings[id]
 		if wing and not WingService.isOpen(id) then
+			reserved[id] = WingService.price(id)
 			openWing(wing, true)
 		end
 	end
@@ -215,6 +221,7 @@ end
 
 -- Новый забег: все крылья снова заколочены, вложенные деньги обнуляются.
 function WingService.reset()
+	table.clear(reserved)
 	table.clear(openOrder)
 	for _, wing in wings do
 		GameState.set(GameState.hallOpenAttr(wing.id), false)
@@ -241,16 +248,16 @@ local function registerInShop(wing: Wing, order: number)
 		title = wing.title,
 		info = ("New entrance farther away • +%d tourists a day"):format(Settings.Tourists),
 		order = order,
-		price = WingService.price(),
+		price = WingService.price(wing.id),
 		preview = preview,
 		state = function(): ShopService.State
-			return { paid = wing.paid, owned = WingService.isOpen(wing.id), price = WingService.price() }
+			return { paid = wing.paid, owned = WingService.isOpen(wing.id), price = WingService.price(wing.id) }
 		end,
 		buy = function(player: Player): (string, string)
 			if WingService.isOpen(wing.id) then
 				return ShopService.fail(wing.title .. " is already open")
 			end
-			local price = WingService.price()
+			local price = WingService.price(wing.id)
 			local amount = contribute(wing, player, true)
 			return ShopService.sharedResult(wing.title, amount, math.min(wing.paid, price), price)
 		end,
@@ -305,4 +312,23 @@ function WingService.init(map: Instance)
 	end
 end
 
+
+function WingService.saveDeposits(data: { [string]: number })
+ for id, value in reserved do data["price/"..id] = value end
+ for _, wing in wings do
+  if not WingService.isOpen(wing.id) and wing.paid > 0 then data["Wing/"..wing.id] = wing.paid end
+ end
+end
+
+function WingService.restoreDeposits(data: { [string]: number })
+ for _, wing in wings do
+  if typeof(data["price/"..wing.id]) == "number" and table.find(Settings.Prices, data["price/"..wing.id]) then reserved[wing.id] = data["price/"..wing.id] end
+  local amount = data["Wing/"..wing.id]
+  if not WingService.isOpen(wing.id) and typeof(amount) == "number" and amount > 0 and reserved[wing.id] then
+   wing.paid = math.clamp(math.floor(amount), 0, reserved[wing.id] - 1)
+
+  end
+ end
+ refreshAll()
+end
 return WingService

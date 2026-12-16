@@ -98,6 +98,7 @@ type Robber = {
 	thrown: boolean,
 	-- хватальщик
 	target: ExhibitService.Exhibit?,
+	escapeAt: number,
 	stealStarted: number,
 	-- прочее
 	stunUntil: number,
@@ -715,6 +716,10 @@ end
 
 -- Вынес добычу за дверь: Мона Лиза — конец игры, дешёвый экспонат пропадает. Возвращает true, если грабителя уже нет.
 local function getAway(robber: Robber, carried: ExhibitService.Exhibit): boolean
+	if now() < robber.escapeAt then
+		stand(robber)
+		return false
+	end
 	Audio.siren()
 	if carried.isMain then
 		robber.state = "Arrested" -- стоит на месте, пока GameLoop заканчивает ночь
@@ -735,6 +740,10 @@ local function updateGrabber(robber: Robber)
 	if carried then
 		robber.state = "Escape"
 		local exit = robber.entrance.Position
+		if time<robber.escapeAt and flatDistance(robber.root.Position,exit)<19 then
+			stand(robber)
+			return
+		end
 		if flatDistance(robber.root.Position, exit) < Config.Thief.EscapeReachDistance then
 			getAway(robber, carried)
 			return
@@ -756,7 +765,7 @@ local function updateGrabber(robber: Robber)
 		if not target or target.stealer ~= model then
 			ExhibitService.cancelSteal(model)
 			robber.state = "Move"
-		elseif time - robber.stealStarted >= Config.Thief.StealSeconds then
+		elseif time - robber.stealStarted >= target.model:GetAttribute("StealDuration") then
 			if ExhibitService.take(target, model) then
 				robber.state = "Escape"
 				bannerRemote:FireAllClients(("THE %s IS STOLEN!"):format(string.upper(target.title)), "danger")
@@ -1160,6 +1169,7 @@ local function spawnRobber(role: string, gun: string?, entrance: BasePart): Mode
 		throwTarget = Vector3.zero,
 		thrown = false,
 		target = nil,
+		escapeAt = ExhibitService.escapeDeadline(),
 		stealStarted = 0,
 		stunUntil = 0,
 		surrenderUntil = 0,

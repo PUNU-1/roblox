@@ -45,7 +45,7 @@ local function selectTab(index: number)
 	for i, tab in tabs do
 		local on = i == index
 		tab.page.Visible = on
-		tab.button.setColor(if on then Colors.Gold else Colors.NavyLight, if on then Colors.Navy else Colors.White)
+		tab.button.setColor(if on then Colors.Turquoise else Colors.NavyLight, if on then Colors.Navy else Colors.White)
 	end
 	window.setTitle(tabs[index].name)
 	tabs[index].refresh()
@@ -133,7 +133,7 @@ for index = 1, Config.Quests.PerDay do
 		ZIndex = 3,
 		Parent = questPage,
 	})
-	local inset = PixelWindow.box(frame, Colors.NavyLight, Colors.Gray)
+	local inset = PixelWindow.box(frame, Colors.Marble, Colors.NavyLight)
 	local icon = PixelIcon.new("Quests", true, 5)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.new(0, inset + 8, 0.5, 0)
@@ -146,14 +146,15 @@ for index = 1, Config.Quests.PerDay do
 	check.Visible = false
 	check.Parent = frame
 	local left = inset + 8 + 48 + 14
-	local text = Theme.pixelLabel({
-		Position = UDim2.fromOffset(left, inset + 8),
-		Size = UDim2.new(1, -left - 150, 0, 16),
+	local text = Theme.label({
+		MaxTextSize = 17,
+		Position = UDim2.fromOffset(left, inset + 4),
+		Size = UDim2.new(1, -left - 150, 0, 27),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		ZIndex = 5,
 		Parent = frame,
-	}, 12, 2)
+	})
 	local track = Theme.new("Frame", {
 		Position = UDim2.fromOffset(left, inset + 36),
 		Size = UDim2.new(1, -left - 150, 0, 16),
@@ -169,16 +170,18 @@ for index = 1, Config.Quests.PerDay do
 		ZIndex = 6,
 		Parent = track,
 	})
-	local count = Theme.pixelLabel({ Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = track }, 8, 1)
+	Theme.corner(8).Parent = track
+	Theme.corner(8).Parent = fill
+	local count = Theme.pixelLabel({ Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = track }, 13, 1)
 	local reward = Theme.pixelLabel({
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -inset - 48, 0.5, 0),
 		Size = UDim2.fromOffset(90, 20),
-		TextColor3 = Colors.Diamond,
+		TextColor3 = Colors.Navy,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 5,
 		Parent = frame,
-	}, 16, 2)
+	}, 18, 0)
 	local gem = PixelIcon.new("Diamond", true, 5)
 	gem.AnchorPoint = Vector2.new(1, 0.5)
 	gem.Position = UDim2.new(1, -inset - 10, 0.5, 0)
@@ -205,6 +208,11 @@ local function refreshQuests()
 	local today = GameState.dayNumber(now)
 	local day, list = Progress.decodeQuests(localPlayer:GetAttribute(PlayerAttr.Quests))
 	local fresh = ready and day == today and #list > 0
+	if current==1 then
+		local completed=0
+		for _,q in list do if q.d then completed+=1 end end
+		window.setTitle(if fresh then ("DAILY QUESTS   /   %d OF %d DONE"):format(completed,#list) else "DAILY QUESTS")
+	end
 	if not ready then
 		questHint.Text = if status == ProfileStatus.Error then "QUESTS ARE UNAVAILABLE - TRYING AGAIN" else "LOADING..."
 	elseif not fresh then
@@ -218,11 +226,11 @@ local function refreshQuests()
 		row.frame.Visible = quest ~= nil
 		if quest then
 			row.text.Text = Progress.questText(quest)
-			row.text.TextColor3 = if quest.d then Colors.Green else Colors.White
+			row.text.TextColor3 = if quest.d then Color3.fromHex("00604D") else Colors.Dark
 			row.icon.Visible = not quest.d
 			row.check.Visible = quest.d
 			row.fill.Size = UDim2.fromScale(math.clamp(quest.p / math.max(1, quest.g), 0, 1), 1)
-			row.fill.BackgroundColor3 = if quest.d then Colors.Green else Colors.Gold
+			row.fill.BackgroundColor3 = if quest.d then Colors.Green else Colors.Turquoise
 			row.count.Text = if quest.d then "DONE!" else ("%d/%d"):format(quest.p, quest.g)
 			row.reward.Text = "+" .. quest.r
 			row.reward.TextTransparency = if quest.d then 0.5 else 0

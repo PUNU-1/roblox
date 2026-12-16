@@ -321,6 +321,12 @@ local function checkDogs(thieves: { Seen })
 		if best and t - dog.lastBark >= settings.BarkCooldown then
 			dog.lastBark = t
 			dog.model:SetAttribute(DogAttr.BarkAt, t)
+   local target = best:FindFirstChild("HumanoidRootPart")
+   if root and target and target:IsA("BasePart") then
+    local offset = root.CFrame:PointToObjectSpace(target.Position)
+    local side = if math.abs(offset.X) > math.abs(offset.Z) then (if offset.X > 0 then "RIGHT" else "LEFT") else (if offset.Z > 0 then "BEHIND" else "AHEAD")
+    Remotes.get(Remotes.Names.Banner):FireClient(player, "K-9  /  " .. side, "info")
+   end
 		end
 	end
 end
@@ -409,7 +415,9 @@ handlers.Mark = function(player: Player, info: { [string]: any }, arg: any?)
 		return
 	end
 	player:SetAttribute(PlayerAttr.AbilityReadyAt, now() + info.Cooldown)
-	placeDetectiveMark(bestThief, info.MarkSeconds, info.Color)
+	bestThief:SetAttribute("MarkedBy", player.UserId)
+ bestThief:SetAttribute("MarkedUntil", now() + info.MarkSeconds)
+ placeDetectiveMark(bestThief, info.MarkSeconds, info.Color)
 	Audio.playOnce(Config.Sounds.DetectiveMark, originPart, Config.Sounds.DetectiveMarkVolume)
 end
 
@@ -527,10 +535,61 @@ function AbilityService.beginDay()
 	end
 end
 
-function AbilityService.beginNight() end
+local CameraService = require(Server:WaitForChild("CameraService"))
+local HealthService = require(Server:WaitForChild("HealthService"))
+local ready: { [Player]: number } = {}
+function AbilityService.beginNight()
+ table.clear(ready)
+ ExhibitService.armDecoy(false)
+ for _, p in RoleService.participants() do
+  if GameState.roleOf(p) == "Scientist" then ExhibitService.armDecoy(true) end
+ end
+end
+
+local function passives(thieves: { Seen })
+ local team = RoleService.participants()
+ local t = now()
+ for _, p in team do
+  if t < (ready[p] or 0) or not RoleService.canAct(p) then continue end
+  local role = GameState.roleOf(p)
+  local root = rootOf(p)
+  local message = ""
+  if role == "Engineer" and CameraService.autoRepair(p) then
+   ready[p] = math.huge
+   message = "CAMERA RESTORED"
+  elseif role == "Medic" and #team == 1 and HealthService.health(p) <= HealthService.maxHealth(p) / 2 then
+   local amount = HealthService.heal(p, 30)
+   if amount > 0 then
+    HealthService.healEffect(p, amount)
+    ready[p] = math.huge
+    message = "FIRST AID  +" .. amount
+   end
+  elseif root and (role == "Phantom" or role == "Timekeeper") then
+   for _, target in thieves do
+    local d = (target.position - root.Position).Magnitude
+    if role == "Phantom" and d <= 28 then
+     p:SetAttribute("VeilUntil", t + 8)
+     ready[p] = t + Classes.Phantom.Cooldown
+     p:SetAttribute(PlayerAttr.AbilityReadyAt, ready[p])
+     message = "VEIL  /  8s"
+     break
+    elseif role == "Timekeeper" and d <= 20 then
+     local old = tonumber(target.model:GetAttribute("SlowedUntil")) or 0
+     target.model:SetAttribute("SlowedUntil", math.max(old, t + 4))
+     ready[p] = t + Classes.Timekeeper.Cooldown
+     p:SetAttribute(PlayerAttr.AbilityReadyAt, ready[p])
+     message = "TIME FIELD  /  4s"
+    end
+   end
+  end
+  if message ~= "" then Remotes.get(Remotes.Names.Banner):FireClient(p, message, "info") end
+ end
+end
 
 -- Ночь кончилась: датчики и сейфы убираются, метки снимаются, собаки успокаиваются.
 function AbilityService.endNight()
+ ExhibitService.armDecoy(false)
+ for _, p in Players:GetPlayers() do p:SetAttribute("VeilUntil", nil) end
 	clearAllSafeCasts()
 	clearMarks()
 	ExhibitService.clearSafes()
@@ -585,7 +644,8 @@ function AbilityService.init(builtMap: Instance)
 		end
 		calm = false
 		local thieves = livingThieves()
-		checkSensors(thieves)
+		passives(thieves)
+  checkSensors(thieves)
 		checkDogs(thieves)
 	end)
 

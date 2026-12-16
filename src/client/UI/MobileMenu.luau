@@ -88,7 +88,7 @@ local function layoutPanel()
 		setOpen(false)
 		return
 	end
-	local columns = math.min(Settings.MenuColumns, count)
+	local columns = math.min(if count <= 8 then 2 else Settings.MenuColumns, count)
 	local rows = math.ceil(count / columns)
 	local itemH = list[1].button.height()
 	for index, item in list do
@@ -104,9 +104,9 @@ local function layoutPanel()
 	panel.Size = UDim2.fromOffset(width, height)
 
 	-- Под кнопкой ☰ (координаты — разницей AbsolutePosition), но не за краем экрана
-	local s = Mobile.scale()
-	panelScale.Scale = s
 	local area = panelGui.AbsoluteSize
+	local s = Mobile.fitScale(width, height, area)
+	panelScale.Scale = s
 	local origin = panelGui.AbsolutePosition
 	local buttonRoot = menuButton.root
 	local x = buttonRoot.AbsolutePosition.X - origin.X
@@ -139,7 +139,7 @@ end
 local function placeButton()
 	-- В свободной части верхней полосы Roblox; если её нет (полоса скрыта) — слева сверху под ней
 	local s = Mobile.scale()
-	local size = math.floor(Settings.MenuSize * s)
+	local size = math.max(Settings.MinTouch, math.floor(Settings.MenuSize * s))
 	local root = menuButton.root
 	root.Size = UDim2.fromOffset(size, size)
 	local height = buttonGui.AbsoluteSize.Y
@@ -209,7 +209,7 @@ local function build()
 		Parent = panelGui,
 	})
 	panelScale = Theme.new("UIScale", { Parent = panel })
-	inset = PixelWindow.box(panel, Colors.Navy, Colors.Gold)
+	inset = PixelWindow.box(panel, Colors.Navy, Colors.Marble)
 	grid = Theme.new("Frame", {
 		Name = "Grid",
 		Position = UDim2.fromOffset(inset + PAD, inset + PAD),

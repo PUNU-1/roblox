@@ -7,7 +7,7 @@
 --  • Арест: пока вор лежит (толчок или шокер) или грабитель сдался / оглушён — Catch("Cuff", вор), одно нажатие
 --    (Catch.CuffTaps = 1; если больше — нажатия от всех охранников за Catch.CuffWindow). Не чаще MaxTapsPerSecond.
 --  • Арест (блок R4): вор на коленях в наручниках просится (пузырь), монетки, штамп ARRESTED! у того, кто заковал;
---    через Catch.ArrestShowSeconds его забирает полиция (сине-красная вспышка у клиентов). Экспонат — на место.
+--    через Catch.ArrestShowSeconds его забирает полиция. Экспонат — на место.
 --    Серия: следующий арест за Combo.Window секунд — DOUBLE / TRIPLE ARREST и деньги ×1,5 / ×2.
 --  • Check ID (блок 3): с ночи Фальшивого охранника на каждом охраннике кнопка «Check ID» (держать 1 сек). На настоящем
 --    игроке — «ID OK» и короткая перезарядка; на переодетом Фальшивом охраннике та же кнопка — сразу арест.
@@ -137,6 +137,15 @@ local function completeArrest(player: Player, model: Model, robber: boolean): bo
 	local golden = not robber and model:GetAttribute(ThiefAttr.Golden) == true
 	local kind = model:GetAttribute(ThiefAttr.Kind)
 	local reward = ScoreService.addCatch(player, kind, golden, multiplier)
+ local markedBy = tonumber(model:GetAttribute("MarkedBy"))
+ if markedBy and markedBy ~= player.UserId and (tonumber(model:GetAttribute("MarkedUntil")) or 0) > now() then
+  local helper = Players:GetPlayerByUserId(markedBy)
+  if helper and RoleService.isParticipant(helper) then
+   local attr = GameState.PlayerAttr.Money
+   helper:SetAttribute(attr, (tonumber(helper:GetAttribute(attr)) or 0) + 5)
+   Remotes.get(Remotes.Names.Banner):FireClient(helper, "MARK ASSIST  +$5", "info")
+  end
+ end
 	if not robber and kind == "Mastermind" then
 		ScoreService.addBossReward(RoleService.participants())
 		bannerRemote:FireAllClients(("MASTERMIND CAUGHT! +%d DIAMONDS"):format(Config.Boss.RewardDiamonds), "info")
@@ -145,24 +154,11 @@ local function completeArrest(player: Player, model: Model, robber: boolean): bo
 	model:SetAttribute(ThiefAttr.Plea, Catch.Pleas[random:NextInteger(1, #Catch.Pleas)])
 	model:SetAttribute(ThiefAttr.ArrestedBy, player.UserId) -- после суммы: «+$» у клиента сразу с бонусом серии
 	attachHandcuffs(model, GameState.equippedSkin(player, "Handcuffs"))
-	Audio.playOnce(Sounds.Arrest, thiefRoot, Sounds.ArrestVolume)
-	fxRemote:FireClient(player, "Arrest", model, streak.count)
 
-	-- Постоял на коленях на виду — полиция забирает (вспышка и свисток у клиентов), потом вора нет
+	-- Quiet removal; reward and streak were recorded above.
 	task.delay(Catch.ArrestShowSeconds, function()
-		if not model.Parent then
-			return
-		end
-		model:SetAttribute(ThiefAttr.PoliceAt, now())
-		task.delay(Catch.PoliceFlashSeconds, function()
-			if model.Parent then
-				if robber then
-					RobberService.remove(model)
-				else
-					ThiefService.remove(model)
-				end
-			end
-		end)
+		if not model.Parent then return end
+		if robber then RobberService.remove(model) else ThiefService.remove(model) end
 	end)
 	return true
 end
@@ -244,7 +240,6 @@ local function onCuff(player: Player, model: Model)
 	model:SetAttribute(ThiefAttr.CuffStartedAt, started)
 	model:SetAttribute(ThiefAttr.CuffTaps, taps)
 	GameState.setAction(player, "Arrest", Catch.CuffActionSeconds) -- наручники в руках у себя и у других
-	Audio.playOnce(Sounds.Cuff, thiefRoot, Sounds.CuffVolume, nil, Sounds.CuffSpeed)
 	if taps >= Catch.CuffTaps then
 		completeArrest(player, model, robber)
 	end

@@ -326,17 +326,9 @@ end
 -- Профиль записан: всем достижениям из сохранённых данных с номером значка — значок Roblox.
 -- created — профиль только что создан (новичок): подарок уже в профиле, говорим о нём игроку.
 -- inviteeBonus — доп. алмазы новичку за приглашение; claimedInvite — награда пригласившему.
-local function onSaved(player: Player, progress: Progress.Data, created: boolean, inviteeBonus: number, claimedInvite: number)
+local function onSaved(player: Player, progress: Progress.Data, _created: boolean, _inviteeBonus: number, claimedInvite: number)
 	if not player.Parent then
 		return
-	end
-	if created then
-		local totalDiamonds = Settings.NewbieDiamonds + inviteeBonus
-		task.delay(3, function() -- клиент успевает загрузиться и подписаться на ProgressEvent
-			if player.Parent then
-				eventRemote:FireClient(player, "Newbie", totalDiamonds, progress.freeTries)
-			end
-		end)
 	end
 	if claimedInvite > 0 then
 		local delaySec = if not joinedAt[player] or os.clock() - joinedAt[player] < 4 then 3 else 0
@@ -393,6 +385,7 @@ function ProgressService.nightEnded(player: Player, survived: boolean, raided: b
 		delta.xp = Settings.XpNight
 		delta.stats.nights = 1
 		questCount(delta, "Survive", 1)
+  if #game:GetService("Players"):GetPlayers() == 1 then questCount(delta, "Revive", 1) end
 		weeklyCount(delta, "Survive", 1)
 		if raided then
 			delta.stats.raids = 1
@@ -473,13 +466,14 @@ end
 -- Забег кончился (GAME OVER): личный рекорд — больше всего ночей за забег (этап 6, блок H2).
 -- Возвращает userId (строкой) -> рекорд ДО этого забега (для «1 night to beat your record!»).
 -- countsForRecords = false (сложность Easy): bestRun не обновляется.
-function ProgressService.runEnded(players: { Player }, nights: number, countsForRecords: boolean?): { [string]: number }
+function ProgressService.runEnded(players: { Player }, played: { [string]: number }, countsForRecords: boolean?): { [string]: number }
 	local before: { [string]: number } = {}
 	local saveBest = countsForRecords ~= false
 	for _, player in players do
 		local progress = ProfileStore.progress(player)
 		before[tostring(player.UserId)] = if progress then progress.stats.bestRun or 0 else 0
-		if saveBest and nights > 0 then
+		local nights = played[tostring(player.UserId)] or 0
+  if saveBest and nights > 0 then
 			local delta = Progress.newDelta()
 			delta.best.bestRun = nights
 			send(player, delta)
@@ -489,6 +483,12 @@ function ProgressService.runEnded(players: { Player }, nights: number, countsFor
 end
 
 -- Начался забег (достижение Night Owl — 10 забегов).
+function ProgressService.contract(player: Player)
+ local delta = Progress.newDelta()
+ delta.xp = 15
+ send(player, delta)
+end
+
 function ProgressService.runStarted(players: { Player })
 	for _, player in players do
 		wingsRun[player] = 0

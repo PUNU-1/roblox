@@ -138,7 +138,6 @@ VoteService.setIgnoreJoiner(HubLink.isLeaving)
 TouristService.setAttractions(ExhibitService.attractions)
 
 local resultsRemote = Remotes.get(Remotes.Names.NightResults)
-local progressRemote = Remotes.get(Remotes.Names.ProgressEvent)
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
 
 local bestNights = 0 -- рекорд сервера
@@ -278,6 +277,7 @@ end
 local restoreAdmittedPlayers: ({ Player }) -> ()
 
 -- День: светло, туристы, покупки. Возвращает false, если все ушли.
+local Contracts = require(Server:WaitForChild("Contracts"))
 local function runDay(night: number, startBanner: string?, startBannerKind: string?): boolean
 	restoreAdmittedPlayers(VoteService.admitApproved()) -- кого пустили голосованием, входят с утра
 	AbilityService.beginDay() -- умения готовы, у техника снова есть датчик
@@ -292,7 +292,27 @@ local function runDay(night: number, startBanner: string?, startBannerKind: stri
 	RoleService.setConsoleEnabled(true)
 	TrapService.beginDay()
 	ScoreService.beginDay()
-	TouristService.beginDay(ExhibitService.totalAppeal(), length)
+	Contracts.beginDay(night)
+	if night == 1 then
+		AnalyticsService.customForPlayers(RoleService.participants(), "FirstDayStarted", 1)
+	elseif night == 2 then
+		AnalyticsService.customForPlayers(RoleService.participants(), "SecondDayStarted", 1)
+	end
+	local counts: { [string]: number } = {}
+ local busiest = 0
+ for _, item in ExhibitService.list() do
+  if not item.isMain and GameState.isHallOpen(item.hall) then
+   counts[item.hall] = (counts[item.hall] or 0) + 1
+   busiest = math.max(busiest, counts[item.hall])
+  end
+ end
+ local bonus = 0
+ for _, player in RoleService.participants() do
+  local role = GameState.roleOf(player)
+  if role == "Guide" then bonus += 4 end
+  if role == "Curator" then bonus += math.min(4, busiest) end
+ end
+ TouristService.beginDay(ExhibitService.totalAppeal(), length, bonus)
 	WingService.setDayActive(true)
 	HallService.setDayActive(true)
 	ExhibitService.setDayActive(true)
@@ -316,6 +336,7 @@ local function runDay(night: number, startBanner: string?, startBannerKind: stri
 	local closing = false
 	local touristsGone = false
 	while GameState.secondsLeft() > 0 do
+		Contracts.offer()
 		if not anyoneLeft() then
 			return false
 		end
@@ -336,7 +357,10 @@ local function runDay(night: number, startBanner: string?, startBannerKind: stri
 end
 
 -- Ночь. Возвращает: survived (картина на месте), aborted (все ушли).
+local played: { [string]: number } = {}
+local perfect = true
 local function runNight(night: number): (boolean, boolean)
+	Contracts.dusk()
 	TouristService.endDay()
 	WingService.setDayActive(false)
 	HallService.setDayActive(false)
@@ -356,6 +380,10 @@ local function runNight(night: number): (boolean, boolean)
 	local participants = RoleService.participants()
 	ScoreService.beginNight(participants)
 	if night == 1 then
+		for _, guard in participants do
+			local spent = tonumber(guard:GetAttribute(GameState.PlayerAttr.RunSpent)) or 0
+			AnalyticsService.custom(guard, if spent > 0 then "FirstDayContributed" else "FirstDayNoPurchase", 1)
+		end
 		AnalyticsService.funnelStepForPlayers(participants, Config.Analytics.Funnel.Night1Started)
 	end
 	Audio.startMusic(Config.Sounds.NightMusic)
@@ -373,13 +401,31 @@ local function runNight(night: number): (boolean, boolean)
 	ThiefService.beginNight(night)
 	RobberService.beginNight()
 	WaveService.beginNight(#participants, night, length) -- волны воров и их планы
-	EventService.beginNight(night, length) -- события ночи (этап 7, M2)
+	if WaveService.allowEvent() then EventService.beginNight(night, length) end -- события ночи (этап 7, M2)
 	CatchService.beginNight(night) -- кнопки Check ID на охранниках (с ночи Фальшивого охранника)
 	GateService.beginNight() -- все решётки подняты, перезарядки сброшены (блок R2)
 	bannerRemote:FireAllClients(("NIGHT %d"):format(night), "danger")
 
 	local danger = false
 	local dangerCheckedAt = 0
+ local clearAt: number? = nil
+ perfect = true
+ local loss = ExhibitService.Lost.Event:Connect(function(exhibit)
+  if perfect then
+   for _, player in RoleService.participants() do
+    if GameState.roleOf(player) == "Keeper" then
+     local item = (Config.Exhibits.Kinds :: any)[exhibit.id]
+     if item then
+      local refund = math.floor(item.Price / 2)
+      ScoreService.addIncome(refund, true)
+      bannerRemote:FireAllClients(("INSURANCE  +$%d"):format(refund), "info")
+     end
+     break
+    end
+   end
+  end
+  perfect = false
+ end)
 	GameState.set(Attr.Danger, false)
 
 	while survived and GameState.secondsLeft() > 0 do
@@ -394,7 +440,13 @@ local function runNight(night: number): (boolean, boolean)
 			break
 		end
 		local t = now()
-		if t - dangerCheckedAt >= Config.Sounds.DangerCheckSeconds then
+		if WaveService.isClear() and not EventService.pending() then
+   clearAt = clearAt or t
+   if t - (clearAt :: number) >= 5 then break end
+  else
+   clearAt = nil
+  end
+  if t - dangerCheckedAt >= Config.Sounds.DangerCheckSeconds then
 			dangerCheckedAt = t
 			local nextDanger = isDangerNearExit()
 			if nextDanger ~= danger then
@@ -407,7 +459,9 @@ local function runNight(night: number): (boolean, boolean)
 
 	GameState.set(Attr.Danger, false)
 
-	escapedConnection:Disconnect()
+	loss:Disconnect()
+	Contracts.dawn(survived and not aborted)
+ escapedConnection:Disconnect()
 	robberConnection:Disconnect()
 	CatchService.endNight()
 	GateService.endNight()
@@ -449,7 +503,15 @@ local function runResults(survived: boolean, night: number): { Player }
 		local nightField = { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = ("Night%d"):format(night) }
 		AnalyticsService.customForPlayers(RoleService.participants(), Config.Analytics.Custom.RaidSurvived, night, nightField)
 	end
-	local results = ScoreService.finish(survived, raided)
+	local results = ScoreService.finish(survived, raided, perfect)
+ local ids = {}
+ for _, player in RoleService.participants() do
+  table.insert(ids, player.UserId)
+  local key = tostring(player.UserId)
+  if survived then played[key] = (played[key] or 0) + 1 end
+ end
+ local teamKey = "team/" .. RecordStore.teamKey(ids)
+ if survived then played[teamKey] = (played[teamKey] or 0) + 1 end
 	local countsForRecords = Difficulty.countsForRecords(GameState.get(Attr.Difficulty))
 	local nightsSurvived = if survived then night else night - 1
 	if not survived then
@@ -457,17 +519,15 @@ local function runResults(survived: boolean, night: number): { Player }
 			bestNights = math.max(bestNights, nightsSurvived)
 			GameState.set(Attr.BestNights, bestNights)
 			-- Рекорд команды — на общую доску рекордов в хабе (блок 6; в Studio не пишется)
-			local ids = {}
-			for _, player in RoleService.participants() do
-				table.insert(ids, player.UserId)
-			end
-			RecordStore.submitAsync(ids, nightsSurvived)
+			RecordStore.submitAsync(ids, played[teamKey] or 0, GameState.get(Attr.Difficulty))
 		end
 		RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
 	end
 	-- Личный рекорд каждого (этап 6, блок H2): на GAME OVER — «1 night to beat your record!» (Easy не считается)
-	results.personalBest = if gameOver then ProgressService.runEnded(RoleService.participants(), nightsSurvived, countsForRecords) else nil
-	results.night = night
+	results.personalBest = if gameOver then ProgressService.runEnded(RoleService.participants(), played, countsForRecords) else nil
+	results.played = played
+ results.perfect = perfect and survived
+ results.night = night
 	results.gameOver = not survived
 	results.nightsSurvived = nightsSurvived
 	results.best = bestNights
@@ -476,14 +536,6 @@ local function runResults(survived: boolean, night: number): { Player }
 	-- Сундук после пережитой ночи (этап 6, блок H2): только бесплатно, случай считает сервер
 	resultsRemote:FireAllClients(results)
 	if gameOver then
-		-- Пробный забег кончился (этап 6, блок H1): предложить купить класс в магазине хаба
-		for _, player in Players:GetPlayers() do
-			local trial = player:GetAttribute(GameState.PlayerAttr.TrialClass)
-			local info = GameState.classInfo(trial)
-			if info then
-				progressRemote:FireClient(player, "TrialOver", tostring(info.Title), GameState.classPrice(trial))
-			end
-		end
 		return HubLink.runGameOverChoice(RoleService.participants(), nightsSurvived)
 	end
 	while GameState.secondsLeft() > 0 do
@@ -497,6 +549,7 @@ local function finishRun()
 	RecordStore.addArrestsAsync(ScoreService.flushRunArrests())
 	Audio.stopMusic()
 	VoteService.setRunActive(false)
+	Contracts.dusk()
 	TouristService.endDay()
 	WingService.setDayActive(false)
 	WingService.reset() -- новый забег: снова открыт только центр
@@ -544,20 +597,29 @@ end
 -- Всё, что сохраняется: ночь, сложность, деньги, крылья, залы, экспонаты, камеры, сетки, сигнализация, вещи.
 -- Сломанные камеры, воров и туристов не сохраняем.
 local function snapshotRun(night: number): RunSave.Data
-	local money: { [string]: number } = {}
-	local gear: { [string]: { [string]: any } } = {}
+	local money = table.clone(pendingMoney)
+ local gear = table.clone(pendingGear)
 	for _, player in RoleService.participants() do
 		local key = tostring(player.UserId)
 		money[key] = math.max(0, math.floor(tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0))
 		gear[key] = WeaponService.snapshot(player)
 	end
-	local lasers, alarm = TrapService.snapshot()
+	local deposits = {}
+ deposits.SharedRemainder = ScoreService.remainder()
+ WingService.saveDeposits(deposits)
+ HallService.saveDeposits(deposits)
+ ExhibitService.saveDeposits(deposits)
+ CameraService.saveDeposits(deposits)
+ TrapService.saveDeposits(deposits)
+ local lasers, alarm = TrapService.snapshot()
 	return {
 		version = 0, -- RunSave.save ставит свою
 		night = night,
 		difficulty = tostring(GameState.get(Attr.Difficulty) or Config.DifficultyLevels.Default),
 		savedAt = 0,
 		money = money,
+		deposits = deposits,
+  participation = table.clone(played),
 		wings = WingService.snapshot(),
 		halls = HallService.snapshot(),
 		exhibits = ExhibitService.snapshot(),
@@ -575,11 +637,9 @@ local function saveRun(night: number)
 	end
 	local owner = saveOwner
 	local data = snapshotRun(night)
-	task.spawn(function()
-		if not RunSave.save(owner, data) and RunSave.isOffline() and night == 2 then
-			bannerRemote:FireAllClients("Run is not saved in Studio", "info")
-		end
-	end)
+	if not RunSave.save(owner, data) then
+  bannerRemote:FireAllClients("Checkpoint not saved", "danger")
+ end
 end
 
 local function restoreSavedPlayer(player: Player, deferGear: boolean)
@@ -624,14 +684,28 @@ local function restoreRun(participants: { Player }): (number, string?, string?)
 	table.clear(pendingGear)
 	local ok, data = RunSave.load(saveOwner)
 	if not data then
-		return 1, if ok then "No saved run - new game" else "Saved run did not load - new game", "danger"
+		saveOwner = 0
+		return 1, if ok then "Save missing - practice only" else "Load failed - practice only. Your save is safe.", "danger"
 	end
 	GameState.set(Attr.Difficulty, data.difficulty)
 	WingService.restore(data.wings)
 	HallService.restore(data.halls)
 	ExhibitService.restore(data.exhibits)
+ if data.deposits then
+  ScoreService.restoreRemainder(data.deposits.SharedRemainder)
+  WingService.restoreDeposits(data.deposits)
+  HallService.restoreDeposits(data.deposits)
+  ExhibitService.restoreDeposits(data.deposits)
+ end
 	CameraService.restore(data.cameras)
 	TrapService.restore(data.lasers, data.alarm)
+ if data.deposits then
+  CameraService.restoreDeposits(data.deposits)
+  TrapService.restoreDeposits(data.deposits)
+ end
+ for key, count in data.participation or {} do
+  if typeof(count) == "number" then played[key] = math.clamp(math.floor(count), 0, data.night - 1) end
+ end
 	pendingMoney = table.clone(data.money)
 	pendingGear = table.clone(data.gear)
 	task.wait() -- InRound только что включился и WeaponService очистил вещи — свои ставим после
@@ -659,7 +733,8 @@ while true do
 	end
 	local participants = RoleService.startRound(team)
 	GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
-	ScoreService.beginRun(participants)
+	table.clear(played)
+ ScoreService.beginRun(participants)
 	VoteService.setRunActive(true)
 	local startNight = 1
 	local startBanner: string? = nil
@@ -667,7 +742,7 @@ while true do
 	if hubRun and hubRun.mode == "Continue" and saveOwner ~= 0 then
 		startNight, startBanner, startBannerKind = restoreRun(participants)
 	elseif saveOwner ~= 0 then
-		task.spawn(RunSave.clear, saveOwner) -- NEW GAME: старое сохранение пропадает (окно фургона предупреждало)
+		RunSave.clear(saveOwner) -- NEW GAME: старое сохранение пропадает (окно фургона предупреждало)
 	end
 	hubRun = nil
 	local night = startNight - 1
@@ -684,7 +759,7 @@ while true do
 			break
 		end
 		if not survived and saveOwner ~= 0 then
-			task.spawn(RunSave.clear, saveOwner) -- конец игры стирает сохранение до телепорта Lobby в runResults
+			RunSave.clear(saveOwner) -- конец игры стирает сохранение до телепорта Lobby в runResults
 		end
 		local again = runResults(survived, night)
 		if not survived then

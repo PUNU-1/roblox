@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 
+local Art = require(Shared:WaitForChild("GalleryArt"))
 local Server = script.Parent
 local Audio = require(Server:WaitForChild("Audio"))
 local ModelLibrary = require(Server:WaitForChild("ModelLibrary"))
@@ -21,6 +22,9 @@ local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = require(Server:WaitForChild("ShopService"))
 local ProgressService = require(Server:WaitForChild("ProgressService"))
 
+local Rules = require(Shared:WaitForChild("MuseumRules"))
+local Players = game:GetService("Players")
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local ExhibitConfig = Config.Exhibits
 
 local ExhibitService = {}
@@ -117,10 +121,8 @@ end
 
 local Metal = Enum.Material.Metal
 local Neon = Enum.Material.Neon
-local Marble = Enum.Material.Marble
 local GLASS = Color3.fromHex("DFF6FF")
 local PAINT_DARK = Color3.fromHex("2B1B12")
-local MARBLE_SHADE = Color3.fromHex("E8E0D0")
 
 -- Стоячий цилиндр (у Roblox ось цилиндра — X, поэтому поворачиваем).
 local function vcyl(name: string, height: number, diameter: number, position: Vector3, color: Color3, material: Enum.Material?): ModelLibrary.StubPart
@@ -194,32 +196,7 @@ end
 -- Заглушки экспонатов из деталей (друг может заменить моделью с тем же именем: exhibit_<вид>_01).
 -- R1: детализация всех 18 экспонатов (20–60 деталей, скругления, фаски, SurfaceGui таблички, читаемость в ч/б).
 local STUBS: { [string]: { ModelLibrary.StubPart } } = {
-	GoldVase = join({
-		{ name = "Plinth", size = Vector3.new(1.36, 0.16, 1.36), offset = CFrame.new(0, 0.08, 0), color = NAVY, material = Marble },
-		{ name = "Foot", size = Vector3.new(1.1, 0.24, 1.1), offset = CFrame.new(0, 0.26, 0), color = GOLD, material = Metal, reflectance = 0.35 },
-		vcyl("FootRing", 0.08, 1.25, Vector3.new(0, 0.4, 0), GOLD_BRIGHT, Metal),
-		{ name = "Body", size = Vector3.new(1.55, 1.55, 1.55), offset = CFrame.new(0, 1.1, 0), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball, reflectance = 0.35 },
-		{ name = "Band", size = Vector3.new(0.24, 1.62, 1.62), offset = CFrame.new(0, 1.1, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("2CE6D8"), material = Neon, shape = Enum.PartType.Cylinder },
-		vcyl("BandRimTop", 0.05, 1.6, Vector3.new(0, 1.24, 0), GOLD, Metal),
-		vcyl("BandRimBot", 0.05, 1.6, Vector3.new(0, 0.96, 0), GOLD, Metal),
-		vcyl("Shoulder", 0.14, 1.2, Vector3.new(0, 1.66, 0), GOLD, Metal),
-		{ name = "Neck", size = Vector3.new(0.65, 0.72, 0.65), offset = CFrame.new(0, 1.98, 0), color = GOLD, material = Metal, reflectance = 0.35 },
-		vcyl("NeckRing", 0.08, 0.78, Vector3.new(0, 2.04, 0), GOLD_BRIGHT, Metal),
-		{ name = "Rim", size = Vector3.new(0.16, 0.98, 0.98), offset = CFrame.new(0, 2.36, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder, reflectance = 0.35 },
-		vcyl("Lip", 0.1, 1.1, Vector3.new(0, 2.47, 0), GOLD, Metal),
-		vcyl("Mouth", 0.02, 0.72, Vector3.new(0, 2.52, 0), PAINT_DARK),
-		{ name = "HandleL", size = Vector3.new(0.16, 0.82, 0.2), offset = CFrame.new(-0.88, 1.44, 0) * CFrame.Angles(0, 0, rad(18)), color = GOLD, material = Metal },
-		{ name = "HandleR", size = Vector3.new(0.16, 0.82, 0.2), offset = CFrame.new(0.88, 1.44, 0) * CFrame.Angles(0, 0, rad(-18)), color = GOLD, material = Metal },
-		rod("HandleTopL", Vector3.new(-0.98, 1.84, 0), Vector3.new(-0.34, 2.04, 0), 0.14, GOLD_BRIGHT, Metal),
-		rod("HandleTopR", Vector3.new(0.98, 1.84, 0), Vector3.new(0.34, 2.04, 0), 0.14, GOLD_BRIGHT, Metal),
-		ball("CurlL", 0.24, Vector3.new(-1, 1.86, 0), GOLD_BRIGHT, Metal),
-		ball("CurlR", 0.24, Vector3.new(1, 1.86, 0), GOLD_BRIGHT, Metal),
-	}, around(6, 0.84, 1.1, math.pi / 6, function(p)
-		return ball("Gem", 0.18, p, RUBY, Neon)
-	end), around(6, 0.74, 0.72, 0, function(p, outward)
-		return box("Flute", Vector3.new(0.08, 0.36, 0.08), CFrame.lookAt(p, p + outward), GOLD, Metal)
-	end)),
-
+	GoldVase = Art.vase(true),
 	AncientClock = join({
 		{ name = "Base", size = Vector3.new(1.66, 0.24, 1.24), offset = CFrame.new(0, 0.2, 0), color = GOLD, material = Metal },
 		ball("FootFL", 0.22, Vector3.new(-0.7, 0.09, -0.5), GOLD_BRIGHT, Metal),
@@ -356,83 +333,9 @@ local STUBS: { [string]: { ModelLibrary.StubPart } } = {
 		return ball("ClawTip", 0.12, p, GOLD_BRIGHT, Metal)
 	end)),
 
-	Amphora = join({
-		{ name = "Plinth", size = Vector3.new(1.15, 0.14, 1.15), offset = CFrame.new(0, 0.07, 0), color = PAINT_DARK, material = Marble },
-		{ name = "Foot", size = Vector3.new(0.85, 0.26, 0.85), offset = CFrame.new(0, 0.25, 0), color = Color3.fromHex("B85A2A") },
-		vcyl("FootRing", 0.08, 0.96, Vector3.new(0, 0.38, 0), PAINT_DARK),
-		{ name = "Body", size = Vector3.new(1.5, 1.8, 1.5), offset = CFrame.new(0, 1.24, 0), color = Color3.fromHex("E0783E"), sphere = true },
-		vcyl("PaintBand", 0.5, 1.52, Vector3.new(0, 1.18, 0), PAINT_DARK),
-		vcyl("Band", 0.1, 1.36, Vector3.new(0, 1.66, 0), GOLD, Metal),
-		vcyl("LowerBand", 0.08, 1.32, Vector3.new(0, 0.78, 0), PAINT_DARK),
-		vcyl("Neck", 0.7, 0.55, Vector3.new(0, 2.34, 0), Color3.fromHex("E0783E")),
-		vcyl("NeckBand", 0.08, 0.6, Vector3.new(0, 2.24, 0), PAINT_DARK),
-		vcyl("Lip", 0.14, 0.78, Vector3.new(0, 2.7, 0), Color3.fromHex("B85A2A")),
-		vcyl("LipTrim", 0.05, 0.82, Vector3.new(0, 2.76, 0), GOLD, Metal),
-		vcyl("Mouth", 0.02, 0.5, Vector3.new(0, 2.78, 0), PAINT_DARK),
-		{ name = "HandleL", size = Vector3.new(0.14, 0.75, 0.16), offset = CFrame.new(-0.78, 1.68, 0) * CFrame.Angles(0, 0, rad(15)), color = GOLD, material = Metal },
-		{ name = "HandleR", size = Vector3.new(0.14, 0.75, 0.16), offset = CFrame.new(0.78, 1.68, 0) * CFrame.Angles(0, 0, rad(-15)), color = GOLD, material = Metal },
-		rod("HandleTop", Vector3.new(-0.88, 2.04, 0), Vector3.new(-0.26, 2.48, 0), 0.14, GOLD, Metal),
-		rod("HandleTop", Vector3.new(0.88, 2.04, 0), Vector3.new(0.26, 2.48, 0), 0.14, GOLD, Metal),
-		ball("ScrollL", 0.2, Vector3.new(-0.88, 2.04, 0), GOLD_BRIGHT, Metal),
-		ball("ScrollR", 0.2, Vector3.new(0.88, 2.04, 0), GOLD_BRIGHT, Metal),
-	}, around(6, 0.765, 1.18, math.pi / 6, function(p, outward)
-		-- Фигурки на чёрном поясе, как на греческих вазах
-		return box("Figure", Vector3.new(0.16, 0.36, 0.05), CFrame.lookAt(p, p + outward), Color3.fromHex("E0783E"))
-	end)),
-
-	Bust = join({
-		{ name = "Plinth", size = Vector3.new(1.36, 0.2, 1.16), offset = CFrame.new(0, 0.1, 0), color = GOLD, material = Metal },
-		{ name = "Socle", size = Vector3.new(1.2, 0.45, 1), offset = CFrame.new(0, 0.35, 0), color = MARBLE, material = Marble },
-		box("SocleTop", Vector3.new(1.28, 0.08, 1.08), CFrame.new(0, 0.59, 0), GOLD, Metal),
-		box("Plaque", Vector3.new(0.68, 0.2, 0.03), CFrame.new(0, 0.35, -0.515), GOLD_BRIGHT, Metal),
-		{ name = "Shoulders", size = Vector3.new(1.8, 0.7, 0.8), offset = CFrame.new(0, 0.92, 0), color = MARBLE, material = Marble },
-		ball("ShoulderL", 0.7, Vector3.new(-0.75, 1.0, 0), MARBLE, Marble),
-		ball("ShoulderR", 0.7, Vector3.new(0.75, 1.0, 0), MARBLE, Marble),
-		box("Drape", Vector3.new(1.9, 0.35, 0.86), CFrame.new(0, 1.1, 0) * CFrame.Angles(0, 0, rad(-18)), MARBLE_SHADE, Marble),
-		disc("Fibula", 0.08, 0.24, Vector3.new(-0.62, 1.26, -0.44), GOLD_BRIGHT, Metal),
-		vcyl("Neck", 0.45, 0.48, Vector3.new(0, 1.37, 0), MARBLE, Marble),
-		{ name = "Head", size = Vector3.new(1.1, 1.2, 1.1), offset = CFrame.new(0, 1.82, 0), color = MARBLE, material = Marble, shape = Enum.PartType.Ball },
-		{ name = "Hair", size = Vector3.new(1.15, 0.9, 1.15), offset = CFrame.new(0, 2.05, 0.08), color = MARBLE_SHADE, material = Marble, sphere = true },
-		ball("CurlBack", 0.42, Vector3.new(0, 1.72, 0.45), MARBLE_SHADE, Marble),
-		box("Nose", Vector3.new(0.14, 0.24, 0.14), CFrame.new(0, 1.78, -0.57), MARBLE, Marble),
-		box("Brow", Vector3.new(0.48, 0.06, 0.06), CFrame.new(0, 1.96, -0.52), MARBLE_SHADE, Marble),
-		box("Chin", Vector3.new(0.32, 0.14, 0.12), CFrame.new(0, 1.48, -0.44), MARBLE, Marble),
-		box("EarL", Vector3.new(0.08, 0.24, 0.16), CFrame.new(-0.56, 1.82, 0.02), MARBLE, Marble),
-		box("EarR", Vector3.new(0.08, 0.24, 0.16), CFrame.new(0.56, 1.82, 0.02), MARBLE, Marble),
-		vcyl("Laurel", 0.08, 1.17, Vector3.new(0, 2.02, 0), GOLD, Metal),
-		disc("LaurelJewel", 0.06, 0.18, Vector3.new(0, 2.06, -0.6), RUBY, Neon),
-	}, around(10, 0.6, 2.04, 0, function(p, outward)
-		return box("Leaf", Vector3.new(0.14, 0.06, 0.22), CFrame.lookAt(p, p + outward) * CFrame.Angles(rad(20), 0, 0), GOLD_BRIGHT, Metal)
-	end)),
-
-	Statue = {
-		{ name = "Plinth", size = Vector3.new(1.22, 0.18, 1.22), offset = CFrame.new(0, 0.09, 0), color = GOLD, material = Metal },
-		{ name = "Base", size = Vector3.new(1.04, 0.34, 1.04), offset = CFrame.new(0, 0.35, 0), color = MARBLE, material = Marble },
-		box("BaseTrim", Vector3.new(1.1, 0.06, 1.1), CFrame.new(0, 0.54, 0), GOLD, Metal),
-		box("BasePlate", Vector3.new(0.6, 0.18, 0.03), CFrame.new(0, 0.35, -0.53), GOLD_BRIGHT, Metal),
-		box("FootL", Vector3.new(0.24, 0.12, 0.38), CFrame.new(-0.18, 0.63, -0.05), MARBLE_SHADE, Marble),
-		box("FootR", Vector3.new(0.24, 0.12, 0.38), CFrame.new(0.18, 0.63, 0.02), MARBLE_SHADE, Marble),
-		box("LegL", Vector3.new(0.26, 0.9, 0.32), CFrame.new(-0.17, 1.04, 0), MARBLE, Marble),
-		box("LegR", Vector3.new(0.26, 0.9, 0.32), CFrame.new(0.17, 1.04, 0.05) * CFrame.Angles(rad(-5), 0, 0), MARBLE, Marble),
-		box("Robe", Vector3.new(0.82, 0.55, 0.48), CFrame.new(0, 1.54, 0), MARBLE_SHADE, Marble),
-		box("Belt", Vector3.new(0.84, 0.1, 0.5), CFrame.new(0, 1.82, 0), GOLD, Metal),
-		box("Torso", Vector3.new(0.7, 0.72, 0.42), CFrame.new(0, 2.12, 0), MARBLE, Marble),
-		box("Drape", Vector3.new(0.85, 0.2, 0.46), CFrame.new(0, 2.18, 0) * CFrame.Angles(0, 0, rad(30)), MARBLE_SHADE, Marble),
-		disc("Brooch", 0.06, 0.18, Vector3.new(-0.24, 2.34, -0.24), GOLD_BRIGHT, Metal),
-		box("ArmL", Vector3.new(0.2, 0.78, 0.22), CFrame.new(-0.46, 2.02, 0) * CFrame.Angles(0, 0, rad(-8)), MARBLE, Marble),
-		vcyl("Scroll", 0.42, 0.12, Vector3.new(-0.5, 1.62, -0.08), Color3.fromHex("E9D9B0"), Enum.Material.Fabric),
-		rod("ArmR", Vector3.new(0.42, 2.4, 0), Vector3.new(0.62, 3.02, -0.05), 0.2, MARBLE, Marble),
-		vcyl("Torch", 0.36, 0.12, Vector3.new(0.63, 3.14, -0.05), GOLD, Metal),
-		vcyl("TorchCup", 0.1, 0.26, Vector3.new(0.63, 3.32, -0.05), GOLD_BRIGHT, Metal),
-		{ name = "Flame", size = Vector3.new(0.22, 0.32, 0.22), offset = CFrame.new(0.63, 3.48, -0.05), color = Color3.fromHex("FFB347"), material = Neon, sphere = true },
-		ball("FlameTip", 0.12, Vector3.new(0.63, 3.66, -0.05), Color3.fromHex("FFE066"), Neon),
-		vcyl("Neck", 0.14, 0.2, Vector3.new(0, 2.54, 0), MARBLE, Marble),
-		ball("Head", 0.48, Vector3.new(0, 2.82, 0), MARBLE, Marble),
-		{ name = "Hair", size = Vector3.new(0.5, 0.38, 0.5), offset = CFrame.new(0, 2.95, 0.04), color = MARBLE_SHADE, material = Marble, sphere = true },
-		vcyl("CrownRing", 0.06, 0.52, Vector3.new(0, 2.98, 0), GOLD_BRIGHT, Metal),
-	},
-
-	-- Динозавры (блок 2)
+	Amphora = Art.vase(false),
+	Bust = Art.bust(),
+	Statue = Art.victory(),
 	TRexSkull = join({
 		{ name = "Stand", size = Vector3.new(1.48, 0.14, 1.9), offset = CFrame.new(0, 0.07, 0.15), color = STAND, material = Metal },
 		box("StandTrim", Vector3.new(1.54, 0.05, 1.96), CFrame.new(0, 0.15, 0.15), GOLD, Metal),
@@ -580,30 +483,7 @@ local STUBS: { [string]: { ModelLibrary.StubPart } } = {
 		{ name = "Label", size = Vector3.new(0.6, 0.14, 0.05), offset = CFrame.new(0, 0.16, -0.66), color = GOLD, material = Metal },
 	},
 
-	Lion = {
-		box("Plinth", Vector3.new(1.5, 0.2, 2.9), CFrame.new(0, 0.1, -0.15), MARBLE_SHADE, Marble),
-		box("PlinthTrim", Vector3.new(1.56, 0.06, 2.96), CFrame.new(0, 0.2, -0.15), GOLD, Metal),
-		box("LegFL", Vector3.new(0.32, 0.62, 0.36), CFrame.new(-0.32, 0.51, -0.45), MARBLE, Marble),
-		box("LegFR", Vector3.new(0.32, 0.62, 0.36), CFrame.new(0.32, 0.51, -0.45), MARBLE, Marble),
-		box("LegBL", Vector3.new(0.32, 0.62, 0.36), CFrame.new(-0.32, 0.51, 0.6), MARBLE, Marble),
-		box("LegBR", Vector3.new(0.32, 0.62, 0.36), CFrame.new(0.32, 0.51, 0.6), MARBLE, Marble),
-		box("Paw", Vector3.new(0.36, 0.14, 0.46), CFrame.new(-0.32, 0.27, -0.52), MARBLE, Marble),
-		box("Paw", Vector3.new(0.36, 0.14, 0.46), CFrame.new(0.32, 0.27, -0.52), MARBLE, Marble),
-		box("Paw", Vector3.new(0.36, 0.14, 0.46), CFrame.new(-0.32, 0.27, 0.56), MARBLE, Marble),
-		box("Paw", Vector3.new(0.36, 0.14, 0.46), CFrame.new(0.32, 0.27, 0.56), MARBLE, Marble),
-		{ name = "Body", size = Vector3.new(1, 0.85, 1.6), offset = CFrame.new(0, 1.15, 0.1), color = MARBLE, material = Marble, sphere = true },
-		{ name = "Chest", size = Vector3.new(1, 1, 0.9), offset = CFrame.new(0, 1.3, -0.5), color = MARBLE, material = Marble, sphere = true },
-		{ name = "Mane", size = Vector3.new(1.45, 1.45, 0.95), offset = CFrame.new(0, 1.75, -0.85), color = MARBLE_SHADE, material = Marble, sphere = true },
-		box("Face", Vector3.new(0.7, 0.7, 0.5), CFrame.new(0, 1.72, -1.15), MARBLE, Marble),
-		box("Snout", Vector3.new(0.46, 0.32, 0.32), CFrame.new(0, 1.58, -1.44), MARBLE, Marble),
-		box("Nose", Vector3.new(0.18, 0.1, 0.08), CFrame.new(0, 1.72, -1.6), Color3.fromHex("8C8478"), Marble),
-		box("EyeL", Vector3.new(0.1, 0.06, 0.04), CFrame.new(-0.17, 1.88, -1.41), Color3.fromHex("8C8478"), Marble),
-		box("EyeR", Vector3.new(0.1, 0.06, 0.04), CFrame.new(0.17, 1.88, -1.41), Color3.fromHex("8C8478"), Marble),
-		ball("EarL", 0.24, Vector3.new(-0.4, 2.3, -1), MARBLE, Marble),
-		ball("EarR", 0.24, Vector3.new(0.4, 2.3, -1), MARBLE, Marble),
-		rod("Tail", Vector3.new(0, 1.25, 0.85), Vector3.new(0, 0.62, 1.2), 0.12, MARBLE, Marble),
-		ball("TailTuft", 0.28, Vector3.new(0, 0.58, 1.22), MARBLE_SHADE, Marble),
-	},
+	Lion = Art.lion(),
 }
 
 -- Мягкий свет дорогих экспонатов (Config.Exhibits.GlowMinPrice): на какой детали и какого цвета.
@@ -684,8 +564,20 @@ local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local function teamSize(): number
+	local n=0
+	for _,player in Players:GetPlayers() do
+		if player:GetAttribute(GameState.PlayerAttr.InRound) then n+=1 end
+	end
+	return math.max(1,n)
+end
+
+function ExhibitService.escapeDeadline(): number
+	return now()+Rules.window(teamSize())
+end
+
 local function newExhibit(id: string, title: string, model: PVInstance, home: CFrame, appeal: number, isMain: boolean, hall: string): Exhibit
-	local front = home.Position + home.LookVector * Config.Thief.StandOffset
+	local front = home.Position + home.LookVector * (if isMain then Config.Thief.StandOffset else 5)
 	local exhibit: Exhibit = {
 		id = id,
 		title = title,
@@ -707,10 +599,28 @@ local function newExhibit(id: string, title: string, model: PVInstance, home: CF
 end
 
 -- Полоска кражи у клиентов показывается только для Моны Лизы.
+local decoy = false
+function ExhibitService.armDecoy(enabled: boolean)
+ decoy = enabled
+end
+
 local function setStealer(exhibit: Exhibit, thief: Model?)
 	exhibit.stealer = thief
+	local spec=(ExhibitConfig.Kinds :: any)[exhibit.id]
+	local duration=if thief then Rules.duration(if spec then spec.Price else math.huge,teamSize()) else 0
+	if thief and decoy then
+  decoy = false
+  duration += 5
+  local glow = Instance.new("Highlight")
+  glow.FillColor = Color3.fromHex("41DBE2")
+  glow.Adornee = exhibit.model
+  glow.Parent = exhibit.model
+  game:GetService("Debris"):AddItem(glow, 5)
+  Remotes.get(Remotes.Names.Banner):FireAllClients("HOLOGRAM  /  +5 SECONDS", "info")
+ end
+ exhibit.model:SetAttribute("StealDuration",duration)
 	if exhibit.isMain then
-		local endsAt = if thief then now() + Config.Thief.StealSeconds else 0
+		local endsAt = if thief then now() + duration else 0
 		GameState.set(GameState.Attr.StealEndsAt, endsAt)
 	end
 end
@@ -929,7 +839,7 @@ function ExhibitService.pickTarget(thief: Model?, mode: string?, guards: { Vecto
 		for _, exhibit in list do
 			local distance = guardDistance(exhibit.stand, guardList) + random:NextNumber() -- случайно при равенстве
 			if distance > bestDistance then
-				best, bestDistance = exhibit, distance
+    best, bestDistance = exhibit, distance
 			end
 		end
 		return best
@@ -940,10 +850,12 @@ function ExhibitService.pickTarget(thief: Model?, mode: string?, guards: { Vecto
 	end
 	if mode == "Cheap" then
 		local home = if mainExhibit then mainExhibit.home.Position else Vector3.zero
-		local best, bestDistance = nil, -1
+		local best, bestDistance, cheapest = nil, -1, math.huge
 		for _, exhibit in others do
 			local distance = (exhibit.home.Position - home).Magnitude
-			if distance > bestDistance then
+			local price = (ExhibitConfig.Kinds :: any)[exhibit.id].Price
+   if price < cheapest or (price == cheapest and distance > bestDistance) then
+    cheapest = price
 				best, bestDistance = exhibit, distance
 			end
 		end
@@ -1015,6 +927,9 @@ function ExhibitService.tryStartSteal(exhibit: Exhibit, thief: Model): boolean
 	end
 	if exhibit.stealer ~= thief then
 		setStealer(exhibit, thief)
+		local hall=(Config.Halls :: any)[exhibit.hall]
+		local zone=if hall then hall.Title else "Atrium"
+		Remotes.get(Remotes.Names.Banner):FireAllClients(("THEFT  /  %s  /  %s"):format(zone,exhibit.title),"danger")
 		ExhibitService.StealStarted:Fire(exhibit)
 	end
 	return true
@@ -1435,4 +1350,23 @@ function ExhibitService.init(map: Instance)
 	end
 end
 
+
+function ExhibitService.saveDeposits(data: { [string]: number })
+
+ for _, slot in slots do
+  if not slot.exhibit and slot.paid > 0 then data["Exhibit/"..slot.kind] = slot.paid end
+ end
+end
+
+function ExhibitService.restoreDeposits(data: { [string]: number })
+ for _, slot in slots do
+
+  local amount = data["Exhibit/"..slot.kind]
+  if not slot.exhibit and typeof(amount) == "number" and amount > 0 and slot.price then
+   slot.paid = math.clamp(math.floor(amount), 0, slot.price - 1)
+   refreshSlot(slot)
+  end
+ end
+
+end
 return ExhibitService

@@ -69,13 +69,13 @@ local function buildView(model: Model, index: number): PadView
 	local panel = Theme.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Colors.Navy,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.08,
 		Parent = billboard,
-	}, { Theme.corner(16), Theme.stroke(Colors.Gold, 3) })
-	Theme.padding(8).Parent = panel
+	})
+	Theme.passPanel(panel, Colors.Gold, 10)
 
 	local title = Theme.label({
-		Text = ("VAN %d"):format(index),
+		Text = ("VAN   /   %02d"):format(index),
 		TextColor3 = Colors.Gold,
 		Size = UDim2.fromScale(1, 0.2),
 		MaxTextSize = 60,
@@ -152,7 +152,15 @@ local function refresh(view: PadView)
 	local mine = table.find(ids, localPlayer.UserId) ~= nil
 	local full = #ids >= seats
 
-	if state == PadState.Launching then
+	if state==PadState.Creating then
+		setColor(view,Colors.Red)
+		view.team.Text="SETTING UP"
+		view.friends.Visible=false
+		view.status.Text="ROOM LOCKED"
+		view.status.TextColor3=Colors.Red
+		view.names.Text=""
+		return
+	elseif state == PadState.Launching then
 		setColor(view, Settings.LaunchColor)
 	elseif state == PadState.Blocked then
 		setColor(view, Settings.BlockedColor)
@@ -174,7 +182,7 @@ local function refresh(view: PadView)
 			else "NEW"
 		view.team.Text = ("%d/%d · %s · %s"):format(#ids, seats, Difficulty.title(model:GetAttribute(PadAttr.Difficulty)), gameText)
 	else
-		view.team.Text = ("0/%d"):format(Config.Players.Max)
+		view.team.Text = ("CREATE TEAM   •   1–%d"):format(Config.Players.Max)
 	end
 	local names = {}
 	for index, id in ids do

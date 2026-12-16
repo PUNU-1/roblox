@@ -5,8 +5,8 @@
 --   +--- фасад дома --- [   МУЗЕЙ: колонны, ступени, вывеска   ] --- фасад + ТИР --+
 --   |  полиц. маш.  [Фургон 1] [Фургон 2]  переход  [Фургон 3] [Фургон 4]  полиц.  |
 --   +---------------------- бордюр / дорога / бордюр -------------------------------+
---   | полоса      газон+дерево   (   Ф О Н Т А Н   )   газон+дерево   CLASS SHOP    |
---   | (ящики и    [Подарки]      дорожки   [Задания]   [LIKE!]        павильон      |
+--   | полоса      фонтан+деревья    аллея       газон+дерево   CLASS SHOP    |
+--   | (ящики и    [Подарки]      аллея  [Задания]   [LIKE!]        павильон      |
 --   |  бордюры)   [Доски рекордов] [появление] [Аресты]  [CLASSES] [SKINS] [STORE]  |
 --   +--- фасад дома ---------------- арка / дома -------------------- фасад дома ---+
 
@@ -33,7 +33,7 @@ local HubBuilder = {}
 local PLAZA_X = 60 -- проходимая площадь: x от −60 до +60
 local PLAZA_MAX_Z = 48 -- южная граница площади; север — фасад музея на z = −39.5
 local SPAWN = Vector3.new(0, 0.5, 34)
-local FOUNTAIN_POS = Vector3.new(0, 0.04, 14)
+local FOUNTAIN_POS = Vector3.new(-25, 0.04, 14)
 local VAN_X = { -27, -11, 11, 27 } -- 4 фургона в ряд перед музеем (по центру проход к ступеням)
 local VAN_Z = -16.5
 
@@ -108,7 +108,7 @@ end
 local CLASS_STAND_STUB: { ModelLibrary.StubPart } = buildClassStandStub()
 local STAND_TOP = 2.4
 
--- Доска объявлений HOW TO PLAY (R4). Перед — в −Z.
+-- Доска объявлений PLAZA GUIDE (R4). Перед — в −Z.
 local function buildNoticeStub(): { ModelLibrary.StubPart }
 	return {
 		stubPart("Backboard", Vector3.new(6.1, 4.1, 0.1), CFrame.new(0, 2.1, 0.06), WOOD, Enum.Material.Wood, { collide = false }),
@@ -207,6 +207,20 @@ end
 
 ---------------------------------------------------------------- площадь, дорога, бордюры, фонари, фонтан
 
+local function autumnTree(k, cf)
+	local tree = k.place(Models.PlanterTree,cf,MapDecor.PlanterTreeStub)
+	local tones = {hex("C54D20"),hex("FFB632"),hex("EB7921"),hex("FFD568")}
+	local i = 0
+	tree:SetAttribute("Autumn",true)
+	for _,piece in tree:GetDescendants() do
+		if piece:IsA("BasePart") and piece.Name=="Crown" then
+			i+=1
+			piece.Color=tones[i%4+1]
+			piece.Size*=1.68
+		end
+	end
+end
+
 local function buildPlazaGround(kit: Kit)
 	local k = kit.kit
 	-- Основание площади (Y = -0.5..0)
@@ -243,27 +257,27 @@ local function buildPlazaGround(kit: Kit)
 		k.decor("WalkBorder", Vector3.new(0.45, 0.06, 50), CFrame.new(x, 0.03, 20), GOLD, Enum.Material.Metal).CanQuery = false
 	end
 
-	-- Площадка вокруг фонтана (X = 0, Z = 14)
-	local ring = k.decor("FountainPlaza", Vector3.new(0.06, 24, 24), CFrame.new(0, 0.03, FOUNTAIN_POS.Z) * CFrame.Angles(0, 0, math.rad(90)), MARBLE, Enum.Material.Marble)
+	-- Площадка вокруг фонтана (X = −25, Z = 14)
+	local ring = k.decor("FountainPlaza", Vector3.new(0.06, 24, 24), CFrame.new(FOUNTAIN_POS.X, 0.03, FOUNTAIN_POS.Z) * CFrame.Angles(0, 0, math.rad(90)), MARBLE, Enum.Material.Marble)
 	ring.Shape = Enum.PartType.Cylinder
 	ring.CanQuery = false
-	local innerRing = k.decor("FountainTrim", Vector3.new(0.07, 13.5, 13.5), CFrame.new(0, 0.035, FOUNTAIN_POS.Z) * CFrame.Angles(0, 0, math.rad(90)), GOLD, Enum.Material.Metal)
+	local innerRing = k.decor("FountainTrim", Vector3.new(0.07, 13.5, 13.5), CFrame.new(FOUNTAIN_POS.X, 0.035, FOUNTAIN_POS.Z) * CFrame.Angles(0, 0, math.rad(90)), GOLD, Enum.Material.Metal)
 	innerRing.Shape = Enum.PartType.Cylinder
 	innerRing.CanQuery = false
 
 	-- Бордюрные углы вокруг фонтанного круга
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			k.solid("FountainCurb", Vector3.new(5.5, 0.42, 0.6), CFrame.lookAt(Vector3.new(sx * 9.2, 0.21, FOUNTAIN_POS.Z + sz * 9.2), FOUNTAIN_POS + Vector3.new(0, 0.21, 0)), STONE, Enum.Material.Concrete)
+			k.solid("FountainCurb", Vector3.new(5.5, 0.42, 0.6), CFrame.lookAt(Vector3.new(FOUNTAIN_POS.X + sx * 9.2, 0.21, FOUNTAIN_POS.Z + sz * 9.2), FOUNTAIN_POS + Vector3.new(0, 0.21, 0)), STONE, Enum.Material.Concrete)
 		end
 	end
 
-	-- Фонтан в центре
+	-- Фонтан в западном саду
 	k.place(Models.Fountain, CFrame.new(FOUNTAIN_POS), MapDecor.FountainStub):SetAttribute("MapObstacle", true)
 
 	-- Газоны с бордюрами, деревьями и скамейками
 	for _, x in { -24, 24 } do
-		for _, z in { 3, 25 } do
+		for _, z in { 3 } do
 			k.decor("Lawn", Vector3.new(11, 0.14, 7), CFrame.new(x, 0.07, z), GRASS, Enum.Material.Grass).CanQuery = false
 			for _, dz in { -3.65, 3.65 } do
 				k.solid("LawnCurb", Vector3.new(11.6, 0.36, 0.4), CFrame.new(x, 0.18, z + dz), STONE, Enum.Material.Concrete)
@@ -271,19 +285,18 @@ local function buildPlazaGround(kit: Kit)
 			for _, dx in { -5.65, 5.65 } do
 				k.solid("LawnCurb", Vector3.new(0.4, 0.36, 7), CFrame.new(x + dx, 0.18, z), STONE, Enum.Material.Concrete)
 			end
-			k.place(Models.PlanterTree, CFrame.new(x, 0.14, z), MapDecor.PlanterTreeStub)
+			autumnTree(k,CFrame.new(x,.14,z))
 		end
 	end
 
 	-- Деревья у крыльев музея и южных углов
-	for _, spot in { { -34, -31 }, { 34, -31 }, { -32, 41 }, { 22, 43 } } do
-		k.place(Models.PlanterTree, CFrame.new(spot[1], 0, spot[2]), MapDecor.PlanterTreeStub)
+	for _, spot in { { -39, 5 }, { -39, 25 }, { -34, -31 }, { 34, -31 }, { -46, 35 }, { 15, 43 } } do
+		autumnTree(k,CFrame.new(spot[1],0,spot[2]))
 	end
 
 	-- Скамейки вокруг фонтана и у дорожки
 	for _, spec in {
 		{ x = -15.5, z = 14, look = Vector3.new(1, 0, 0) },
-		{ x = 15.5, z = 14, look = Vector3.new(-1, 0, 0) },
 		{ x = -11, z = 25, look = Vector3.new(1, 0, -0.4) },
 		{ x = 11, z = 25, look = Vector3.new(-1, 0, -0.4) },
 	} do
@@ -326,6 +339,10 @@ local function buildMuseumFacade(kit: Kit)
 	for i = 1, 6 do
 		local h = i * 0.6
 		local z = -30 - (i - 0.5) * 1.35
+		k.decor("VelvetRunner",Vector3.new(8,.06,1.36),CFrame.new(0,h+.03,z),hex("952438"),Enum.Material.Fabric).CanQuery=false
+		for _,side in {-1,1} do
+			k.decor("StairBraid",Vector3.new(.2,.07,1.36),CFrame.new(3.85*side,h+.04,z),GOLD,Enum.Material.Metal).CanQuery=false
+		end
 		k.solid("MuseumStep", Vector3.new(32, h, 1.4), CFrame.new(0, h / 2, z), MARBLE, Enum.Material.Marble)
 	end
 	for _, sx in { -1, 1 } do
@@ -362,11 +379,20 @@ local function buildMuseumFacade(kit: Kit)
 	end
 	k.sign(Vector3.new(0, 23.9, -34.55), Vector3.new(0, 0, 1), 34, 3.4, "NIGHT GUARD: MUSEUM")
 
-	local badge = k.decor("MuseumBadge", Vector3.new(0.35, 3.2, 3.2), CFrame.new(0, 27.6, -34.6) * CFrame.Angles(0, math.rad(90), 0), GOLD, Enum.Material.Metal)
+	local badge = k.decor("MuseumBadge", Vector3.new(0.35, 4.6, 4.6), CFrame.new(0, 27.6, -34.6) * CFrame.Angles(0, math.rad(90), 0), GOLD, Enum.Material.Metal)
 	badge.Shape = Enum.PartType.Cylinder
-	local star = k.decor("MuseumStar", Vector3.new(0.4, 2.1, 2.1), CFrame.new(0, 27.6, -34.5) * CFrame.Angles(0, math.rad(90), 0), NAVY)
+	local star = k.decor("MuseumStar", Vector3.new(0.4, 4.1, 4.1), CFrame.new(0, 27.6, -34.5) * CFrame.Angles(0, math.rad(90), 0), NAVY)
 	star.Shape = Enum.PartType.Cylinder
-	k.textOn(star, Enum.NormalId.Left, "★", GOLD, 0)
+	for i=1,12 do
+		local cf=CFrame.new(0,27.6,-34.18)*CFrame.Angles(0,0,i*math.pi/6)
+		k.decor("Hour",Vector3.new(.12,.32,.09),cf*CFrame.new(0,1.75,0),WINDOW_WARM,Enum.Material.Neon)
+	end
+	for _,x in {-31,-24,24,31} do
+		k.decor("Mullion",Vector3.new(.18,7.6,.2),CFrame.new(x,12.2,wallZ+.43),STEEL_DARK)
+		for _,y in {10.8,13.6} do
+			k.decor("Transom",Vector3.new(4.2,.15,.2),CFrame.new(x,y,wallZ+.43),STEEL_DARK)
+		end
+	end
 
 	-- Двери музея (декоративные) и светящиеся окна крыльев
 	k.decor("MuseumDoorFrame", Vector3.new(11.4, 10.6, 0.5), CFrame.new(0, 8.9, wallZ + 0.1), GOLD, Enum.Material.Metal)
@@ -374,6 +400,13 @@ local function buildMuseumFacade(kit: Kit)
 		k.decor("MuseumDoorLeaf", Vector3.new(5.1, 10, 0.35), CFrame.new(side * 2.65, 8.6, wallZ + 0.2), WOOD_DARK, Enum.Material.Wood)
 		k.decor("MuseumDoorGlow", Vector3.new(3.2, 6.2, 0.1), CFrame.new(side * 2.65, 9.2, wallZ + 0.36), WINDOW_WARM, Enum.Material.Neon)
 		k.decor("MuseumDoorHandle", Vector3.new(0.25, 2.4, 0.25), CFrame.new(side * 0.55, 8.2, wallZ + 0.5), GOLD_BRIGHT, Enum.Material.Metal)
+	end
+	for _,x in {-19.6,19.6} do
+		k.decor("Banner",Vector3.new(3.9,14,.2),CFrame.new(x,13,-38.5),NAVY,Enum.Material.Fabric)
+		for _,y in {6.4,19.8} do
+			k.decor("BannerBraid",Vector3.new(4,.36,.25),CFrame.new(x,y,-38.45),GOLD,Enum.Material.Metal)
+		end
+		k.decor("Crest",Vector3.new(2.1,2.1,.28),CFrame.new(x,13,-38.38)*CFrame.Angles(0,0,math.pi/4),GOLD,Enum.Material.Metal)
 	end
 	for _, x in { -31, -24, 24, 31 } do
 		k.decor("MuseumWinFrame", Vector3.new(4.8, 8.2, 0.3), CFrame.new(x, 12.2, wallZ + 0.1), GOLD, Enum.Material.Metal)
@@ -425,7 +458,17 @@ local function buildPerimeter(kit: Kit)
 		k.decor("GateCap", Vector3.new(3.8, 1, 3.8), CFrame.new(sx * 9, 15.4, 50), GOLD, Enum.Material.Metal)
 	end
 	k.solid("GateArch", Vector3.new(22, 3.4, 3.2), CFrame.new(0, 14.5, 50), NAVY, Enum.Material.Concrete)
-	k.solid("GateFence", Vector3.new(16, 12, 0.8), CFrame.new(0, 6, 51), STEEL_DARK, Enum.Material.Metal)
+	k.solid("GateFence", Vector3.new(16, 1.5, .8), CFrame.new(0,.75,51), STEEL_DARK, Enum.Material.Metal)
+	for x=-7,7 do
+		k.decor("GateBar",Vector3.new(.12,9,.12),CFrame.new(x,6,51),STEEL_DARK,Enum.Material.Metal)
+	end
+	k.decor("CityLane",Vector3.new(38,.2,10),CFrame.new(0,-.1,59),ASPHALT,Enum.Material.Slate)
+	k.decor("StreetWall",Vector3.new(46,18,1),CFrame.new(0,9,65),NAVY)
+	for x=-20,20,4 do
+		for _,y in {5,12} do
+			k.decor("ArcadeWindow",Vector3.new(2.2,4,.15),CFrame.new(x,y,64.4),WINDOW_WARM,Enum.Material.Neon)
+		end
+	end
 	k.sign(Vector3.new(0, 14.5, 48.3), Vector3.new(0, 0, -1), 16, 2.2, "MUSEUM PLAZA")
 
 	-- Северные крылья слева и справа от музея (Z = -40)
@@ -547,6 +590,13 @@ local function buildGuardVan(kit: Kit, folder: Folder, index: number, cframe: CF
 	end
 
 	-- Крыша салона (PrimaryPart и опора таблички) + светящаяся балка на крыше
+	for _,side in {-1,1} do
+		for _,z in {-1,1.6,4.2} do
+			add("WindowRail",Vector3.new(.18,1.9,.14),CFrame.new(side*3.56,4.6,z),GOLD,Enum.Material.Metal,false)
+		end
+		add("CoachLine",Vector3.new(.12,.17,9.5),CFrame.new(side*3.63,3.48,2.2),GOLD,Enum.Material.Metal,false)
+		add("Marker",Vector3.new(.45,.18,.32),CFrame.new(side*3,6.5,-4.49),WINDOW_WARM,Enum.Material.Neon,false)
+	end
 	local roof = add("Roof", Vector3.new(7.4, 0.4, 9.8), CFrame.new(0, 6.8, 2.2), NAVY)
 	van.PrimaryPart = roof
 	local lightbar = add("Lightbar", Vector3.new(4.2, 0.45, 0.9), CFrame.new(0, 6.62, -3.5), settings.Color, Enum.Material.Neon, false)
@@ -674,7 +724,7 @@ local function buildGuideStrip(kit: Kit, a: Vector3, b: Vector3, chevrons: boole
 	for d = 2.5, length - 1.5, 4 do
 		local point = a + dir * d
 		for _, side in { -1, 1 } do
-			local arm = k.decor("GuideChevron", Vector3.new(0.28, 0.05, 1.1), CFrame.lookAt(point, point + dir) * CFrame.new(side * 0.4, 0, 0.25) * CFrame.Angles(0, side * math.rad(40), 0), color, Enum.Material.Neon)
+			local arm = k.decor("GuideChevron", Vector3.new(0.28, 0.05, 1.1), CFrame.lookAt(point, point + dir) * CFrame.new(side * 0.4, 0, 0.25) * CFrame.Angles(0, -side * math.rad(40), 0), color, Enum.Material.Neon)
 			arm.CanQuery = false
 			arm.CastShadow = false
 			arm.Transparency = 0.32
@@ -684,12 +734,7 @@ end
 
 local function buildGuides(kit: Kit)
 	local y = 0.06
-	-- Дорожки от точки появления обходят фонтан слева и справа и ведут к каждому из 4 фургонов
-	buildGuideStrip(kit, Vector3.new(0, y, 30), Vector3.new(0, y, 27.5), false)
-	buildGuideStrip(kit, Vector3.new(-13, y, 27.5), Vector3.new(13, y, 27.5), false)
-	for _, sideX in { -13, 13 } do
-		buildGuideStrip(kit, Vector3.new(sideX, y, 27.5), Vector3.new(sideX, y, -1.5), true)
-	end
+	buildGuideStrip(kit, Vector3.new(0,y+.035,27.6),Vector3.new(0,y+.035,-1.5),true)
 	buildGuideStrip(kit, Vector3.new(VAN_X[1], y, -1.5), Vector3.new(VAN_X[4], y, -1.5), false)
 	for _, vx in VAN_X do
 		buildGuideStrip(kit, Vector3.new(vx, y, -1.5), Vector3.new(vx, y, -8.8), true)
@@ -704,12 +749,12 @@ local function buildHallOfFame(kit: Kit, map: Folder)
 	local width, height = 10.5, 7.8
 	local y = 6.8
 	for _, spec in {
-		{ x = -17.5, z = 31.5, name = MapSchema.LeaderboardAllTime, header = "HALL OF FAME", glow = GOLD_BRIGHT },
-		{ x = -13.5, z = 43.2, name = MapSchema.LeaderboardWeekly, header = "WEEKLY RECORDS", glow = CYAN },
-		{ x = 17.5, z = 31.5, name = MapSchema.LeaderboardArrests, header = "TOP GUARDS", glow = GOLD_BRIGHT },
+		{ x = -38, z = 44, name = MapSchema.LeaderboardAllTime, header = "HALL OF FAME", glow = GOLD_BRIGHT },
+		{ x = -25, z = 44, name = MapSchema.LeaderboardWeekly, header = "WEEKLY RECORDS", glow = CYAN },
+		{ x = -12, z = 44, name = MapSchema.LeaderboardArrests, header = "TOP GUARDS", glow = GOLD_BRIGHT },
 	} do
 		local center = Vector3.new(spec.x, y, spec.z)
-		local look = CFrame.lookAt(center, Vector3.new(0, y, SPAWN.Z))
+		local look = CFrame.lookAt(center, center + Vector3.new(0, 0, -1))
 		k.decor("BoardFrame", Vector3.new(width + 0.8, height + 0.8, 0.3), look * CFrame.new(0, 0, 0.05), colors.Gold, Enum.Material.Metal)
 		k.decor("BoardBack", Vector3.new(width + 0.8, height + 0.8, 0.2), look * CFrame.new(0, 0, 0.3), NAVY_DARK)
 		-- Светящиеся неоновые полосы по краю большой доски, чтобы доски выделялись у точки появления
@@ -733,14 +778,14 @@ local function buildHallOfFame(kit: Kit, map: Folder)
 		k.decor("BoardFoot", Vector3.new(width - 1, 0.3, 1.6), look * CFrame.new(0, -y + 0.15, 0.55), STEEL_DARK, Enum.Material.Metal)
 		k.sign((look * CFrame.new(0, height / 2 + 1.25, -0.1)).Position, look.LookVector, 9.6, 1.35, spec.header)
 	end
-	local trophy = k.place(Models.Trophy, CFrame.lookAt(Vector3.new(-8.5, 0, 41.5), Vector3.new(0, 0, SPAWN.Z)), TROPHY_STUB)
+	local trophy = k.place(Models.Trophy, CFrame.lookAt(Vector3.new(-5, 0, 43), Vector3.new(0, 0, SPAWN.Z)), TROPHY_STUB)
 	labelOnPart(kit, trophy, "PlaqueFace", "BEST SHIFT\nTROPHY", GOLD, Enum.Font.FredokaOne, 0.3)
 	labelOnPart(kit, trophy, "PlinthTag", "#1 GUARD TEAM", NAVY_DARK, Enum.Font.GothamBold, 0.5)
 end
 
 local function buildNoticeBoard(kit: Kit)
 	local k = kit.kit
-	local pos = Vector3.new(11.5, 0.4, 42.5)
+	local pos = Vector3.new(5, 0.4, 45)
 	local look = CFrame.lookAt(pos + Vector3.new(0, 2.0, 0), Vector3.new(0, 2.4, SPAWN.Z))
 	local base = CFrame.lookAt(pos, Vector3.new(0, pos.Y, SPAWN.Z))
 	-- На стойках рядом со спавном (лицом к появляющимся игрокам)
@@ -752,11 +797,11 @@ local function buildNoticeBoard(kit: Kit)
 	if paper and paper:IsA("BasePart") then
 		local gui = k.surfaceGui(paper, Enum.NormalId.Front, 60, 1)
 		local lines = {
-			"HOW TO PLAY",
-			"1. Touch a guard van barrier to create or join a team (1-5).",
-			"2. Pick your class with keys 1-9.",
+			"PLAZA GUIDE",
+			"1. Choose PLAY or visit the green ROOMS circle.",
+			"2. Visit the east pavilion to try all 15 outfits.",
 			"3. Jump to exit a van. First guard leads: START NOW or LEAVE.",
-			"4. Guard the Mona Lisa night after night!",
+			"4. Collect daily gifts in the fountain garden.",
 		}
 		for index, value in lines do
 			local label = Instance.new("TextLabel")
@@ -790,6 +835,74 @@ local function makeWorldPrompt(parent: Instance, name: string, action: string, o
 	return prompt
 end
 
+local function buildPromenade(kit: Kit)
+	local k = kit.kit
+	local V, CF = Vector3.new, CFrame.new
+	local function detail(name, size, frame, color, material)
+		local part = k.decor(name,size,frame,color,material)
+		part.CanQuery = false
+		return part
+	end
+	local function disc(x,z,y,d,color,material)
+		local p = detail("Medallion",V(.055,d,d),CF(x,y,z)*CFrame.Angles(0,0,math.pi/2),color,material)
+		p.Shape = Enum.PartType.Cylinder
+	end
+	for i,color in {GOLD,CYAN,NAVY,CYAN,hex("156973")} do
+		disc(0,SPAWN.Z,.07+i*.024,({12,11.5,11,9.7,9.42})[i],color,if color==CYAN then Enum.Material.Neon else Enum.Material.Marble)
+	end
+	for i=0,7 do
+		local cf = CF(0,.23,SPAWN.Z)*CFrame.Angles(0,i*math.pi/4,0)*CF(0,0,3.15)
+		detail("Compass",V(.63,.04,1.4),cf*CFrame.Angles(0,math.pi/4,0),GOLD_BRIGHT,Enum.Material.Metal)
+	end
+	for _,side in {-1,1} do
+		for z=1,26,5 do
+			detail("Inlay",V(.85,.05,.85),CF(side*4.5,.076,z)*CFrame.Angles(0,math.pi/4,0),GOLD,Enum.Material.Metal)
+		end
+		for _,z in {7,19} do
+			local x=side*8.5
+			detail("HedgeRim",V(2.5,.55,6),CF(x,.27,z),MARBLE,Enum.Material.Marble)
+			detail("Hedge",V(2.3,.79,5.8),CF(x,.72,z),hex("365841"),Enum.Material.Grass)
+			for j=-2,2 do
+				detail("Blossom",V(.94,.65,1.1),CF(x+(j%2-.5)*.68,1.13,z+j),j%2==0 and hex("F18586") or hex("FFCF75"),Enum.Material.SmoothPlastic).Shape=Enum.PartType.Ball
+			end
+		end
+	end
+	for i,x in VAN_X do
+		local tile=detail("BayNumber",V(3.2,.06,3.2),CF(x,.125,-3.7),NAVY,Enum.Material.Slate)
+		k.textOn(tile,Enum.NormalId.Top,tostring(i),GOLD_BRIGHT,1)
+		for _,s in {-1,1} do
+			detail("BayStripe",V(.16,.05,17),CF(x+s*5,.08,VAN_Z),MARBLE,Enum.Material.SmoothPlastic)
+		end
+	end
+	k.sign(V(0,7,-24),V(0,0,1),10,1.8,"DEPARTURES",GOLD_BRIGHT,NAVY)
+	for _,x in {-4.85,4.85} do
+		detail("SignPost",V(.23,7,.23),CF(x,3.5,-24),GOLD,Enum.Material.Metal)
+	end
+	-- A west-facing vanity beside the class pavilion. Keep the east aisle open.
+	local base = CF(32,0,14)*CFrame.Angles(0,math.pi/2,0)
+	local function vanity(name,x,y,z,w,h,d,color,material)
+		return detail(name,V(w,h,d),base*CF(x,y,z),color,material)
+	end
+	vanity("MirrorFrame",0,4.5,0,8,9,.52,GOLD,Enum.Material.Metal)
+	vanity("MirrorGlass",0,4.5,-.3,7.45,8.5,.16,hex("78BACA"),Enum.Material.Glass)
+	for _,s in {-1,1} do
+		for j=1,6 do
+			vanity("Pearl",s*3.56,j*1.33,-.48,.36,.36,.36,hex("FFE5A9"),Enum.Material.Neon).Shape=Enum.PartType.Ball
+		end
+		vanity("Wing",s*4.45,4.55,0,1,9.1,1,NAVY,Enum.Material.Marble)
+		vanity("Capital",s*4.45,9,0,1.4,.5,1.4,GOLD,Enum.Material.Metal)
+	end
+	k.solid("MirrorBacking",V(.42,8,7.8),CF(32,4,14),NAVY,Enum.Material.Wood)
+	disc(28,14,.07,6.9,GOLD,Enum.Material.Metal)
+	disc(28,14,.1,6.45,hex("852B43"),Enum.Material.Fabric)
+	k.sign(V(31.8,10,14),V(-1,0,0),10.5,1.85,"FITTING ROOM",MARBLE,NAVY)
+	local anchor=vanity("FittingPoint",0,3,-.55,.25,.25,.25,CYAN,Enum.Material.Neon)
+	makeWorldPrompt(anchor,"OutfitMirror","Try outfits","Fitting room").MaxActivationDistance=9
+	for i=0,19 do
+		detail("Scallop",V(1.3,.78,2),CF(42.9,10.03,-2+i*2)*CFrame.Angles(0,0,.31),i%2==0 and GOLD or NAVY,Enum.Material.Fabric)
+	end
+end
+
 local function buildWorldRewards(kit: Kit, map: Folder)
 	local k = kit.kit
 	local world = Instance.new("Folder")
@@ -799,7 +912,7 @@ local function buildWorldRewards(kit: Kit, map: Folder)
 	-- 1. Сундук ежедневного подарка (подошёл -> открылось окно GIFTS)
 	local chestModel = Instance.new("Model")
 	chestModel.Name = MapSchema.GiftChest
-	local chestCF = CFrame.lookAt(Vector3.new(-9.5, 0, 30.5), Vector3.new(0, 0, SPAWN.Z))
+	local chestCF = CFrame.lookAt(Vector3.new(-31, 0, 27), Vector3.new(-31, 0, 37))
 	local chestPad = partIn(chestModel, "Pad", Vector3.new(5.4, 0.08, 5.4), chestCF * CFrame.new(0, 0.04, 0), CYAN, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
 	partIn(chestModel, "Pedestal", Vector3.new(3.0, 0.7, 2.5), chestCF * CFrame.new(0, 0.35, 0), NAVY)
 	partIn(chestModel, "PedestalTrim", Vector3.new(3.2, 0.14, 2.7), chestCF * CFrame.new(0, 0.72, 0), GOLD, Enum.Material.Metal, { collide = false })
@@ -823,7 +936,7 @@ local function buildWorldRewards(kit: Kit, map: Folder)
 	-- 2. Доска ежедневных заданий (подошёл -> открылось окно QUESTS)
 	local questModel = Instance.new("Model")
 	questModel.Name = MapSchema.QuestBoard
-	local questCF = CFrame.lookAt(Vector3.new(9.5, 0, 30.5), Vector3.new(0, 0, SPAWN.Z))
+	local questCF = CFrame.lookAt(Vector3.new(-20, 0, 27), Vector3.new(-20, 0, 37))
 	local questPad = partIn(questModel, "Pad", Vector3.new(5.4, 0.08, 5.4), questCF * CFrame.new(0, 0.04, 0), GOLD_BRIGHT, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
 	for _, sx in { -1.9, 1.9 } do
 		partIn(questModel, "QuestPost", Vector3.new(0.32, 3.4, 0.32), questCF * CFrame.new(sx, 1.7, 0.4), WOOD_DARK, Enum.Material.Wood)
@@ -851,7 +964,7 @@ local function buildWorldRewards(kit: Kit, map: Folder)
 	-- 2b. Доска события недели на площади (этап 9, S10: слева у фонтана, лицом к дорожке и спавну)
 	local eventModel = Instance.new("Model")
 	eventModel.Name = MapSchema.WeeklyEventBoard
-	local eventCF = CFrame.lookAt(Vector3.new(-25, 0, 14), Vector3.new(0, 0, 26))
+	local eventCF = CFrame.lookAt(Vector3.new(-42, 0, 15), Vector3.new(0, 0, 26))
 	local eventPad = partIn(eventModel, "Pad", Vector3.new(6.4, 0.08, 6.4), eventCF * CFrame.new(0, 0.04, -1.6), CYAN, Enum.Material.Neon, { collide = false, query = false, shadow = false, transparency = 0.28 })
 	for _, sx in { -3.1, 3.1 } do
 		partIn(eventModel, "EventPost", Vector3.new(0.42, 6.2, 0.42), eventCF * CFrame.new(sx, 3.1, 0.8), STEEL_DARK, Enum.Material.Metal)
@@ -877,7 +990,7 @@ local function buildWorldRewards(kit: Kit, map: Folder)
 	-- 3. Стойка LIKE THE GAME! (строго без награды — правила Roblox)
 	local likeModel = Instance.new("Model")
 	likeModel.Name = MapSchema.LikeStand
-	local likeCF = CFrame.lookAt(Vector3.new(27, 0, 34), Vector3.new(0, 0, SPAWN.Z))
+	local likeCF = CFrame.new(23, 0, 42)
 	partIn(likeModel, "LikeBase", Vector3.new(3.6, 0.5, 2.2), likeCF * CFrame.new(0, 0.25, 0), NAVY)
 	partIn(likeModel, "LikePost", Vector3.new(0.45, 2.6, 0.45), likeCF * CFrame.new(0, 1.8, 0.2), GOLD, Enum.Material.Metal)
 	partIn(likeModel, "LikeFrame", Vector3.new(5.2, 3.2, 0.28), likeCF * CFrame.new(0, 3.5, 0), GOLD, Enum.Material.Metal)
@@ -949,7 +1062,9 @@ local function buildVendorNpc(parent: Instance, spec: StallSpec, cframe: CFrame)
 				end
 			end
 		end
-		rig:PivotTo(cframe)
+		local box,extent=rig:GetBoundingBox()
+		local lift=rig:GetPivot().Position.Y-box.Position.Y+extent.Y/2
+		rig:PivotTo(cframe*CFrame.new(0,lift,0))
 		-- Козырёк продавца и бейдж
 		local head = rig:FindFirstChild("Head")
 		if head and head:IsA("BasePart") then
@@ -1014,6 +1129,36 @@ local function buildVendorNpc(parent: Instance, spec: StallSpec, cframe: CFrame)
 	return model
 end
 
+local function buildDispatch(kit: Kit, map: Folder)
+	local k=kit.kit
+	local V,CF=Vector3.new,CFrame.new
+	for i,color in {GOLD,NAVY,CYAN,hex("09665E")} do
+		local d=({11.8,11.45,10.7,10.4})[i]
+		local plate=k.decor("DispatchInlay",V(.035,d,d),CF(0,.08+.023*i,14)*CFrame.Angles(0,0,math.pi/2),color,if color==CYAN then Enum.Material.Neon else Enum.Material.Marble)
+		plate.Shape=Enum.PartType.Cylinder
+	end
+	local hub=k.decor("RoomPoint",V(8,.03,3),CF(0,.213,14),hex("09665E"))
+	k.textOn(hub,Enum.NormalId.Top,"ROOMS",MARBLE,1)
+	makeWorldPrompt(hub,"BrowseRooms","Create / join","Guard vans").MaxActivationDistance=8
+	for _,z in {4,23,26} do
+		for _,side in {-1,1} do
+			k.decor("Direction",V(1.8,.06,.45),CF(.76*side,.12,z)*CFrame.Angles(0,-side*.48,0),CYAN,Enum.Material.Neon)
+		end
+	end
+	local point=CFrame.lookAt(V(18,0,14),V(6,0,20))
+	local guide=buildVendorNpc(map,{kind="Guide",title="Guide",sub="",soon=false,accent=GOLD,shirt=NAVY,skin=hex("C78B65"),x=18},point)
+	guide.Name="ShiftGuide"
+	local post=k.decor("GuidePoint",V(.2,.2,.2),point*CF(0,3,-.6),GOLD)
+	makeWorldPrompt(post,"MeetGuide","Start tour","Shift captain").MaxActivationDistance=8
+	k.sign(V(18,7.4,14),point.LookVector,7,1.45,"HOW TO PLAY",GOLD_BRIGHT,NAVY)
+	for i,x in {-30,-25,-20} do
+		local h=if i==1 then 1.05 elseif i==2 then 1.45 else .75
+		local base=kit.part(map,"Podium"..i,V(4,h,3.6),CF(x,h/2,39),NAVY)
+		k.textOn(base,Enum.NormalId.Front,({"#2","#1","#3"})[i],GOLD_BRIGHT,0)
+		k.decor("PodiumRim",V(4.1,.12,3.7),CF(x,h,39),GOLD,Enum.Material.Metal)
+	end
+end
+
 local function buildVendorStalls(kit: Kit, map: Folder)
 	local k = kit.kit
 	local stallsFolder = Instance.new("Folder")
@@ -1022,16 +1167,16 @@ local function buildVendorStalls(kit: Kit, map: Folder)
 
 	local storeHasProducts = GameState.hasActiveRobuxProducts()
 	local specs: { StallSpec } = {
-		{ kind = "Classes", title = "CLASSES", sub = "PICK & UNLOCK", soon = false, accent = GOLD_BRIGHT, shirt = hex("243B6B"), skin = Color3.fromRGB(235, 195, 160), x = 31 },
-		{ kind = "Skins", title = "SKINS", sub = "UNIFORMS & GEAR", soon = false, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 41 },
-		{ kind = "Store", title = "STORE", sub = if storeHasProducts then "ROBUX STORE" else "SOON", soon = not storeHasProducts, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 51 },
+		{ kind = "Classes", title = "CLASSES", sub = "PICK & UNLOCK", soon = false, accent = GOLD_BRIGHT, shirt = hex("243B6B"), skin = Color3.fromRGB(235, 195, 160), x = 18 },
+		{ kind = "Skins", title = "SKINS", sub = "UNIFORMS & GEAR", soon = false, accent = CYAN, shirt = hex("264B5E"), skin = Color3.fromRGB(210, 165, 130), x = 28 },
+		{ kind = "Store", title = "STORE", sub = if storeHasProducts then "ROBUX STORE" else "SOON", soon = not storeHasProducts, accent = hex("3FB56B"), shirt = hex("264F3B"), skin = Color3.fromRGB(245, 208, 178), x = 41 },
 	}
 
 	for _, spec in specs do
 		local stall = Instance.new("Model")
 		stall.Name = MapSchema.StallPrefix .. spec.kind
 		stall:SetAttribute("StallKind", spec.kind)
-		local cf = CFrame.lookAt(Vector3.new(spec.x, 0, 43), Vector3.new(spec.x, 0, 0))
+		local cf = CFrame.lookAt(Vector3.new(spec.x, 0, if spec.kind == "Store" then 43 else 26), Vector3.new(spec.x, 0, if spec.kind == "Store" then 0 else 34))
 
 		partIn(stall, "StallDeck", Vector3.new(7.4, 0.25, 4.6), cf * CFrame.new(0, 0.125, 0.4), STONE_DARK, Enum.Material.Concrete)
 		local counter = partIn(stall, "Counter", Vector3.new(7.0, 3.0, 1.5), cf * CFrame.new(0, 1.6, -1.1), WOOD, Enum.Material.Wood)
@@ -1088,10 +1233,12 @@ local function buildClassShop(kit: Kit, map: Folder)
 	k.decor("ShopCanopy", Vector3.new(depth + 1.5, 0.5, length + 0.8), CFrame.new(centerX - 0.5, 10.6, centerZ), NAVY, Enum.Material.Metal)
 	k.sign(Vector3.new(frontX - 0.4, 12.2, centerZ), Vector3.new(-1, 0, 0), 15, 2.4, "CLASS SHOP")
 
-	local order = Config.Classes.Order
+	local outfits = require(Shared:WaitForChild("GuardOutfits"))
+	local order = outfits.order
 	local step = length / #order
 	for index, role in order do
-		local info = (Config.Classes :: any)[role]
+		local playable = GameState.classInfo(role)
+		local info = playable or {Title=outfits.names[role] or role,Color=CYAN}
 		local z = minZ + (index - 0.5) * step
 		local x = frontX + 4.2
 		local standCFrame = CFrame.lookAt(Vector3.new(x, 0.4, z), Vector3.new(x - 1, 0.4, z))
@@ -1110,19 +1257,20 @@ local function buildClassShop(kit: Kit, map: Folder)
 		top.CanQuery = false
 		top.CanTouch = false
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ShopPrompt"
-		prompt.ActionText = "Open shop"
+		prompt.Name = if playable then "ShopPrompt" else "PreviewOutfit"
+		prompt:SetAttribute("OutfitIndex",index)
+		prompt.ActionText = if playable then "Open shop" else "Try outfit"
 		prompt.ObjectText = tostring(info.Title)
 		prompt.KeyboardKeyCode = Config.Keys.Action
 		prompt.HoldDuration = 0.25
-		prompt.MaxActivationDistance = 9
+		prompt.MaxActivationDistance = 6
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = top
 
-		local labelPoint = Vector3.new(backX - 0.42, 7.6, z)
+		local labelPoint = Vector3.new(x, 6.94, z)
 		local look = CFrame.lookAt(labelPoint, labelPoint + Vector3.new(-1, 0, 0))
-		k.decor("ShopLabelFrame", Vector3.new(3.9, 1.9, 0.08), look * CFrame.new(0, 0, 0.04), colors.Gold, Enum.Material.Metal)
-		local label = kit.part(stand, "Label", Vector3.new(3.7, 1.7, 0.1), look * CFrame.new(0, 0, -0.03), NAVY)
+		k.decor("ShopLabelFrame", Vector3.new(2.56, 1.9, 0.08), look * CFrame.new(0, 0, 0.04), colors.Gold, Enum.Material.Metal)
+		local label = kit.part(stand, "Label", Vector3.new(2.43, 1.7, 0.1), look * CFrame.new(0, 0, -0.03), NAVY)
 		label.CanCollide = false
 		label.CanQuery = false
 		label.CanTouch = false
@@ -1275,10 +1423,6 @@ function HubBuilder.build(): (Instance, { Model })
 	spawn.CanTouch = false
 	spawn.Parent = map
 
-	local mat = kit.kit.decor("WelcomeMat", Vector3.new(8, 0.06, 4), CFrame.lookAt(SPAWN + Vector3.new(0, -0.45, 0), SPAWN + Vector3.new(0, 0.55, 0), Vector3.new(0, 0, -1)), WOOD_DARK, Enum.Material.Fabric)
-	mat.CanQuery = false
-	kit.kit.textOn(mat, Enum.NormalId.Front, "WELCOME, GUARD", GOLD, 1)
-
 	buildPlazaGround(kit)
 	buildMuseumFacade(kit)
 	buildPerimeter(kit)
@@ -1289,7 +1433,7 @@ function HubBuilder.build(): (Instance, { Model })
 		{ -36, -5.2 },
 		{ 36, -5.2 },
 		{ -15, 25 },
-		{ 15, 25 },
+		{ 11, 34 },
 		{ -35, 25 },
 		{ 35, 25 },
 		{ -21, -28 },
@@ -1310,6 +1454,8 @@ function HubBuilder.build(): (Instance, { Model })
 	buildVendorStalls(kit, map)
 	buildClassShop(kit, map)
 	buildGuides(kit)
+	buildPromenade(kit)
+	buildDispatch(kit,map)
 
 	local games = Instance.new("Folder")
 	games.Name = MapSchema.HubGames

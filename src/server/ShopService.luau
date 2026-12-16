@@ -21,6 +21,7 @@ local RoleService = require(Server:WaitForChild("RoleService"))
 local ShopAttr = GameState.ShopAttr
 local Reply = GameState.ShopReply
 
+local Purchase = require(Server:WaitForChild("Purchase"))
 local ShopService = {}
 
 -- Состояние общего товара (залы, экспонаты, защита, камеры): у всех одно.
@@ -178,7 +179,7 @@ function ShopService.sharedResult(title: string, amount: number, paid: number, p
 end
 
 -- Remote ShopBuy(category, id): проверяем аргументы, частоту, фазу и игрока, покупает сервис товара.
-local function onBuy(player: Player, category: any, id: any)
+local function onBuy(player: Player, category: any, id: any, amount: any)
 	if typeof(category) ~= "string" or typeof(id) ~= "string" or #category > 32 or #id > 64 then
 		return
 	end
@@ -206,7 +207,20 @@ local function onBuy(player: Player, category: any, id: any)
 		reply(Reply.Fail, "You can't shop while you're down")
 		return
 	end
-	local kind, text = entry.item.buy(player)
+	if amount ~= nil then
+  if typeof(amount) ~= "number" or not (amount >= 1 and amount <= 100000 and amount == math.floor(amount)) then
+   reply(Reply.Fail, "Invalid amount")
+   return
+  end
+  Purchase.limit(player, amount)
+ end
+ local ok, kind, text = pcall(entry.item.buy, player)
+ Purchase.limit(player, nil)
+ if not ok then
+  warn(kind)
+  reply(Reply.Fail, "Please try again")
+  return
+ end
 	refreshEntry(entry)
 	reply(kind, text)
 end

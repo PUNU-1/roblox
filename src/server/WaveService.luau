@@ -69,6 +69,7 @@ local random = Random.new()
 local active = false
 local thread: thread? = nil
 local nightStart = 0
+local cutoff = 0
 local nightNumber = 1
 local playerCount = 1
 local queue: { Handle } = {}
@@ -231,7 +232,10 @@ local function processQueue()
 	while index <= #queue and active do
 		local handle = queue[index]
 		local limit = maxAlive + (if handle.priority then 1 + Config.Boss.Helpers else 0)
-		if time < handle.notBefore then
+		if time >= cutoff and not handle.priority then
+   table.remove(queue, index)
+   handle.spawned = true
+  elseif time < handle.notBefore then
 			index += 1
 		elseif ThiefService.aliveCount() >= limit then
 			break
@@ -385,24 +389,14 @@ local function splitIntoWaves(total: number): { number }
 end
 
 -- Когда начинается каждая волна (секунды от начала ночи).
-local function schedule(sizes: { number }, nightLength: number): { Wave }
-	-- (plans у всех волн — 1; большую волну делает bigWave)
-	local waves: { Wave } = {}
-	local first = random:NextNumber(Waves.FirstSpawnMin, Waves.FirstSpawnMax)
-	local last = math.max(first, nightLength - Waves.LastSpawnBeforeEnd)
-	local count = #sizes
-	local gap = if count > 1 then math.min(Waves.GapMax, (last - first) / (count - 1)) else 0
-	local at = first
-	for index, size in sizes do
-		if index > 1 then
-			local fraction = if count > 2 then (index - 2) / (count - 2) else 0
-			local scale = Waves.GapStartScale + (Waves.GapEndScale - Waves.GapStartScale) * fraction
-			local jitter = 1 + Waves.GapJitter * (random:NextNumber() * 2 - 1)
-			at = math.min(last, at + gap * scale * jitter)
-		end
-		table.insert(waves, { at = at, size = size, plans = 1 })
-	end
-	return waves
+local Rules = require(Shared:WaitForChild("MuseumRules"))
+local scheduled = false
+
+
+local function schedule(sizes: { number }): { Wave }
+ local waves: { Wave } = {}
+ for _, size in sizes do table.insert(waves, { at = 0, size = size, plans = 1 }) end
+ return waves
 end
 
 local function newCtx(wave: number, size: number, plan: Plan): Ctx
@@ -421,7 +415,7 @@ local function newCtx(wave: number, size: number, plan: Plan): Ctx
 end
 
 local function startPlan(plan: Plan, ctx: Ctx)
-	if plan.allowLure ~= false and now() >= lureReadyAt and crowded() then
+	if not (ctx.night == 1 and ctx.wave == 1) and plan.allowLure ~= false and now() >= lureReadyAt and crowded() then
 		ctx.lure = true
 		lureReadyAt = now() + Smart.LureCooldown
 	end
@@ -466,7 +460,10 @@ local function choosePlans(count: number, size: number, wave: number): { Plan }
 	for _, name in Config.PlanOrder do
 		local plan = plansByName[name]
 		if plan and planAllowed(name) and plan.canRun(newCtx(wave, size, plan), Api) then
-			table.insert(candidates, plan)
+			if wave == 1 and ((nightNumber == 2 and name == "Pincer") or (nightNumber == 4 and name == "FakeGuard") or (nightNumber == 6 and name == "Blackout")) then
+    return { plan }
+   end
+   table.insert(candidates, plan)
 		end
 	end
 	if #candidates > count and lastPlan then
@@ -532,7 +529,18 @@ end
 
 -- Волна: ночь 1 и дебют нового вида — без плана; иначе 1 план (большая волна — 2–3 плана, воры делятся).
 local function startWave(index: number, wave: Wave, forceKind: string?)
-	if index == bossWave then
+	if nightNumber == 5 and index == 2 then
+  bannerRemote:FireAllClients("BRUTE  /  DOUBLE TROUBLE", "danger")
+  local pair = newCtx(index, 2, Basic :: any)
+  pair.forceKind = "Brute"
+  startPlan(Basic :: any, pair)
+  return
+ end
+ if index == 1 and nightNumber == 1 then
+  enqueue({kind = "Pickpocket", entrance = Api.entrance(), target = "Main"})
+  return
+ end
+ if index == bossWave then
 		startBossWave(index)
 		return
 	end
@@ -634,6 +642,7 @@ local function loop(waves: { Wave }, fresh: { string })
 		while nextWave <= #waves and elapsed >= waves[nextWave].at do
 			startWave(nextWave, waves[nextWave], if nextWave == 1 then fresh[1] else nil)
 			nextWave += 1
+   scheduled = nextWave > #waves
 		end
 		updatePlans()
 		processQueue()
@@ -653,12 +662,17 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 	lastPlan = nil
 	table.clear(usedPlans)
 	local total = ThiefService.countForNight(playerCount, nightNumber)
-	local big = nightNumber % Waves.BigNightEvery == 0 and (Waves.TestUnlockAll or nightNumber >= Waves.PlansFromNight)
+	local big = nightNumber >= 8 and (nightNumber - 8) % Waves.BigNightEvery == 0 and nightNumber % Config.Boss.EveryNights ~= 0 and (Waves.TestUnlockAll or nightNumber >= Waves.PlansFromNight)
 	if big then
 		total += playerCount * Waves.BigNightExtraPerPlayer -- большая ночь: больше воров
 	end
 	total = Difficulty.scaleThieves(total, GameState.get(GameState.Attr.Difficulty))
-	local waves = schedule(splitIntoWaves(total), nightLength)
+	local sizes = splitIntoWaves(total)
+ if nightNumber == 1 and sizes[1] and sizes[1] > 1 then
+  sizes[1] -= 1
+  table.insert(sizes, 1, 1)
+ end
+ local waves = schedule(sizes)
 	if big then
 		waves = bigWave(waves)
 	end
@@ -666,7 +680,13 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 	-- Вторая волна налёта должна войти до утра (этап 8): налёт — не позже ночь − SecondWaveSeconds − LastSpawnBeforeEnd.
 	raidWave = nil
 	local raid = Config.Raid
-	local raidNight = Waves.TestUnlockAll or nightNumber >= raid.FromNight
+	local firstAt = random:NextNumber(Waves.FirstSpawnMin, Waves.FirstSpawnMax)
+ for i, wave in waves do
+  wave.at = Rules.waveTime(i, #waves, firstAt, nightLength, playerCount)
+ end
+ cutoff = nightStart + nightLength - Rules.window(playerCount)
+ scheduled = false
+ local raidNight = Waves.TestUnlockAll or (nightNumber >= raid.FromNight and nightNumber ~= 5 and nightNumber ~= 6 and not big and nightNumber % Config.Boss.EveryNights ~= 0)
 	if #waves > 0 and (raid.TestForce or (raidNight and random:NextNumber() < raid.Chance)) then
 		local last = math.max(1, math.ceil(#waves * 0.6))
 		local first = if #waves >= 2 and not raid.TestForce then 2 else 1
@@ -709,6 +729,15 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 end
 
 -- Какие планы были у воров этой ночью (для строки «Thieves used: …» в итоге ночи).
+function WaveService.isClear(): boolean
+ return scheduled and #queue == 0 and #running == 0 and ThiefService.aliveCount() == 0
+  and not RobberService.raidActive() and not BlackoutService.isOut()
+end
+
+function WaveService.allowEvent(): boolean
+ return raidWave == nil and bossWave == nil and nightNumber >= 7 and nightNumber ~= 8
+end
+
 function WaveService.usedPlans(): { string }
 	return table.clone(usedPlans)
 end

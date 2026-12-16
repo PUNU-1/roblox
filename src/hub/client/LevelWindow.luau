@@ -341,6 +341,7 @@ refresh = function()
 	local prestige = math.clamp(math.floor(tonumber(localPlayer:GetAttribute(PlayerAttr.Prestige)) or 0), 0, PrestigeCfg.Max)
 	local level, into, need = Progress.levelOf(xp)
 	local rank = Progress.rankOf(level)
+	window.setTitle(if ready then ("LEVEL %d   /   PRESTIGE %d"):format(level,prestige) else "LEVEL & PRESTIGE")
 	local hasPrestige = prestige > 0
 	local currentColor = if hasPrestige then Progress.prestigeColor(prestige) else Colors.Gray
 	local bonusPct = math.round(Progress.prestigeBonus(prestige) * 100)

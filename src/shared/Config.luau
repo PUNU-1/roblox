@@ -4,10 +4,10 @@
 
 -- Шаг обучения (этап 5, блок C): поля — в описании Config.Tutorial.
 export type TutorialStep = {
-	Text: string, -- описание шага для людей (на экран не выводится, решение 136)
+	Text: string, -- short instruction on the guide ticket
 	TouchText: string?,
 	Icon: string,
-	Target: string?, -- цель в мире: MonaLisa | ShopCounter | WingWall | TaserSeller | FirstThief
+	Target: string?, -- цель в мире: MonaLisa | ShopCounter | WingWall | FirstThief
 	Done: string,
 	Seconds: number?,
 	Role: string?,
@@ -35,7 +35,7 @@ local Config = {
 	-- Классы (блок 5, этап 9 S5): у каждого своё умение. Выбирается в лобби (карточки, клавиши 1–9), до конца забега не меняется.
 	-- Один класс могут взять сколько угодно игроков. Ability — какое умение (AbilityService), Keys — клавиши умения.
 	Classes = {
-		Order = { "Patrol", "Operator", "Medic", "Technician", "Scout", "DogHandler", "Assault", "Detective", "Keeper" }, -- порядок карточек и клавиш 1–9
+		Order = { "Patrol", "Operator", "Medic", "Technician", "Scout", "DogHandler", "Assault", "Detective", "Keeper", "Guide", "Engineer", "Scientist", "Curator", "Phantom", "Timekeeper" }, -- порядок карточек и клавиш 1–9
 		Default = "Patrol", -- с этим классом все начинают (он бесплатный: Price = 0)
 		-- Price — цена в алмазах 💎 в магазине хаба (решение 74, этап 4, блок 1). 0 — класс бесплатный, есть у всех.
 		AbilitySlack = 0.2, -- умение может прийти на столько секунд раньше конца перезарядки (часы клиента и сервера чуть расходятся)
@@ -54,7 +54,7 @@ local Config = {
 		},
 		Operator = {
 			Title = "Operator",
-			Price = 15, -- баланс: алмазов 💎 (~15 ночей)
+			Price = 25,
 			Ability = "Phone", -- телефон с камерами (CameraController, RoleService)
 			AbilityTitle = "CAMERA PHONE",
 			KeyLabel = "Tab",
@@ -62,7 +62,7 @@ local Config = {
 		},
 		Medic = {
 			Title = "Medic",
-			Price = 25, -- баланс: алмазов 💎 (этап 9, S5)
+			Price = 35,
 			Ability = "FirstAid", -- аптечка лечит и союзников рядом, подъём быстрее, 3 аптечки
 			AbilityTitle = "FIRST AID",
 			KeyLabel = "",
@@ -73,7 +73,7 @@ local Config = {
 		},
 		Technician = {
 			Title = "Technician",
-			Price = 30, -- баланс: алмазов 💎
+			Price = 45,
 			Ability = "Sensor", -- датчик движения
 			AbilityTitle = "MOTION SENSOR",
 			KeyLabel = "G",
@@ -88,7 +88,7 @@ local Config = {
 		},
 		Scout = {
 			Title = "Scout",
-			Price = 40, -- баланс: алмазов 💎 (этап 9, S5)
+			Price = 55,
 			Ability = "SprintPlus", -- рывок вдвое чаще, скорость +10%, здоровье -20%
 			AbilityTitle = "SPRINT+",
 			KeyLabel = "Shift",
@@ -103,7 +103,7 @@ local Config = {
 		},
 		DogHandler = {
 			Title = "Dog Handler",
-			Price = 50, -- баланс: алмазов 💎
+			Price = 75,
 			Ability = "Dog", -- собака ходит рядом и лает на воров (умение без клавиши)
 			AbilityTitle = "K-9 DOG",
 			KeyLabel = "",
@@ -113,7 +113,7 @@ local Config = {
 		},
 		Assault = {
 			Title = "Assault",
-			Price = 80, -- баланс: алмазов 💎
+			Price = 90,
 			Ability = "Tough", -- больше здоровья и меньше отдача (умение без клавиши)
 			AbilityTitle = "TOUGH",
 			KeyLabel = "",
@@ -123,20 +123,20 @@ local Config = {
 		},
 		Detective = {
 			Title = "Detective",
-			Price = 100, -- баланс: алмазов 💎 (этап 9, S5)
+			Price = 110,
 			Ability = "Mark", -- отметить вора по взгляду на 5 сек для всей команды (Highlight)
 			AbilityTitle = "MARK",
 			KeyLabel = "G",
 			Keys = { Enum.KeyCode.G, Enum.KeyCode.ButtonY },
 			Color = Color3.fromHex("B07CFF"),
 			MarkRange = 40, -- максимальная дальность взгляда (стадов)
-			MarkSeconds = 5, -- сколько держится метка
+			MarkSeconds = 8, -- сколько держится метка
 			Cooldown = 20, -- перезарядка
 			MinAimDot = 0.88, -- допуск прицела по взгляду (~28°)
 		},
 		Keeper = {
 			Title = "Keeper",
-			Price = 150, -- баланс: алмазов 💎 (этап 9, S5)
+			Price = 125,
 			Ability = "Safe", -- спрятать экспонат в сейф на 30 сек за 2 сек
 			AbilityTitle = "SAFE",
 			KeyLabel = "G",
@@ -147,6 +147,30 @@ local Config = {
 			Cooldown = 60, -- перезарядка
 			Range = 9, -- расстояние до экспоната
 		},
+  Guide = {
+   Title = "Guide", Price = 60, Ability = "Passive", KeyLabel = "", AbilityTitle = "TOUR",
+   Color = Color3.fromHex("B43B60"), Description = "Adds 4 ticket sales each morning.",
+  },
+  Engineer = {
+   Title = "Engineer", Price = 100, Ability = "Passive", KeyLabel = "", AbilityTitle = "AUTO REPAIR",
+   Color = Color3.fromHex("FB922F"), Description = "Restores one broken camera automatically each night.",
+  },
+  Scientist = {
+   Title = "Scientist", Price = 140, Ability = "Passive", KeyLabel = "", AbilityTitle = "HOLOGRAM",
+   Color = Color3.fromHex("41DBE2"), Description = "A hologram delays the first thief at a stand by 5 s.",
+  },
+  Curator = {
+   Title = "Curator", Price = 160, Ability = "Passive", KeyLabel = "", AbilityTitle = "EXHIBITION",
+   Color = Color3.fromHex("FFCA58"), Description = "Adds one ticket per exhibit in the busiest hall, up to 4.",
+  },
+  Phantom = {
+   Title = "Phantom", Price = 200, Ability = "Passive", KeyLabel = "", AbilityTitle = "VEIL", Cooldown = 40,
+   Color = Color3.fromHex("AA7EFF"), Description = "Approach within 28 studs to leave thief awareness for 8 s. Recharges in 40 s.",
+  },
+  Timekeeper = {
+   Title = "Timekeeper", Price = 250, Ability = "Passive", KeyLabel = "", AbilityTitle = "TIME FIELD", Cooldown = 45,
+   Color = Color3.fromHex("15C7BC"), Description = "Slows thieves within 20 studs for 4 s. Recharges in 45 s.",
+  },
 		CheckSeconds = 0.2, -- как часто сервер проверяет датчики и собак
 		-- Датчик движения (вид; поведение — AbilityService)
 		Sensor = {
@@ -293,7 +317,7 @@ local Config = {
 	},
 
 	Raid = { -- налёт (блок 4): вооружённые грабители вместо одной волны
-		FromNight = 3, -- с этой ночи
+		FromNight = 4, -- с этой ночи
 		Chance = 1 / 3, -- шанс, что одна из волн ночи — налёт
 		PerPlayer = 5, -- грабителей: игроки × 5 (этап 8, решение 101)
 		GrabberShare = 1 / 3, -- доля хватальщиков (остальные — стрелки), не меньше 1
@@ -313,7 +337,7 @@ local Config = {
 		Health = 100,
 		WalkSpeed = 13, -- стрелки
 		RunSpeed = 15, -- хватальщики без добычи
-		CarrySpeed = 11, -- с добычей
+		CarrySpeed = 8.8, -- с добычей
 		StunSeconds = 5, -- шокер (Weapons.Taser.StunRobber)
 		KnockoutSeconds = 2.2, -- «убитый» лежит со звёздочками, потом исчезает в облачке
 		UpdateSeconds = 0.1,
@@ -512,7 +536,7 @@ local Config = {
 		Access = { "Everyone", "Friends", "OnlyMe" }, -- кто может войти: все / друзья создателя / только создатель
 		DefaultSeats = 4, -- мест в окне VAN по умолчанию (1–5)
 		VanWindow = { -- размеры окна VAN / JOIN (на телефоне компактнее, чтобы всё влезало и кнопки были крупнее)
-			Width = 600,
+			Width = 640,
 			Height = 450,
 			RowHeight = 48,
 			RowGap = 10,
@@ -520,8 +544,8 @@ local Config = {
 			StartHeight = 58,
 			JoinLineStep = 44,
 			JoinLineHeight = 36,
-			TouchWidth = 540,
-			TouchHeight = 384,
+			TouchWidth = 576,
+			TouchHeight = 410,
 			TouchRowHeight = 52,
 			TouchRowGap = 5,
 			TouchLabelWidth = 128,
@@ -607,7 +631,7 @@ local Config = {
 			ExitRadius = 9, -- если выпрыгнувший игрок ближе этого к центру фургона, ставим у выхода
 		},
 		RecStepSeconds = 0.8, -- мигание REC на мониторах (если присутствуют)
-		GuideColor = Color3.fromHex("3BC6C1"), -- светящиеся дорожки от точки появления к фургонам
+		GuideColor = Color3.fromHex("FFCA51"), -- светящиеся дорожки от точки появления к фургонам
 		Range = { -- тир: игрушечный пистолет у стойки, мишени выскакивают
 			Seconds = 30, -- сколько длится стрельба
 			Targets = 6, -- мишеней
@@ -654,7 +678,7 @@ local Config = {
 	-- Алмазы 💎 (решение 74, этап 4, блок 1): даются за игру и сохраняются навсегда (server/ProfileStore, общий
 	-- для хаба и музея). Тратятся на классы в магазине хаба (цены — Classes.<Name>.Price). Деньги забега ($) — отдельно.
 	Diamonds = {
-		PerNight = 1, -- баланс (этап 9, S1): каждому на смене за каждую пережитую ночь
+		NightAwards = { Easy = 1, Normal = 2, Hard = 3 },
 		PerArrest = 0, -- баланс: за арест алмазов нет (деньги $ — Config.Money.PerArrest)
 		FriendsBonus = 1, -- этап 9, S1: +1 💎 за забег, если с другом по Roblox пережили FriendsMinNights и больше ночей
 		FriendsMinNights = 3, -- сколько ночей в забеге нужно пережить с другом по Roblox для бонуса
@@ -988,7 +1012,7 @@ local Config = {
 		SaveDelay = 6, -- прогресс пишется не сразу, а через столько секунд одним UpdateAsync (Roblox: ключ — не чаще раза в 6 сек)
 		DayCheckSeconds = 60, -- раз в столько секунд сервер проверяет, не начался ли новый день (новые задания)
 		-- Подарок новичку: новый профиль сразу получает алмазы и бесплатный забег любым некупленным классом
-		NewbieDiamonds = 5,
+		NewbieDiamonds = 10,
 		NewbieFreeTries = 1,
 	},
 
@@ -1021,14 +1045,14 @@ local Config = {
 	Quests = {
 		PerDay = 3,
 		List = {
-			{ Kind = "Arrest", Text = "ARREST %d THIEVES", TextOne = "ARREST A THIEF", Goals = { 3, 6, 10 }, Rewards = { 1, 2, 3 } },
-			{ Kind = "Survive", Text = "SURVIVE %d NIGHTS", TextOne = "SURVIVE A NIGHT", Goals = { 2, 3, 5 }, Rewards = { 1, 2, 3 } },
-			{ Kind = "BuyWing", Text = "HELP BUY %d WINGS", TextOne = "HELP BUY A WING", Goals = { 1, 2 }, Rewards = { 2, 3 } },
-			{ Kind = "Taser", Text = "STUN %d THIEVES WITH A TASER", TextOne = "STUN A THIEF WITH A TASER", Goals = { 1, 3 }, Rewards = { 1, 2 } },
-			{ Kind = "Repair", Text = "REPAIR %d CAMERAS", TextOne = "REPAIR A CAMERA", Goals = { 1, 2 }, Rewards = { 1, 2 } },
-			{ Kind = "Revive", Text = "REVIVE %d TEAMMATES", TextOne = "REVIVE A TEAMMATE", Goals = { 1, 2 }, Rewards = { 2, 3 } },
-			{ Kind = "BuyExhibit", Text = "HELP BUY %d EXHIBITS", TextOne = "HELP BUY AN EXHIBIT", Goals = { 1, 3 }, Rewards = { 1, 2 } },
-			{ Kind = "PlayClass", Text = "PLAY %d NIGHTS AS %s", TextOne = "PLAY A NIGHT AS %s", Goals = { 1, 2 }, Rewards = { 1, 2 } },
+			{ Kind = "Arrest", Text = "ARREST %d THIEVES", TextOne = "ARREST A THIEF", Goals = { 3, 6, 10 }, Rewards = { 2, 3, 5 } },
+			{ Kind = "Survive", Text = "SURVIVE %d NIGHTS", TextOne = "SURVIVE A NIGHT", Goals = { 2, 3, 5 }, Rewards = { 2, 3, 5 } },
+			{ Kind = "BuyWing", Text = "HELP BUY %d WINGS", TextOne = "HELP BUY A WING", Goals = { 1, 2 }, Rewards = { 3, 5 } },
+			{ Kind = "Taser", Text = "STUN %d THIEVES WITH A TASER", TextOne = "STUN A THIEF WITH A TASER", Goals = { 1, 3 }, Rewards = { 2, 4 } },
+			{ Kind = "Repair", Text = "REPAIR %d CAMERAS", TextOne = "REPAIR A CAMERA", Goals = { 1, 2 }, Rewards = { 2, 4 } },
+			{ Kind = "Revive", Text = "REVIVE OR WIN SOLO %d TIMES", TextOne = "REVIVE OR WIN SOLO", Goals = { 1, 2 }, Rewards = { 3, 5 } },
+			{ Kind = "BuyExhibit", Text = "HELP BUY %d EXHIBITS", TextOne = "HELP BUY AN EXHIBIT", Goals = { 1, 3 }, Rewards = { 2, 4 } },
+			{ Kind = "PlayClass", Text = "PLAY %d NIGHTS AS %s", TextOne = "PLAY A NIGHT AS %s", Goals = { 1, 2 }, Rewards = { 2, 4 } },
 		},
 	},
 
@@ -1058,8 +1082,8 @@ local Config = {
 	-- первой пережитой ночи (её не покупают — её охраняют). Собрал всех — алмазы (один раз, по сохранённым данным).
 	Collection = {
 		Thieves = { "Pickpocket", "Breaker", "Brute", "Shadow", "Miner", "Glazier", "Cutter", "FakeGuard", "Mastermind" }, -- порядок карточек
-		ThievesDiamonds = 10, -- баланс (этап 9, S1): все карточки воров (и достижение Caught Them All)
-		ExhibitsDiamonds = 10, -- баланс (этап 9, S1): все экспонаты и Мона Лиза
+		ThievesDiamonds = 15, -- баланс (этап 9, S1): все карточки воров (и достижение Caught Them All)
+		ExhibitsDiamonds = 15, -- баланс (этап 9, S1): все экспонаты и Мона Лиза
 		MonaLisa = "MonaLisa", -- ключ карточки Моны Лизы (последняя в списке экспонатов)
 		MonaLisaTitle = "Mona Lisa",
 		MonaLisaNights = 1, -- карточка Моны Лизы — после стольких пережитых ночей
@@ -1098,18 +1122,16 @@ local Config = {
 	GameOver = { -- конец забега в музее (блок 6): Play again / Lobby
 		ChoiceSeconds = 20, -- ничего не нажал за столько — в лобби
 		WaitTeamSeconds = 20, -- музей ждёт команду из хаба не дольше стольких секунд после первого игрока
-		-- «Чуть-чуть не хватило» (этап 6, блок H2): до личного рекорда не хватило не больше стольких ночей — крупно
-		-- «1 NIGHT TO BEAT YOUR RECORD!», иначе — ближайшая награда (Progress.nearestGoal)
-		NearRecordNights = 2,
+
 	},
 
 	Phases = { -- дни и ночи растут с каждым днём забега (решение 66)
-		DayFirstSeconds = 45, -- 1-й день: туристы, покупки (этап 5, блок B, решение 77: было 30 — не успевали дойти до картины)
+		DayFirstSeconds = 60, -- 1-й день: туристы, покупки (этап 5, блок B, решение 77: было 30 — не успевали дойти до картины)
 		DayGrowSeconds = 10, -- каждый следующий день длиннее на столько
 		DayMaxSeconds = 60, -- но не длиннее
 		NightFirstSeconds = 75, -- 1-я ночь: 75 сек (этап 8, решение 101)
-		NightGrowSeconds = 20, -- каждая следующая ночь длиннее на столько
-		NightMaxSeconds = 240, -- но не длиннее 4 минут
+		NightGrowSeconds = 15, -- каждая следующая ночь длиннее на столько
+		NightMaxSeconds = 165,
 		ResultsSeconds = 10, -- экран итога, потом новый день или лобби
 		TickSeconds = 0.25, -- как часто игровой цикл проверяет состояние
 	},
@@ -1352,7 +1374,7 @@ local Config = {
 		CapeColor = Color3.fromHex("15111E"),
 		CapeLining = Color3.fromHex("8A1C2E"),
 		AccentColor = Color3.fromHex("D4A93A"),
-		RewardDiamonds = 2, -- награда всей команде за поимку босса
+		RewardDiamonds = 5, -- награда всей команде за поимку босса
 		RewardXp = 100, -- опыт всей команде за поимку босса
 	},
 
@@ -1451,10 +1473,10 @@ local Config = {
 	},
 
 	Halls = { -- 4 зала по углам музея (решение 69): дороже зал — дороже экспонаты и больше туристов
-		Sculptures = { Price = 300, Title = "SCULPTURE HALL" }, -- баланс: цена зала
-		Dinosaurs = { Price = 450, Title = "DINOSAUR HALL" },
+		Sculptures = { Price = 250, Title = "SCULPTURE HALL" }, -- баланс: цена зала
+		Dinosaurs = { Price = 400, Title = "DINOSAUR HALL" },
 		Jewelry = { Price = 600, Title = "JEWELRY HALL" },
-		Space = { Price = 800, Title = "SPACE HALL" },
+		Space = { Price = 850, Title = "SPACE HALL" },
 		BoardsFallSeconds = 1.2, -- доски падают, когда зал оплачен
 	},
 
@@ -1528,10 +1550,10 @@ local Config = {
 	},
 
 	Thief = {
-		StealSeconds = 3, -- сколько вор снимает картину
+		StealSeconds = 7, -- запасное значение интерфейса до репликации StealDuration
 		SneakSpeed = 12, -- баланс: пока крадётся к картине
 		RunSpeed = 15, -- баланс: убегает без картины (патруль 16)
-		CarrySpeed = 11, -- баланс: бежит с картиной
+		CarrySpeed = 8.8, -- баланс: бежит с картиной
 		SlowMultiplier = 0.5, -- во сколько раз медленнее после лазерной сетки
 		FleeRadius = 12, -- баланс: на каком расстоянии замечает охранника
 		FleeSeconds = 3, -- сколько убегает, прежде чем снова пойти к картине
@@ -1606,10 +1628,10 @@ local Config = {
 		SpawnWait = 0.35, -- новый грабитель или босс: подождать, пока модель соберётся
 		RaidSeconds = 2.4, -- налёт: камера у первого грабителя, надпись RAID!
 		BossSeconds = 2.8, -- босс: камера перед Mastermind
-		Arrival = { -- начало смены (переделано 01.12): фургон едет вдоль фасада к южному входу (дверь на z = 130)
+		Arrival = { -- начало смены (переделано 01.12): фургон едет вдоль фасада к южному входу (дверь на z = 110)
 			Delay = 0.6, -- после переноса в музей
-			DoorZ = 130,
-			RoadZ = 152, -- дорога вдоль фасада (только на время сцены), по площади перед входом
+			DoorZ = 110,
+			RoadZ = 132, -- дорога вдоль фасада (только на время сцены), по площади перед входом
 			StartX = 55, -- фургон въезжает справа
 			ParkX = 7, -- и тормозит здесь (сдвижная дверь чуть правее входа, нос фургона — у дорожки к двери)
 			DriveSeconds = 2.6,
@@ -1639,7 +1661,8 @@ local Config = {
 	-- Этап 10, решение 122: охрана не выходит на улицу (невидимые стены в наружных дверях, MapBuilder).
 	-- Если охранник всё-таки оказался снаружи — сервер возвращает его в музей у ближайшего открытого входа.
 	GuardWall = {
-		MuseumHalf = 133, -- дальше этого от центра по X или Z — снаружи (наружная стена на 130–131)
+		MuseumHalfX = 143,
+		MuseumHalfZ = 113,
 		CheckSeconds = 0.5, -- как часто проверять
 		InsideOffset = 6, -- ставим на столько стадов внутрь от двери
 	},
@@ -2272,25 +2295,13 @@ local Config = {
 		ToggleCooldown = 0.25, -- не чаще 4 раз в секунду
 	},
 
-	-- Обучение со стрелками в каждом забеге (этап 5, блок C, решение 78; заменило подсказки новичку, решение 36).
-	-- Показывает клиент (client/Tutorial): плашка шага сверху, шевроны по полу по пути PathfindingService, прыгающая
-	-- стрелка над целью. Сервер только отмечает траты и аресты забега (атрибуты RunSpent, RunArrests) и хранит
-	-- настройку «выключено» в профиле (ProfileStore, TutorialOff).
-	--
-	-- Шаг: Text (на телефоне — TouchText, если есть), Icon — пиксельная иконка справа, Target — куда показывают стрелки,
-	-- Done — когда шаг выполнен, Seconds — шаг сам засчитывается через столько секунд (или, у Done = "Info", просто
-	-- исчезает), Role — шаг только у этого класса.
-	--   Target: MonaLisa | ShopCounter | FirstThief (первый вор 1-й ночи) | WingWall (ближайшая заколоченная стена
-	--           крыла) | TaserSeller (оружейная, если открыто южное крыло, иначе касса SHOP)
-	--   Done:   Near (ближе NearDistance к цели) | ShopOpened | Bought (любая покупка за забег) | PhoneOpened |
-	--           SensorPlaced | ThiefSeen (вор уже в музее) | Arrested (свой арест за забег) | WingOpen (любое крыло
-	--           открыто) | HasTaser | Info (без галочки)
-	-- Уже сделанное засчитывается сразу. Части: Phase + Night — в какую фазу какой ночи (Night = GameState NightNumber).
+	-- Guide actions are completed by game state only. Seconds advances an optional tip without success feedback.
 	Tutorial = {
 		NearDistance = 8, -- «подойди к Моне Лизе» — ближе этого (охрана появляется в ~13 от картины)
-		MinStepSeconds = 2, -- шаг висит хотя бы столько, даже если уже сделан (успеть прочитать)
-		NextDelay = 1, -- шаг выполнен: галочка, через столько секунд следующий
-		CompleteSeconds = 4, -- «Tutorial complete!» висит столько
+		NextDelay = 1.15,
+		GuideWidth = 440,
+		GuideHeight = 62,
+		TouchGuideHeight = 52,
 		ToggleCooldown = 2, -- сервер: менять настройку не чаще раза за столько секунд
 		DoneSound = "rbxasset://sounds/electronicpingshort.wav", -- ВРЕМЕННЫЙ: стандартный звук Roblox — шаг выполнен
 		DoneVolume = 0.6,
@@ -2307,12 +2318,6 @@ local Config = {
 			BlinkSeconds = 0.8, -- клавиша мигает с таким периодом
 			EdgeMargin = 24, -- цель за краем экрана — стрелка не ближе этого к краю
 			ButtonNear = 12, -- телефон: ближе к цели — стрелка на умную кнопку
-			CheckSize = 96, -- галочка «шаг выполнен»
-			CheckTop = 130, -- её центр от верха экрана
-			HintSize = 64, -- иконка-подсказка без стрелки («Thieves are coming!»)
-			TouchHintSize = 52, -- на телефоне
-			HintTop = 128, -- её центр от верха экрана (ниже SKIP)
-			SkipTop = 64, -- кнопка SKIP под таймером
 		},
 		-- Кнопка шага → имена GuiObject в PlayerGui, берётся первая видимая (на телефоне SHOP — в открытом «Меню»,
 		-- пока закрыто — сама кнопка «Меню»).
@@ -2321,82 +2326,43 @@ local Config = {
 			Ability = { "TouchAbility", "Ability" },
 			Smart = { "SmartButton" },
 		},
-		-- Этап 10, решение 126: обучение короткое — мало шагов, текст 2–4 слова, показывают стрелки (шевроны и стрелка)
 		Segments = {
 			{
-				Phase = "Day",
-				Night = 1,
+				Phase = "Day", Night = 1,
 				Steps = ({
-					{ Text = "Protect the Mona Lisa", Icon = "Painting", Target = "MonaLisa", Done = "Near" },
-					{
-						Text = "B — open the shop",
-						TouchText = "Open the SHOP",
-						Icon = "Shop",
-						Target = "ShopCounter",
-						Button = "Shop",
-						Key = "B",
-						Done = "ShopOpened",
-					},
-					{ Text = "Buy something", Icon = "Shop", Button = "Shop", Key = "B", Done = "Bought", Seconds = 15 },
-					{
-						Role = "Operator",
-						Text = "Tab — cameras",
-						TouchText = "Tap PHONE",
-						Icon = "Phone",
-						Button = "Ability",
-						Key = "Tab",
-						Done = "PhoneOpened",
-					},
-					{
-						Role = "Technician",
-						Text = "G — place a sensor",
-						TouchText = "Tap SENSOR",
-						Icon = "Sensor",
-						Button = "Ability",
-						Key = "G",
-						Done = "SensorPlaced",
-					},
+					{ Text = "Find the Mona Lisa. Lose it and the run ends.", Icon = "Painting", Target = "MonaLisa", Done = "Near", Seconds = 14 },
+					{ Text = "Visitors bring money. Press B for the shop.", TouchText = "Visitors bring money. Tap Menu, then Shop.",
+						Icon = "Shop", Target = "ShopCounter", Button = "Shop", Key = "B", Done = "ShopOpened", Seconds = 12 },
+					{ Text = "Open Shop to buy or help fund an exhibit.", Icon = "Coins", Button = "Shop", Key = "B", Done = "Bought", Seconds = 15 },
+					{ Role = "Operator", Text = "Press Tab to open your camera phone.", TouchText = "Tap PHONE to open your cameras.",
+						Icon = "Phone", Button = "Ability", Key = "Tab", Done = "PhoneOpened" },
+					{ Role = "Technician", Text = "Place a sensor with G.", TouchText = "Tap SENSOR to place one.",
+						Icon = "Sensor", Button = "Ability", Key = "G", Done = "SensorPlaced" },
+					{ Text = "Keep every exhibit tonight for one extra diamond.", Icon = "Moon", Done = "Info", Seconds = 5 },
 				} :: { TutorialStep }),
 			},
 			{
-				Phase = "Night",
-				Night = 1,
+				Phase = "Night", Night = 1,
 				Steps = ({
-					{ Text = "Thieves are coming!", Icon = "Thief", Done = "ThiefSeen" },
-					{
-						Text = "F — push, F — arrest",
-						TouchText = "PUSH, then ARREST",
-						Icon = "KeyF",
-						Target = "FirstThief",
-						Key = "F",
-						Mouse = true,
-						TouchButton = "Smart",
-						Done = "Arrested",
-					},
+					{ Text = "Watch the entrances. Protect the Mona Lisa!", Icon = "Thief", Done = "ThiefSeen" },
+					{ Text = "Move close. Press F to push, then F to arrest.", TouchText = "Move close. Tap PUSH, then ARREST.",
+						Icon = "Thief", Target = "FirstThief", Key = "F", Mouse = true, TouchButton = "Smart", Done = "Arrested" },
+					{ Text = "Keep the painting inside until 6 AM.", Icon = "Moon", Done = "Info", Seconds = 5 },
 				} :: { TutorialStep }),
 			},
 			{
-				Phase = "Day",
-				Night = 2,
+				Phase = "Day", Night = 2,
 				Steps = ({
-					{
-						Text = "Buy a wing",
-						TouchText = "Buy a wing",
-						Icon = "Shop",
-						Target = "WingWall",
-						Key = "F",
-						TouchButton = "Smart",
-						Done = "WingOpen",
-					},
-					{
-						Text = "Buy a taser",
-						TouchText = "Buy a taser",
-						Icon = "Shop",
-						Target = "TaserSeller",
-						Key = "F",
-						TouchButton = "Smart",
-						Done = "HasTaser",
-					},
+					{ Text = "Hold F at a boarded wall to help open a wing.", TouchText = "Hold the action button to help open a wing.",
+						Icon = "Exhibit", Target = "WingWall", Key = "F", TouchButton = "Smart", Done = "WingOpen" },
+					{ Text = "Visitors arrive tomorrow. Open a hall for team tasks.", Icon = "Sun", Done = "Info", Seconds = 5 },
+				} :: { TutorialStep }),
+			},
+			{
+				Phase = "Night", Night = 2,
+				Steps = ({
+					{ Text = "Watch both entrances. Thieves can split up.", Icon = "Thief", Done = "Info", Seconds = 6 },
+					{ Text = "If you lose sight of one, check the Mona Lisa.", Icon = "Painting", Target = "MonaLisa", Done = "Info", Seconds = 5 },
 				} :: { TutorialStep }),
 			},
 		},
@@ -2621,7 +2587,7 @@ local Config = {
 				Color = Color3.fromHex("E0575B"),
 				QuestKind = "ArrestBrute",
 				QuestGoal = 25,
-				QuestReward = 5,
+				QuestReward = 15,
 				QuestText = "ARREST 25 BRUTES",
 			},
 			GoldenWeek = {
@@ -2630,7 +2596,7 @@ local Config = {
 				Color = Color3.fromHex("FFD34D"),
 				QuestKind = "ArrestGolden",
 				QuestGoal = 5,
-				QuestReward = 5,
+				QuestReward = 20,
 				QuestText = "ARREST 5 GOLDEN THIEVES",
 			},
 			BlackoutWeek = {
@@ -2639,7 +2605,7 @@ local Config = {
 				Color = Color3.fromHex("6FA8FF"),
 				QuestKind = "Survive",
 				QuestGoal = 10,
-				QuestReward = 5,
+				QuestReward = 20,
 				QuestText = "SURVIVE 10 NIGHTS",
 			},
 			DoubleXpWeek = {
@@ -2648,7 +2614,7 @@ local Config = {
 				Color = Color3.fromHex("3FB56B"),
 				QuestKind = "EarnXp",
 				QuestGoal = 1000,
-				QuestReward = 5,
+				QuestReward = 25,
 				QuestText = "EARN 1000 XP",
 			},
 		},

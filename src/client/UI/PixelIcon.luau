@@ -17,6 +17,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 -- Музей — реалистичный стиль (иконки-картинки, скруглённые рамки), хаб — пиксельный (Theme.Realistic)
 local Realistic: boolean = Theme.Realistic
 local Real = Config.PixelUI.Real
+local TicketArt = require(script.Parent:WaitForChild("TicketArt"))
 local realImage: (name: string) -> (string?, number)
 local imageLayer: (root: Frame, name: string, image: string, rotation: number, zIndex: number) -> ImageLabel
 local realDot: (root: Frame, zIndex: number) -> ()
@@ -30,7 +31,7 @@ export type Icon = {
 }
 
 -- Общие цвета
-local OUTLINE = "141420"
+local OUTLINE = "0C152D"
 local WHITE = "FFFFFF"
 local GOLD = "F2C14E"
 local GOLD_LIGHT = "FFE08A"
@@ -1154,6 +1155,7 @@ PixelIcon.Icons = Icons
 
 -- Иконки этапа 11 (решение 138), у которых есть только картинка Meta AI: пока её номера нет — похожая пиксельная.
 local FALLBACK: { [string]: string } = {
+	Shield = "Medal", Guard = "Classes", Heart = "Favorite",
 	Coins = "Diamond",
 	Trophy = "Medal",
 	Handcuffs = "Lock",
@@ -1167,7 +1169,7 @@ local FALLBACK: { [string]: string } = {
 	Cassette = "Moon",
 	NewGame = "Favorite",
 	Play = "ArrowRight",
-	Van = "Shop",
+	Van = "Group",
 	Clock = "Moon",
 	Tap = "Dot",
 	MouseLeft = "Dot",
@@ -1328,6 +1330,10 @@ function PixelIcon.new(icon: Icon | string, shadow: boolean?, zIndex: number?): 
 	root.BorderSizePixel = 0
 	root.ZIndex = z
 	if typeof(icon) == "string" and Realistic then
+		if TicketArt.draw(root, icon, z) then
+			root.Size = UDim2.fromOffset(64, 64)
+			return root
+		end
 		if icon == "Dot" then
 			local w, h = PixelIcon.cells(icon)
 			root.Size = UDim2.fromOffset(w * 4, h * 4)
@@ -1462,11 +1468,11 @@ function PixelIcon.buttonImage(fill: Color3): string?
 end
 
 -- Плашка HUD картинкой (Money / Timer / Diamonds) на весь parent; nil — картинки нет (всё как раньше).
-function PixelIcon.plate(parent: Instance, kind: string, zIndex: number?): ImageLabel?
+function PixelIcon.plate(parent: Instance, kind: string, zIndex: number?): GuiObject?
 	local frames = Real.Frames :: any
 	local id = frames[kind]
 	if not (Realistic and hasImage(id)) then
-		return nil
+		return Theme.ticket(parent, Theme.Colors.Navy, zIndex)
 	end
 	local label = PixelIcon.slice(parent, id, frames.PlateSlice, frames.PlateSliceScale, zIndex)
 	label.Name = "Plate"
@@ -1522,14 +1528,17 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 				if options.bevel then
 					gradient.Color = ColorSequence.new({
 						ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-						ColorSequenceKeypoint.new(0.45, Color3.fromRGB(225, 225, 225)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+						ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 252, 245)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(231, 219, 206)),
 					})
 				else
-					gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 195))
+					gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(237, 235, 230))
 				end
 				gradient.Parent = part
 			end
+		end
+		if options.button and cell >= 2 then
+			Theme.notches(root, #options.layers + 3)
 		end
 		if options.bevel then
 			local gloss = Instance.new("Frame")

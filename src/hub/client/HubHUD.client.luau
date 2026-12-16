@@ -1,16 +1,4 @@
--- Экран хаба (блок 6; этап 5, блок A — «как в настоящих играх», решение 75). Чистый экран:
---  • слева пиксельные кнопки без рамки и фона: SHOP, CLASSES, GIFTS, QUESTS, COLLECTION (этап 6), HOW TO PLAY, GROUP, FAVORITE — каждая
---    открывает своё окно (на телефоне — двумя столбиками сверху, чтобы не мешать джойстику);
---  • справа вверху — алмазы пиксельной иконкой и числом;
---  • слева сверху — уровень, звание и полоска опыта (этап 6, блок H1, LevelBar); надписи LEVEL UP и «Quest done»
---    рисует UI/ProgressFx;
---  • сверху по центру — свой класс и, если стоишь в круге, команда и отсчёт; под ними — полоска до ближайшей награды
---    (этап 6, блок H2, UI/GoalBar);
---  • панель создателя команды (START — F, FRIENDS ONLY — G, на телефоне — кнопки) — только у создателя, пока он в круге;
---  • крупные надписи и затемнение «Teleporting to the museum».
--- Клавиши: B — магазин классов, C — окно классов (пока оно открыто — 1–5), Q — задания и достижения. Клиент только показывает и шлёт
--- намерения; всё решает сервер (PadService, ProfileStore).
-
+-- Guard the Museum • plaza controls
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,8 +8,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
-local Progress = require(Shared:WaitForChild("Progress"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UI = script.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
@@ -40,7 +28,7 @@ local LevelWindow = require(script.Parent:WaitForChild("LevelWindow"))
 local Quests = require(script.Parent:WaitForChild("Quests"))
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local ProgressFx = require(UI:WaitForChild("ProgressFx"))
-local GoalBar = require(UI:WaitForChild("GoalBar"))
+local Records = require(script.Parent:WaitForChild("Records"))
 local SettingsWindow = require(UI:WaitForChild("SettingsWindow"))
 local MobileMenu = require(UI:WaitForChild("MobileMenu"))
 local InvitePrompt = require(UI:WaitForChild("InvitePrompt"))
@@ -109,18 +97,18 @@ local classLine = Theme.pixelLabel({
 	Name = "ClassLine",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 14),
-	Size = UDim2.new(if touchOnly then 0.4 else 0.6, 0, 0, 20),
-	TextScaled = touchOnly,
+	Size = UDim2.new(if touchOnly then 0.36 else 0.38, 0, 0, 20),
+	TextScaled = true,
 	Parent = gui,
 }, 16)
 local teamLine = Theme.pixelLabel({
 	Name = "TeamLine",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 42),
-	Size = UDim2.new(if touchOnly then 0.44 else 0.7, 0, 0, if touchOnly then 28 else 20),
+	Size = UDim2.new(if touchOnly then 0.45 else 0.5, 0, 0, if touchOnly then 28 else 20),
 	TextColor3 = Colors.Gold,
 	TextWrapped = true,
-	TextScaled = touchOnly,
+	TextScaled = true,
 	Parent = gui,
 }, 16)
 if touchOnly then
@@ -128,41 +116,19 @@ if touchOnly then
 	Theme.new("UITextSizeConstraint", { MinTextSize = 8, MaxTextSize = 16, Parent = teamLine })
 end
 
--- Полоска до ближайшей награды (этап 6, блок H2): под строками класса и команды
-local goalBar = GoalBar.new(gui, { width = if touchOnly then 250 else 380 })
-goalBar.frame.AnchorPoint = Vector2.new(0.5, 0)
-goalBar.frame.Position = UDim2.new(0.5, 0, 0, if touchOnly then 74 else 68)
-
--- Рекорд друга (этап 6, блок H2): «YOUR FRIEND ALEX SURVIVED 9 NIGHTS - BEAT IT!». Нет данных — строки нет.
-local friendLine = Theme.pixelLabel({
-	Name = "FriendRecord",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 126),
-	Size = UDim2.new(0.7, 0, 0, 12),
-	TextColor3 = Colors.Turquoise,
-	TextWrapped = true,
-	Visible = false,
-	Parent = gui,
-}, 8, 2)
-
-local function refreshFriendLine()
-	local list = Progress.decodeFriendRecords(localPlayer:GetAttribute(PlayerAttr.FriendRecords))
-	local mine = Progress.decodeStats(localPlayer:GetAttribute(PlayerAttr.Stats)).stats.bestRun or 0
-	local rival, beaten = Progress.friendRival(list, mine)
-	if not rival then
-		friendLine.Visible = false
-		return
-	end
-	friendLine.Text = string.upper(if beaten
-		then ("You beat your friend %s (%d nights)! Your record: %d"):format(rival.n, rival.v, mine)
-		else ("Your friend %s survived %d nights - beat it!"):format(rival.n, rival.v))
-	friendLine.Visible = true
-end
-for _, name in { PlayerAttr.FriendRecords, PlayerAttr.Stats } do
-	track(localPlayer:GetAttributeChangedSignal(name):Connect(refreshFriendLine))
-end
-refreshFriendLine()
-
+local brand = Theme.new("Frame", {
+	Name = "MuseumPass", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+	Size = UDim2.new(if touchOnly then 0.35 else 0.39, 0, 0, 55), BackgroundTransparency = 1,
+	ZIndex = 0, Parent = gui,
+}, { Theme.new("UISizeConstraint", { MaxSize = Vector2.new(410, 55) }) })
+Theme.ticket(brand, Colors.Navy)
+classLine.Parent = brand
+classLine.Position = UDim2.new(0.5, 0, 0, 4)
+classLine.Size = UDim2.new(1, -32, 0, 24)
+classLine.TextColor3 = Colors.Marble
+teamLine.Parent = brand
+teamLine.Position = UDim2.new(0.5, 0, 0, 28)
+teamLine.Size = UDim2.new(1, -22, 0, 19)
 ---------------------------------------------------------------- алмазы 💎 (этап 4, блок 1)
 -- Справа вверху: пиксельный алмаз и число (сохраняются навсегда). В Studio без доступа к API — пометка.
 
@@ -206,6 +172,27 @@ local diamondNote = Theme.pixelLabel({
 	ZIndex = 3,
 	Parent = gui,
 }, 8)
+
+local function layoutTop()
+	local w = gui.AbsoluteSize.X
+	if w < 1 then return end
+	local compact = touchOnly and w < 720
+	local wallet = if compact then 132 else 200
+	diamondPlateHolder.Size = UDim2.fromOffset(wallet, 48)
+	diamondLabel.Size = UDim2.fromOffset(wallet - 76, 26)
+	diamondLabel.TextScaled = true
+	diamondNote.Position = UDim2.new(1, -12, 0, if touchOnly then 122 else 66)
+	diamondNote.Size = UDim2.fromOffset(202, 14)
+	diamondNote.TextScaled = true
+	local middle = math.clamp(w - (if compact then 352 else 460), 146, 410)
+	brand.Size = UDim2.fromOffset(middle, 55)
+	brand.Position = if w < 512 then UDim2.new(0.5, -45, 0, 73) else UDim2.new(0.5, if compact then 26 else 0, 0, 6)
+	if touchOnly then
+		levelBar.frame.Position = UDim2.new(1, -Config.Mobile.Margin, 0, if w < 512 then 144 else LEVEL_TOP)
+	end
+end
+layoutTop()
+track(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTop))
 
 local function refreshDiamonds()
 	local status = localPlayer:GetAttribute(PlayerAttr.ProfileStatus)
@@ -298,25 +285,6 @@ local function chooseClass(role: string)
 end
 
 ClassesWindow.init(chooseClass)
-
----------------------------------------------------------------- маленькое окно «Coming soon!»
-
-local soonWindow = PixelWindow.new({ name = "ComingSoon", title = "COMING SOON!", width = 480, height = 230 })
-local soonText = Theme.pixelLabel({
-	Name = "Text",
-	Position = UDim2.fromOffset(16, 10),
-	Size = UDim2.new(1, -32, 1, -20),
-	TextColor3 = Colors.Marble,
-	TextWrapped = true,
-	ZIndex = 3,
-	Parent = soonWindow.content,
-}, 12, 2)
-
-local function comingSoon(title: string, text: string)
-	soonWindow.setTitle(title)
-	soonText.Text = text
-	soonWindow.open()
-end
 
 ---------------------------------------------------------------- кнопки слева
 
@@ -432,21 +400,10 @@ local ITEMS: { MenuItem } = {
 		end,
 	},
 	{
-		icon = "Group",
-		label = "GROUP",
+		icon = "Medal", label = "RECORDS",
 		action = function()
 			closeEmotesPanel()
-			-- Группы пока нет (Config.Rewards.GroupId = 0): награду за вступление сделаем, когда владелец пришлёт номер
-			comingSoon("COMING SOON!", "Join our Roblox group and get a gift. Coming soon!")
-		end,
-	},
-	{
-		icon = "Favorite",
-		label = "FAVORITE",
-		action = function()
-			closeEmotesPanel()
-			-- Roblox не даёт проверить, добавил ли игрок игру в избранное, — награды не будет, позже только окно Roblox
-			comingSoon("COMING SOON!", "Add Night Guard: Museum to your favorites. Coming soon!")
+			Records.toggle()
 		end,
 	},
 	{
@@ -459,14 +416,15 @@ local ITEMS: { MenuItem } = {
 	{ icon = "Settings", label = "SETTINGS", key = Config.Settings.KeyLabel, action = openSettings }, -- настройки (этап 6, блок J1)
 }
 
+local mobileOrder = {"HowToPlay","Classes","Shop","Quests","Gift","Collection","Skins","Emotes","Invite","Settings","Codes","Store","Medal"}
 if touchOnly then
 	for index, item in ITEMS do
 		MobileMenu.add({
 			id = item.label,
 			icon = item.icon,
 			label = item.label,
-			order = index,
-			dot = if item.icon == "Gift" then Gifts.canClaim else nil,
+			order = table.find(mobileOrder,item.icon) or index,
+
 			onActivated = item.action,
 		})
 	end
@@ -480,24 +438,50 @@ if touchOnly then
 	})
 end
 
+-- Keep the main rail short. Secondary actions remain reachable from More.
 local buttons: { [string]: PixelButton.IconButton } = {}
 local buttonList: { PixelButton.IconButton } = {}
-for index, item in ITEMS do
-	local button = PixelButton.new({
-		icon = item.icon,
-		label = item.label,
-		key = item.key,
-		layoutOrder = index,
-		parent = menu,
-		onActivated = item.action,
-	})
-	buttons[item.icon] = button
-	table.insert(buttonList, button)
+local primary = { "Shop", "Classes", "Quests", "Gift", "Collection" }
+local more = PixelWindow.new({ name = "More", title = "PLAZA MENU", width = 492, height = 466 })
+if not touchOnly then
+	table.insert(ITEMS, {icon = "Favorite", label = "LEVEL", action = openLevelWindow})
+end
+local groups={"Skins","Store","Codes","Invite","Medal","Favorite","HowToPlay","Emotes","Settings"}
+if not touchOnly then
+	for i,caption in {"WARDROBE & STORE","COMMUNITY","HELP & CONTROLS"} do
+		Theme.label({Text=caption,TextColor3=if i==3 then Colors.Turquoise else Colors.Gold,
+			Size=UDim2.new(1,0,0,21),Position=UDim2.fromOffset(0,3+(i-1)*128),
+			MaxTextSize=15,ZIndex=3,Parent=more.content})
+	end
+	for _, item in ITEMS do
+		local slot = table.find(primary, item.icon)
+		local button = PixelButton.new({
+			icon = item.icon, label = item.label, key = item.key, cell = 4, width = if slot then 102 else 130,
+			parent = if slot then menu else more.content,
+			onActivated = function()
+				more.close()
+				item.action()
+			end,
+		})
+		buttons[item.icon] = button
+		if slot then
+			buttonList[slot] = button
+		else
+			local extra=(table.find(groups,item.icon) or 1)-1
+			button.root.Position = UDim2.fromOffset(19 + extra % 3 * 146, 26 + (extra // 3) * 128)
+		end
+	end
+	table.insert(buttonList, PixelButton.new({
+		icon = "Settings", label = "MORE", width = 102, parent = menu,
+		onActivated = function()
+			closeEmotesPanel()
+			more.toggle()
+		end,
+	}))
 end
 
--- Раскладка: на компьютере — столбик по центру высоты слева (но не выше полоски уровня), на телефоне — 2–3 столбика
--- сверху слева под полоской уровня (внизу слева джойстик). Клетка иконки — целое число пикселей, на маленьком экране меньше.
 local function layoutMenu()
+	if touchOnly then return end
 	local camera = Workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	local room = if touchOnly then viewport.Y * 0.62 - levelBar.height else viewport.Y - MENU_TOP - 12
@@ -535,9 +519,9 @@ local function layoutMenu()
 	for index, button in buttonList do
 		local column = (index - 1) % columns
 		local row = (index - 1) // columns
-		button.root.Position = UDim2.fromOffset(column * width, row * (height + cell))
+		button.root.Position = UDim2.fromOffset(column * (width + 5), row * (height + cell))
 	end
-	menu.Size = UDim2.fromOffset(columns * width, rows * height + (rows - 1) * cell)
+	menu.Size = UDim2.fromOffset(columns * (width + 5), rows * height + (rows - 1) * cell)
 	menu.AnchorPoint = Vector2.new(0, 0)
 	if touchOnly then
 		menu.Position = UDim2.fromOffset(8, MENU_TOP)
@@ -722,14 +706,14 @@ local leaderTitle = Theme.pixelLabel({
 	ZIndex = 3,
 	Parent = leader,
 }, 16)
-Theme.pixelLabel({
-	Position = UDim2.fromOffset(leaderInset, leaderInset + 34),
-	Size = UDim2.new(1, -2 * leaderInset, 0, 12),
+local teamSummary = Theme.label({
+	Position = UDim2.fromOffset(leaderInset, leaderInset + 30),
+	Size = UDim2.new(1, -2 * leaderInset, 0, 22),
 	TextColor3 = Colors.Marble,
-	Text = "YOU ENTERED FIRST - YOU LEAD",
+	MaxTextSize = 16,
 	ZIndex = 3,
 	Parent = leader,
-}, 8)
+})
 
 local function pressStart()
 	local pad = myPad()
@@ -762,10 +746,21 @@ local leaveButton = PixelButton.text({
 	color = Colors.Red,
 	textSize = 12,
 	position = UDim2.fromOffset(leaderInset + 4, leaderInset + 124),
-	size = UDim2.new(1, -2 * leaderInset - 8, 0, 48),
+	size = UDim2.new(0.5, -leaderInset - 8, 0, 48),
 	zIndex = 3,
 	parent = leader,
 	onActivated = leaveVan,
+})
+
+local inviteTeam = PixelButton.text({
+	name = "InviteTeam", text = "INVITE", textSize = 15, color = Colors.Turquoise,
+	position = UDim2.new(0.5, 4, 0, leaderInset + 124), size = UDim2.new(0.5, -leaderInset - 8, 0, 48),
+	zIndex = 3, parent = leader, onActivated = function()
+		local pad = myPad()
+		if pad and isCreator(pad) and pad:GetAttribute(PadAttr.State) == PadState.Open then
+			InvitePrompt.open(showBanner)
+		end
+	end,
 })
 
 local function rescaleLeader()
@@ -793,7 +788,7 @@ Theme.pixelLabel({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.45),
 	Size = UDim2.new(0.9, 0, 0, 40),
-	Text = "TELEPORTING TO THE MUSEUM...",
+	Text = "NEXT STOP   /   THE MUSEUM",
 	TextColor3 = Colors.Gold,
 	TextWrapped = true,
 	ZIndex = 10,
@@ -850,6 +845,8 @@ end))
 
 ---------------------------------------------------------------- обновление
 
+local chooseVan = require(script.Parent:WaitForChild("VanDirectory")).new(gui, padFolder, showBanner)
+
 local function teamText(pad: Instance?): string
 	if not pad then
 		return ""
@@ -885,11 +882,12 @@ track(RunService.Heartbeat:Connect(function(dt)
 	if not GameState.ownsClass(localPlayer, GameState.roleOf(localPlayer)) then
 		className ..= " (FREE TRY)" -- выбран на пробу (этап 6, блок H1)
 	end
-	classLine.Text = "YOUR CLASS: " .. className
-	teamLine.Text = teamText(pad)
+	classLine.Text = if pad then className else "GUARD THE MUSEUM"
+	teamLine.Text = if pad then teamText(pad) else className .. "  /  Choose a van"
 
 	local flying = pad ~= nil and pad:GetAttribute(PadAttr.State) == PadState.Launching
 	overlay.Visible = flying
+	chooseVan(pad == nil and not flying and not emotePanel.Visible)
 	if flying then
 		overlayHint.Text = "YOUR CLASS: " .. className
 		if PixelWindow.anyOpen() then
@@ -902,16 +900,21 @@ track(RunService.Heartbeat:Connect(function(dt)
 	menu.Visible = not flying and not touchOnly -- телефон: эти кнопки — в «Меню»
 	MobileMenu.setHidden(flying)
 	ClassesWindow.refresh()
-	-- Подарок можно забрать — красная точка на GIFTS (окно само не открываем)
-	buttons.Gift.setDot(Gifts.canClaim())
-
-	local leading = pad ~= nil and isCreator(pad) and not flying
+	local leading = pad ~= nil and isCreator(pad) and pad:GetAttribute(PadAttr.State)==PadState.Open
 	leader.Visible = leading
 	if pad and leading then
-		leaderTitle.Text = ("VAN %d - LEADER"):format(tonumber(pad:GetAttribute(PadAttr.Index)) or 0)
+		local seats = tonumber(pad:GetAttribute(PadAttr.Seats)) or Config.Players.Max
+		local count = #GameState.padTeam(pad)
+		local access = pad:GetAttribute(PadAttr.Access)
+		leaderTitle.Text = ("VAN %d   /   %d of %d"):format(tonumber(pad:GetAttribute(PadAttr.Index)) or 0, count, seats)
+		local privacy = if access == "OnlyMe" then "SOLO" elseif access == "Friends" then "FRIENDS ONLY" else "EVERYONE"
+		teamSummary.Text = Difficulty.title(pad:GetAttribute(PadAttr.Difficulty)) .. "   •   " .. privacy
 		local open = pad:GetAttribute(PadAttr.State) == PadState.Open
+		local canInvite = open and count < seats and access ~= "OnlyMe"
+		inviteTeam.root.Visible = canInvite
+		leaveButton.root.Size = if canInvite then UDim2.new(0.5, -leaderInset - 8, 0, 48) else UDim2.new(1, -2 * leaderInset - 8, 0, 48)
 		startButton.setEnabled(open)
-		startButton.setColor(if open then Colors.Green else Colors.Gray)
+		startButton.setColor(if open then Colors.Gold else Colors.Gray)
 		leaveButton.setEnabled(not flying)
 	end
 end))

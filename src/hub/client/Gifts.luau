@@ -113,14 +113,14 @@ for index, reward in Rewards do
 		Parent = frame,
 	})
 	PixelIcon.box(glow, 3, { layers = { Color3.fromHex("FFE08A") }, zIndex = 0 })
-	PixelWindow.box(frame, if big then Color3.fromHex("3A2A5A") else Colors.NavyLight, if big then Colors.Gold else Colors.Gray)
+	PixelWindow.box(frame, if big then Colors.Gold else Colors.Marble, if big then Colors.Marble else Colors.NavyLight)
 	local title = Theme.pixelLabel({
 		Position = UDim2.fromOffset(0, 12),
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "DAY " .. index,
 		ZIndex = 4,
 		Parent = frame,
-	}, 12)
+	}, 14, 0)
 	local icon = PixelIcon.new(if big then "Gift" else "Diamond", true, 5)
 	icon.AnchorPoint = Vector2.new(0.5, 0)
 	icon.Position = UDim2.new(0.5, 0, 0, 32)
@@ -131,10 +131,10 @@ for index, reward in Rewards do
 		Position = UDim2.new(0, 0, 1, -14),
 		Size = UDim2.new(1, 0, 0, 16),
 		Text = "+" .. reward,
-		TextColor3 = Colors.Diamond,
+		TextColor3 = Colors.Navy,
 		ZIndex = 4,
 		Parent = frame,
-	}, 16)
+	}, 17, 0)
 	local check = PixelIcon.new("Check", true, 7)
 	check.AnchorPoint = Vector2.new(0.5, 0.5)
 	check.Position = UDim2.new(0.5, 0, 0, 56)
@@ -221,14 +221,17 @@ end
 
 local function refresh()
 	local s = state()
+	window.setTitle(if s.ready then ("DAILY GIFTS   /   DAY %d OF %d"):format(s.today,#cells) else "DAILY GIFTS")
 	local status = localPlayer:GetAttribute(PlayerAttr.ProfileStatus)
 	for index, cell in cells do
 		local done = index <= s.claimed
 		local isToday = index == s.today
+		cell.frame.BackgroundTransparency = if isToday then 0 else 1
+		cell.frame.BackgroundColor3 = Colors.Turquoise
 		cell.check.Visible = done
 		cell.icon.Visible = not done
 		cell.glow.Visible = isToday and not done
-		cell.title.TextColor3 = if isToday then Colors.Gold else Colors.White
+		cell.title.TextColor3 = if isToday then Color3.fromHex("00604D") else Colors.Dark
 		cell.reward.TextTransparency = if done then 0.5 else 0
 	end
 	if waiting then

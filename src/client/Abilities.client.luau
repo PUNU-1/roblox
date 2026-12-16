@@ -1201,7 +1201,7 @@ end
 -- Медик (этап 9, S5): удержание кнопки Revive у себя вдвое короче (сервер сам проверяет время Медика).
 local function refreshRevivePrompts()
 	local isMedic = GameState.roleOf(localPlayer) == Role.Medic
-	local hold = if isMedic then Config.Health.ReviveSeconds / Classes.Medic.ReviveSpeedMultiplier else Config.Health.ReviveSeconds
+	local hold = if isMedic then Config.Health.ReviveSeconds / Classes.Medic.ReviveSpeedMultiplier elseif GameState.roleOf(localPlayer) == "Assault" then Config.Health.ReviveSeconds * 0.75 else Config.Health.ReviveSeconds
 	for _, player in Players:GetPlayers() do
 		if player ~= localPlayer and player.Character then
 			local root = player.Character:FindFirstChild("HumanoidRootPart")

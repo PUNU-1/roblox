@@ -190,11 +190,9 @@ local function onPlayerAdded(player: Player)
 	player.CameraMinZoomDistance = camera.MinZoom
 	player.CameraMaxZoomDistance = camera.MaxZoom
 	player:SetAttribute(PlayerAttr.Role, Config.Classes.Default)
-	-- Форма охраны: в хабе все уже в смене (шапки и волосы остаются)
+	-- Форма охраны: в хабе все уже в смене
 	connections[player] = {
-		player.CharacterAppearanceLoaded:Connect(function(character)
-			Uniform.apply(character) -- форма и костюм класса (решение 82)
-		end),
+		Uniform.bindCharacter(player),
 		Uniform.watch(player), -- выбрал другой класс — костюм переодевается
 	}
 	-- Вернулся из музея — «Welcome back» и сколько ночей продержалась команда.
@@ -217,9 +215,6 @@ end
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	onPlayerAdded(player)
-	if player.Character and player:HasAppearanceLoaded() then
-		Uniform.apply(player.Character)
-	end
 end
 Players.PlayerRemoving:Connect(function(player)
 	local list = connections[player]

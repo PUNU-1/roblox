@@ -132,6 +132,7 @@ function env.loadShared(name: string): any
 		Color3 = color3Impl,
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
+		Rect = roblox.Rect,
 		CFrame = roblox.CFrame,
 		Enum = roblox.Enum,
 		UDim = roblox.UDim,

@@ -1,29 +1,10 @@
--- Обучение в каждом забеге (этап 5, блок C; этап 11, U5, решение 136: без слов, только 2D на экране).
---
--- Что видит игрок:
---  * прыгающая 2D-стрелка (картинка Config.PixelUI.Real.Images.Arrow, нет её — пиксельная):
---      - цель — кнопка интерфейса (SHOP, PHONE / умение, умная кнопка) — стрелка показывает на неё;
---      - цель в мире (Мона Лиза, касса, стена крыла, вор, шокер) — стрелка над точкой на экране
---        (WorldToViewportPoint), цель за краем экрана — стрелка у края, повёрнута к цели;
---  * рядом мигает клавиша шага (B, F, Tab, G…; у толчка — ещё мышь). На телефоне клавиши нет — стрелка
---    показывает на кнопку (умная кнопка, когда подошёл к цели);
---  * шаг выполнен — большая галочка и звук; обучение пройдено — галочка подольше;
---  * кнопка SKIP (клавиша K) — пропустить обучение в этом забеге. Выключить навсегда — TUTORIAL: OFF в окне
---    HOW TO PLAY в хабе (сохраняется в профиле, атрибут TutorialOff).
--- Шевроны по полу, стрелка над целью в мире и плашка с текстом шага убраны (решение 136). Поля Text / TouchText
--- в Config.Tutorial.Segments остаются как описание шага для людей, на экран не выводятся.
---
--- Шаги и числа — Config.Tutorial.Segments: день 1, ночь 1, день 2 (+ свой шаг оператора и техника).
--- Уже сделанное засчитывается сразу. Всё здесь — только подсказки: ничего важного клиент не решает. Траты и аресты
--- забега считает сервер (атрибуты RunSpent, RunArrests), окно магазина пишет локальный атрибут ShopOpen.
-
+-- Contextual onboarding. Show one short action, credit actual play and leave the centre clear.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -31,6 +12,9 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local UI = script.Parent:WaitForChild("UI")
+local Guide = require(Shared:WaitForChild("TutorialGuide"))
+local PixelWindow = require(UI:WaitForChild("PixelWindow"))
+local MobileMenu = require(UI:WaitForChild("MobileMenu"))
 local Theme = require(UI:WaitForChild("Theme"))
 local PixelIcon = require(UI:WaitForChild("PixelIcon"))
 local PixelButton = require(UI:WaitForChild("PixelButton"))
@@ -61,7 +45,7 @@ gui.IgnoreGuiInset = true -- координаты — как у WorldToViewportP
 
 local ARROW = if touchOnly then ArrowSettings.TouchSize else ArrowSettings.Size
 local KEY = if touchOnly then ArrowSettings.TouchKeySize else ArrowSettings.KeySize
-local HINT_SIZE = if touchOnly then ArrowSettings.TouchHintSize else ArrowSettings.HintSize
+
 
 local arrow = PixelIcon.new("ArrowRight", true, 20)
 arrow.Name = "TutorialArrow"
@@ -111,46 +95,57 @@ mouseIcon.Size = UDim2.fromOffset(KEY, KEY)
 mouseIcon.Visible = false
 mouseIcon.Parent = keyHint
 
--- Галочка «шаг выполнен» сверху по центру
-local check = PixelIcon.new("Check", true, 20)
-check.Name = "StepDone"
-check.AnchorPoint = Vector2.new(0.5, 0.5)
-check.Position = UDim2.new(0.5, 0, 0, ArrowSettings.CheckTop)
-check.Size = UDim2.fromOffset(ArrowSettings.CheckSize, ArrowSettings.CheckSize)
-check.Visible = false
-check.Parent = gui
-local checkScale = Theme.new("UIScale", { Parent = check })
-
--- Иконка-подсказка сверху по центру для шагов без стрелки («Thieves are coming!» — Images.Thief, без текста).
-local hintHolder = Theme.new("Frame", {
-	Name = "StepHint",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0, ArrowSettings.HintTop),
-	Size = UDim2.fromOffset(HINT_SIZE, HINT_SIZE),
-	BackgroundTransparency = 1,
-	Visible = false,
-	ZIndex = 20,
-	Parent = gui,
+local skipped = false
+local guideGui = Theme.screenGui("GuideTicket", 3)
+local card = Theme.new("Frame", {
+	Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, if touchOnly then 51 else 68),
+	Size = UDim2.new(if touchOnly then 0.68 else 0.52, 0, 0, if touchOnly then Settings.TouchGuideHeight else Settings.GuideHeight),
+	Visible = false, BackgroundTransparency = 1, Parent = guideGui,
+}, { Theme.new("UISizeConstraint", { MaxSize = Vector2.new(Settings.GuideWidth, Settings.GuideHeight) }) })
+-- Keep the right-hand two-column action panel clear on small desktop windows.
+local function layoutGuide()
+	local width = guideGui.AbsoluteSize.X
+	if width <= 0 then return end
+	if touchOnly then
+		card.Size = UDim2.fromOffset(math.min(Settings.GuideWidth, math.max(210, width - 144)), Settings.TouchGuideHeight)
+	else
+		local narrow = width < 734
+		card.Position = UDim2.new(0.5, 0, 0, if narrow then 212 else 68)
+		card.Size = UDim2.fromOffset(math.min(Settings.GuideWidth, width - (if narrow then 40 else 448)), Settings.GuideHeight)
+	end
+end
+layoutGuide()
+guideGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutGuide)
+Theme.ticket(card, Colors.Marble)
+local badge = Theme.new("Frame", {
+	Name = "Badge", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -1),
+	Size = UDim2.fromOffset(34, 34), BackgroundTransparency = 1, Parent = card,
 })
-local shownHintIcon = ""
-
-local skipped = false -- пропустил обучение в этом забеге (SKIP / K)
-local checkUntil = 0 -- до какого времени висит галочка
-
-local skipButton = PixelButton.text({
-	text = if touchOnly then "SKIP" else "K - SKIP",
-	name = "SkipTutorial",
-	color = Colors.NavyLight,
-	textSize = 8,
-	cell = 2,
-	size = UDim2.fromOffset(if touchOnly then 64 else 96, 24),
-	anchor = Vector2.new(0.5, 0),
-	position = UDim2.new(0.5, 0, 0, ArrowSettings.SkipTop),
-	zIndex = 20,
-	parent = gui,
-	onActivated = function() end, -- подключается ниже (skip объявлен позже)
+local stepNumber = Theme.label({
+	Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -120, 0, 15), MaxTextSize = 13,
+	TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Colors.NavyLight, Parent = card,
 })
-skipButton.root.Visible = false
+local instruction = Theme.label({
+	Position = UDim2.fromOffset(50, 18), Size = UDim2.new(1, -123, 1, -26), MaxTextSize = 17,
+	TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Colors.Dark, Parent = card,
+})
+local skip: () -> ()
+PixelButton.text({
+	text = if touchOnly then "SKIP" else "K • SKIP", name = "SkipTutorial", color = Colors.Navy, textSize = 12,
+	cell = 2, size = UDim2.fromOffset(57, if touchOnly then 42 else 36),
+	anchor = Vector2.new(1, 0.5), position = UDim2.new(1, -10, 0.5, -1),
+	parent = card, onActivated = function() skip() end,
+})
+local displayedIcon = ""
+local function setBadge(name: string)
+	if displayedIcon == name then return end
+	displayedIcon = name
+	badge:ClearAllChildren()
+	local icon = PixelIcon.new(name, false, 2)
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.Parent = badge
+end
 
 local doneSound = Instance.new("Sound")
 doneSound.Name = "TutorialStepDone"
@@ -159,36 +154,9 @@ doneSound.Volume = Settings.DoneVolume
 doneSound.Parent = SoundService
 Theme.bindEffects(doneSound)
 
-local function showCheck(seconds: number)
-	checkUntil = os.clock() + seconds
-	check.Visible = true
-	checkScale.Scale = 0.4
-	TweenService:Create(checkScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-end
-
-local function clearHintIcon()
-	hintHolder.Visible = false
-	if shownHintIcon ~= "" then
-		shownHintIcon = ""
-		hintHolder:ClearAllChildren()
-	end
-end
-
-local function showHintIcon(iconName: string)
-	if shownHintIcon ~= iconName then
-		shownHintIcon = iconName
-		hintHolder:ClearAllChildren()
-		local icon = PixelIcon.new(iconName, true, 20)
-		icon.Size = UDim2.fromScale(1, 1)
-		icon.Parent = hintHolder
-	end
-	hintHolder.Visible = true
-end
-
 local function hideFx()
 	arrow.Visible = false
 	keyHint.Visible = false
-	hintHolder.Visible = false
 end
 
 -- Клавиша шага: Tab и Shift — широкая клавиша.
@@ -353,30 +321,12 @@ local function wingWall(rootPosition: Vector3): Target?
 	return best
 end
 
--- Шокер: оружейная (служебный коридор открывается с южным крылом), иначе касса SHOP — вкладка Weapons.
-local function taserSeller(): Target?
-	if GameState.isHallOpen(GameState.Wings.South) then
-		local map = mapRoot()
-		local props = map and map:FindFirstChild(MapSchema.Props)
-		local armory = props and props:FindFirstChild("Armory")
-		local point = armory and armory:FindFirstChild("Buy_Taser")
-		if point and point:IsA("BasePart") then
-			return {
-				goal = point.Position,
-				top = point.Position + Vector3.new(0, ArrowSettings.Height - 2, 0),
-				near = point.Position,
-			}
-		end
-	end
-	return shopCounter()
-end
-
 -- Первый вор 1-й ночи: стрелка только к нему одному (решение 70 «без подсказок» — для остальных воров и ночей).
 local firstThief: Model? = nil
 local firstThiefChosen = false
 
 local function trackFirstThief()
-	if firstThiefChosen then
+	if firstThiefChosen and firstThief and firstThief.Parent then
 		return
 	end
 	local folder = Workspace:FindFirstChild(MapSchema.Thieves)
@@ -414,8 +364,6 @@ local function resolveTarget(kind: string?, rootPosition: Vector3): Target?
 		return shopCounter()
 	elseif kind == "WingWall" then
 		return wingWall(rootPosition)
-	elseif kind == "TaserSeller" then
-		return taserSeller()
 	elseif kind == "FirstThief" then
 		return thiefTarget()
 	end
@@ -480,107 +428,46 @@ local function isDone(step: Step, target: Target?, rootPosition: Vector3?): bool
 		end
 		return seen.sensor
 	elseif done == "ThiefSeen" then
-		return (tonumber(GameState.get(Attr.ThievesSpawned)) or 0) > 0
+		return firstThiefChosen
 	elseif done == "Arrested" then
 		-- Первого вора (к нему вела стрелка) арестовал товарищ — шаг тоже выполнен: иначе в команде он висел бы
 		-- без стрелки до конца ночи у всех, кто сам не успел арестовать (seen.firstArrested пишет tick)
 		return seen.firstArrested or (tonumber(localPlayer:GetAttribute(PlayerAttr.RunArrests)) or 0) > 0
 	elseif done == "WingOpen" then
 		return anyWingOpen()
-	elseif done == "HasTaser" then
-		return localPlayer:GetAttribute(PlayerAttr.HasTaser) == true
 	end
 	return false -- Info: без галочки
 end
 
 ---------------------------------------------------------------- шаги
 
-local segmentIndex = 0 -- какая часть идёт (0 — никакая)
-local stepIndex = 0 -- какой шаг части (больше числа шагов — часть пройдена)
-local stepStartedAt = 0
-local doneAt: number? = nil -- когда шаг выполнен (галочка)
-
-local function roleApplies(step: Step): boolean
-	return step.Role == nil or step.Role == GameState.roleOf(localPlayer)
-end
-
-local function nextApplicable(segment: number, from: number): number
-	local steps = Settings.Segments[segment].Steps
-	local index = from + 1
-	while index <= #steps and not roleApplies(steps[index]) do
-		index += 1
-	end
-	return index
-end
-
-local function segmentFor(phase: string, night: number): number
-	for index, part in Settings.Segments do
-		if part.Phase == phase and part.Night == night then
-			return index
-		end
-	end
-	return 0
-end
-
-local function startStep(index: number)
-	stepIndex = index
-	stepStartedAt = os.clock()
-	doneAt = nil
-	clearHintIcon()
-end
-
-local function resetRun()
-	skipped = false
-	seen.shop, seen.cameras, seen.sensor, seen.firstArrested = false, false, false, false
-	firstThief = nil
-	firstThiefChosen = false
-	segmentIndex = 0
-	stepIndex = 0
-	doneAt = nil
-	checkUntil = 0
-	hideFx()
-	clearHintIcon()
-end
-
-local function skip()
-	if skipped or segmentIndex == 0 then
-		return
-	end
-	skipped = true
-	hideFx()
-	clearHintIcon()
-end
-
-skipButton.root.Activated:Connect(skip)
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed or input.KeyCode ~= Config.Keys.SkipTutorial then
-		return
-	end
-	if skipButton.root.Visible then
-		skip()
-	end
-end)
-
----------------------------------------------------------------- главный цикл
-
-local lastPhase = ""
-local accumulator = 0
-
--- Шаг, который сейчас показываем (nil — обучения сейчас нет)
+local steps: { Step } = {}
+local stepIndex = 1
+local lastPhase, lastNight = "", 0
+local stage = ""
+local elapsed = 0
+local doneAt: number? = nil
 local function currentStep(): Step?
-	if segmentIndex == 0 then
-		return nil
-	end
-	local steps = Settings.Segments[segmentIndex].Steps
 	return steps[stepIndex]
 end
 
-local function active(): boolean
-	return not skipped
-		and localPlayer:GetAttribute(PlayerAttr.TutorialOff) ~= true
-		and localPlayer:GetAttribute(PlayerAttr.InRound) == true
+local function resetStage()
+	stage = ""
+	steps = {}
+	stepIndex, elapsed, doneAt = 1, 0, nil
+	card.Visible = false
+	hideFx()
 end
+
+function skip()
+	skipped = true
+	resetStage()
+	localPlayer:SetAttribute("GuideShop", nil)
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and card.Visible and input.KeyCode == Config.Keys.SkipTutorial then skip() end
+end)
 
 local function rootPart(): BasePart?
 	local character = localPlayer.Character
@@ -588,69 +475,106 @@ local function rootPart(): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
-local function tick()
+local function tickGuide(dt: number)
 	local phase = GameState.phase()
 	local night = tonumber(GameState.get(Attr.NightNumber)) or 1
-	if phase ~= lastPhase then
-		-- Новый забег (лобби или снова день 1 после Play again) — обучение с начала
+	if phase ~= lastPhase or night ~= lastNight then
 		if phase == Phase.Lobby or (phase == Phase.Day and night == 1) then
-			resetRun()
+			skipped = false
+			seen.shop, seen.cameras, seen.sensor, seen.firstArrested = false, false, false, false
+			firstThief, firstThiefChosen = nil, false
 		end
-		lastPhase = phase
+		lastPhase, lastNight = phase, night
 	end
-
-	local segment = if active() then segmentFor(phase, night) else 0
-	if segment ~= segmentIndex then
-		segmentIndex = segment
-		if segment ~= 0 then
-			startStep(nextApplicable(segment, 0))
+	if skipped or localPlayer:GetAttribute(PlayerAttr.TutorialOff) == true or localPlayer:GetAttribute(PlayerAttr.InRound) ~= true then
+		if stage ~= "" then resetStage() end
+		if localPlayer:GetAttribute("GuideShop") then localPlayer:SetAttribute("GuideShop", nil) end
+		return
+	end
+	local role = GameState.roleOf(localPlayer)
+	local closing = Guide.closing(phase, night, GameState.secondsLeft())
+	local id = phase .. tostring(night) .. role .. (if closing then "Closing" else "")
+	if id ~= stage then
+		resetStage()
+		stage = id
+		steps = Guide.steps(phase, night, role)
+		if closing then
+			steps = {{Text = "Closing time! Return to the Mona Lisa.", Icon = "Painting", Target = "MonaLisa", Done = "Near"}}
 		end
 	end
+	local step = currentStep()
+	local shopping = localPlayer:GetAttribute(PlayerAttr.ShopOpen) == true
+	local guidingShop = (step ~= nil and (step.Done == "ShopOpened" or step.Done == "Bought"))
+		or (shopping and phase == Phase.Day and night == 1 and not closing and localPlayer:GetAttribute("GuideShop") == true)
+	if (localPlayer:GetAttribute("GuideShop") == true) ~= guidingShop then
+		localPlayer:SetAttribute("GuideShop", guidingShop)
+	end
+	if not step then
+		card.Visible = false
+		return
+	end
+	local cameras = localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true
+	seen.shop = seen.shop or shopping
+	seen.cameras = seen.cameras or cameras
+	local root = rootPart()
+	local paused = not root or localPlayer:GetAttribute(PlayerAttr.Downed) == true or PixelWindow.anyOpen()
+	card.Visible = not paused and not shopping and not cameras and not MobileMenu.isOpen()
+	if paused then return end
 	if phase == Phase.Night and night == 1 then
 		trackFirstThief()
 		local thief = firstThief
-		if thief and thief.Parent and thief:GetAttribute(GameState.NpcAttr.AnimState) == GameState.ThiefAnim.Arrest then
-			seen.firstArrested = true -- арестовал кто угодно из охраны
+		if thief and thief:GetAttribute(GameState.NpcAttr.AnimState) == GameState.ThiefAnim.Arrest then
+			seen.firstArrested = true
 		end
 	end
 
-	local step = currentStep()
-	if step then
-		local now = os.clock()
-		local root = rootPart()
-		local target = if root then resolveTarget(step.Target, root.Position) else nil
-		if not doneAt then
-			local elapsed = now - stepStartedAt
-			if step.Done == "Info" then
-				if step.Seconds and elapsed >= step.Seconds then
-					startStep(nextApplicable(segmentIndex, stepIndex))
-				end
-			elseif elapsed >= Settings.MinStepSeconds
-				and (isDone(step, target, if root then root.Position else nil) or (step.Seconds ~= nil and elapsed >= step.Seconds))
-			then
-				doneAt = now
-				doneSound:Play()
-				showCheck(Settings.NextDelay)
-			end
-		elseif now - (doneAt :: number) >= Settings.NextDelay then
-			local nextIndex = nextApplicable(segmentIndex, stepIndex)
-			local steps = Settings.Segments[segmentIndex].Steps
-			if nextIndex > #steps and segmentIndex == #Settings.Segments then
-				showCheck(Settings.CompleteSeconds) -- всё обучение пройдено
-			end
-			startStep(nextIndex)
-		end
+	if card.Visible then elapsed += dt end
+	local target = if root then resolveTarget(step.Target, root.Position) else nil
+	local result = Guide.evaluate(step, elapsed, isDone(step, target, if root then root.Position else nil))
+	if not doneAt and result == "done" then
+		doneAt = os.clock()
+		if card.Visible then doneSound:Play() end
 	end
-	skipButton.root.Visible = currentStep() ~= nil
-end
-
-RunService.Heartbeat:Connect(function(dt)
-	accumulator += dt
-	if accumulator < 0.1 then
+	if (doneAt and os.clock() - doneAt >= Settings.NextDelay) or (not doneAt and result == "advance") then
+		stepIndex += 1
+		elapsed, doneAt = 0, nil
+		card.Visible = false
 		return
 	end
-	accumulator = 0
-	tick()
+	if not card.Visible then return end
+	setBadge(if doneAt then "Check" else step.Icon)
+	local status = ("%s %d   /   %d of %d"):format(string.upper(phase), night, stepIndex, #steps)
+	if target and root and not doneAt and (step.Done == "Near" or step.Done == "WingOpen") then
+		status ..= ("   •   %d studs"):format(math.ceil(flatDistance(root.Position, target.near)))
+	end
+	stepNumber.Text = status
+	local message = (if touchOnly then step.TouchText else nil) or step.Text
+	if doneAt then
+		message = if step.Done == "Arrested" then "Caught! The team stopped a thief."
+			elseif step.Done == "WingOpen" then "Wing open! More visitors tomorrow."
+			elseif step.Done == "Near" then "This painting must stay in the museum."
+			elseif step.Done == "Bought" then "Your contribution counts!"
+			elseif step.Done == "ThiefSeen" then "First thief spotted!" else "Done!"
+	elseif step.Done == "Arrested" then
+		local anim = firstThief and firstThief:GetAttribute(GameState.NpcAttr.AnimState)
+		if anim == GameState.ThiefAnim.Tackled or anim == GameState.ThiefAnim.Stunned then
+			message = if touchOnly then "Tap ARREST now!" else "Press F again to arrest!"
+		elseif not target then
+			message = "Watch the painting. Stay near your team."
+		end
+	elseif step.Done == "WingOpen" and (tonumber(localPlayer:GetAttribute(PlayerAttr.Money)) or 0) == 0 then
+		message = "Wait for ticket money or let your team help."
+	end
+	instruction.Text = message
+end
+
+local accumulator = 0
+RunService.Heartbeat:Connect(function(dt)
+	accumulator += dt
+	if accumulator >= 0.1 then
+		tickGuide(accumulator)
+		accumulator = 0
+	end
 end)
 
 -- Стрелка у точки p, остриём к точке aim (картинка стрелки смотрит вправо).
@@ -664,14 +588,12 @@ end
 -- Каждый кадр: стрелка прыгает и следует за целью, клавиша мигает
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
-	if check.Visible and now >= checkUntil then
-		check.Visible = false
-	end
 	local step = currentStep()
 	local root = rootPart()
 	local camera = Workspace.CurrentCamera
 	if
-		step == nil
+		(not card.Visible and not (MobileMenu.isOpen() and step and step.Button == "Shop"))
+		or step == nil
 		or root == nil
 		or camera == nil
 		or doneAt ~= nil
@@ -689,15 +611,14 @@ RunService.RenderStepped:Connect(function()
 
 	-- Кнопка интерфейса: всегда (Button) или на телефоне, когда подошёл к цели или цели в мире нет (TouchButton)
 	local buttonName = current.Button
-	if not buttonName and touchOnly and current.TouchButton then
-		local near = target == nil or flatDistance(root.Position, target.near) <= ArrowSettings.ButtonNear
+	if not buttonName and target and touchOnly and current.TouchButton then
+		local near = flatDistance(root.Position, target.near) <= ArrowSettings.ButtonNear
 		buttonName = if near then current.TouchButton else nil
 	end
 	local button = if buttonName then findButton(buttonName) else nil
 	local anchor: Vector2 -- где стрелка; клавиша — дальше от цели
 	local away: Vector2 -- направление от цели к стрелке
 	if button then
-		hintHolder.Visible = false
 		local c = screenCenter(button)
 		away = center - c
 		away = if away.Magnitude > 1 then away.Unit else Vector2.new(-1, 0)
@@ -705,7 +626,6 @@ RunService.RenderStepped:Connect(function()
 		anchor = c + away * reach
 		placeArrow(anchor, c)
 	elseif target then
-		hintHolder.Visible = false
 		local v = camera:WorldToViewportPoint(target.top)
 		local point = Vector2.new(v.X, v.Y)
 		local margin = ArrowSettings.EdgeMargin
@@ -731,11 +651,6 @@ RunService.RenderStepped:Connect(function()
 			anchor = edge + away * bounce
 			placeArrow(anchor, anchor - away * ARROW)
 		end
-	elseif current.Target == nil and current.Button == nil and current.Icon ~= "" then
-		arrow.Visible = false
-		keyHint.Visible = false
-		showHintIcon(current.Icon)
-		return
 	else
 		hideFx()
 		return
@@ -746,8 +661,8 @@ RunService.RenderStepped:Connect(function()
 	if keyHint.Visible then
 		local spot = anchor + away * (ARROW * 0.5 + KEY * 0.7)
 		spot = Vector2.new(
-			math.clamp(spot.X, KEY, viewport.X - KEY * 2),
-			math.clamp(spot.Y, KEY, viewport.Y - KEY)
+			math.clamp(spot.X, KEY, math.max(KEY, viewport.X - KEY * 2)),
+			math.clamp(spot.Y, KEY, math.max(KEY, viewport.Y - KEY))
 		)
 		keyHint.Position = UDim2.fromOffset(spot.X, spot.Y)
 		local blink = math.sin(now * math.pi * 2 / ArrowSettings.BlinkSeconds) > 0

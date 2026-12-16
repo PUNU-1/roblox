@@ -1,15 +1,6 @@
--- Карточки классов в лобби (блок 5): 5 карточек внизу экрана. На каждой — 3D-картинка класса в ViewportFrame
--- (кроссовок патруля, телефон с камерой, датчик движения, собака, бронежилет с автоматом), название, умение,
--- клавиша и сколько игроков уже выбрали этот класс. Выбранная карточка приподнята, в золотой рамке.
--- Выбор — клавишами 1–5 (их ловит HUD.client) или пальцем по карточке. Курсор не освобождается (решение 56).
--- Этап 4, блок 1: некупленный класс — серая карточка с замком и ценой в алмазах 💎 (GameState.ownsClass);
--- что делать при нажатии на неё (открыть магазин или подсказать), решает тот, кто создал карточки.
--- Этап 6, блок H1: allowTry (хаб) — у некупленной карточки зелёная плашка «TRY FREE (1)», если у игрока остались
--- бесплатные забеги (атрибут FreeTries, подарок новичку). Класс, выбранный на пробу, — без замка, с лентой YOUR CLASS.
-
+-- 3D class portraits and the separate ability props used on shop stands.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -25,6 +16,24 @@ local Colors = Theme.Colors
 local Classes = Config.Classes
 
 local ClassCards = {}
+local Outfits = require(Shared:WaitForChild("GuardOutfits"))
+
+function ClassCards.orbit(camera: Camera, quarter: number)
+	local center = Vector3.new(0,2.55,0)
+	local angle = quarter*math.pi/2 + .24
+	camera.FieldOfView = 34
+	camera.CFrame = CFrame.lookAt(center+Vector3.new(math.sin(angle)*9.7,1.05,-math.cos(angle)*9.7),center)
+end
+
+function ClassCards.outfit(viewport: ViewportFrame, role: string, quarter: number)
+	local camera = Instance.new("Camera")
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	local outfit = Outfits.build(role)
+	outfit.Parent = viewport
+	ClassCards.orbit(camera,quarter)
+	return camera
+end
 
 export type Cards = {
 	frame: Frame,
@@ -41,7 +50,7 @@ local function infoText(role: string, touchOnly: boolean): string
 	local function key(label: string): string
 		return if touchOnly then "" else label .. ": "
 	end
-	local text = ""
+	local text = (Classes :: any)[role].Description or ""
 	if role == "Patrol" then
 		local p = Classes.Patrol
 		text = ("%sdash at speed %d for %d s. Cooldown %d s."):format(key(p.KeyLabel), p.SprintSpeed, p.SprintSeconds, p.SprintCooldown)
@@ -49,7 +58,7 @@ local function infoText(role: string, touchOnly: boolean): string
 		text = key(Classes.Operator.KeyLabel) .. "phone with all cameras and marks. Can't move while looking."
 	elseif role == "Medic" then
 		local m = Classes.Medic
-		text = ("Medkit heals self & allies within %d studs. Revive %dx faster. Carry up to %d medkits."):format(m.HealRadius, m.ReviveSpeedMultiplier, m.MedkitMaxCarry)
+		text = ("Medkit heals self & allies within %d studs. Revive %dx faster. %d kits. Solo auto-heal once."):format(m.HealRadius, m.ReviveSpeedMultiplier, m.MedkitMaxCarry)
 	elseif role == "Technician" then
 		local t = Classes.Technician
 		text = ("%smotion sensor, %d per night: beeps when a thief walks by. Restarts cameras instantly."):format(key(t.KeyLabel), t.SensorsPerNight)
@@ -59,13 +68,13 @@ local function infoText(role: string, touchOnly: boolean): string
 	elseif role == "DogHandler" then
 		text = ("Your dog walks with you and barks at thieves within %d studs."):format(Classes.DogHandler.DogSenseRadius)
 	elseif role == "Assault" then
-		text = ("%d health instead of %d. Less weapon recoil."):format(Classes.Assault.AssaultHealth, Config.Health.Max)
+		text = ("%d health instead of %d. 25%% shorter revives."):format(Classes.Assault.AssaultHealth, Config.Health.Max)
 	elseif role == "Detective" then
 		local d = Classes.Detective
-		text = ("%smark thief in sight within %d studs for %d s. Cooldown %d s."):format(key(d.KeyLabel), d.MarkRange, d.MarkSeconds, d.Cooldown)
+		text = ("%smark thief in sight within %d studs for %d s. $5 assist. Cooldown %d s."):format(key(d.KeyLabel), d.MarkRange, d.MarkSeconds, d.Cooldown)
 	elseif role == "Keeper" then
 		local k = Classes.Keeper
-		text = ("%shide exhibit in safe for %d s (%d s cast). Cooldown %d s. Not Mona Lisa."):format(key(k.KeyLabel), k.SafeSeconds, k.CastSeconds, k.Cooldown)
+		text = ("%shide exhibit in safe for %d s (%d s cast). Cooldown %d s. Except Mona Lisa. First loss refunds 50%%."):format(key(k.KeyLabel), k.SafeSeconds, k.CastSeconds, k.Cooldown)
 	end
 	return (string.gsub(text, "^%l", string.upper))
 end
@@ -104,7 +113,9 @@ local function buildPicture(role: string): (Model, DogAnimator.Rig?)
 			DogAnimator.addPart(dogRig, part, part.CFrame) -- собака стоит в начале координат
 		end
 		rig = dogRig
-	else
+ elseif (Classes :: any)[role].Ability == "Passive" then
+  Outfits.build(role).Parent = container
+ else
 		-- Штурмовик: бронежилет охраны и автомат наискосок перед ним
 		add(WeaponModels.fromSpecs("guard_vest_01", WeaponModels.vestSpecs(Vector3.new(2, 1.6, 1))), CFrame.new(0, 1.1, 0))
 		add(WeaponModels.build("Rifle"), CFrame.new(-0.7, 0.65, -0.9) * CFrame.Angles(0, 0, 0.55) * CFrame.Angles(0, -math.pi / 2, 0))
@@ -138,11 +149,6 @@ type Card = {
 	ribbon: Frame,
 	count: TextLabel,
 	countFrame: Frame,
-	model: Model,
-	base: CFrame,
-	rig: DogAnimator.Rig?,
-	pose: DogAnimator.Pose,
-	angle: number,
 	selected: boolean,
 	locked: boolean,
 	lock: Frame,
@@ -224,18 +230,8 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			AutoButtonColor = false,
 			Text = "",
 			Parent = panel,
-		}, {
-			Theme.corner(14),
-			Theme.new("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, color:Lerp(Colors.Navy, 0.55)),
-					ColorSequenceKeypoint.new(0.55, Colors.Navy),
-					ColorSequenceKeypoint.new(1, Colors.Dark),
-				}),
-			}),
 		})
-		local stroke = Theme.stroke(color, 2)
+		local stroke = Theme.stockCard(button,color)
 		stroke.Transparency = 0.35
 		stroke.Parent = button
 
@@ -261,14 +257,9 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			ZIndex = 2,
 			Parent = button,
 		})
-		local camera = Instance.new("Camera")
-		camera.Parent = viewport
-		viewport.CurrentCamera = camera
-		local model, rig = buildPicture(role)
-		model.Parent = viewport
-		frameCamera(camera, model)
+		ClassCards.outfit(viewport,role,0)
 
-		if not touchOnly then
+		if not touchOnly and index <= 9 then
 			local badge = Theme.new("Frame", {
 				Name = "Key",
 				Position = UDim2.fromOffset(7, 7),
@@ -300,6 +291,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			Position = UDim2.fromOffset(6, 94),
 			Size = UDim2.new(1, -12, 0, 22),
 			Text = string.upper(info.Title),
+			TextColor3 = Colors.Dark,
 			MaxTextSize = 20,
 			ZIndex = 2,
 			Parent = button,
@@ -310,7 +302,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			Size = UDim2.new(1, -12, 0, 14),
 			Font = Theme.BodyFont,
 			Text = abilityLine(info, touchOnly),
-			TextColor3 = color:Lerp(Colors.White, 0.25),
+			TextColor3 = color:Lerp(Colors.Dark, 0.72),
 			MaxTextSize = 11,
 			ZIndex = 2,
 			Parent = button,
@@ -321,7 +313,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			Size = UDim2.new(1, -14, 0, 40),
 			Font = Theme.BodyFont,
 			Text = infoText(role, touchOnly),
-			TextColor3 = Colors.Marble,
+			TextColor3 = Colors.NavyLight,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			MaxTextSize = 10,
@@ -335,7 +327,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, 0),
 			Size = UDim2.fromOffset(92, 20),
-			BackgroundColor3 = Colors.Gold,
+			BackgroundColor3 = Colors.Turquoise,
 			Visible = false,
 			ZIndex = 4,
 			Parent = button,
@@ -347,7 +339,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			Name = "Lock",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Colors.Dark,
-			BackgroundTransparency = 0.42,
+			BackgroundTransparency = 0.78,
 			Visible = false,
 			ZIndex = 5,
 			Parent = button,
@@ -397,7 +389,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			Text = "TRY FREE",
 			ZIndex = 7,
 			Parent = tryPill,
-		}, 8, 1)
+		}, 12, 1)
 
 		button.Activated:Connect(function()
 			onChoose(role)
@@ -412,11 +404,6 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			ribbon = ribbon,
 			count = count,
 			countFrame = countFrame,
-			model = model,
-			base = model.WorldPivot,
-			rig = rig,
-			pose = DogAnimator.newPose(),
-			angle = (index - 1) * 0.8,
 			selected = false,
 			locked = false,
 			lock = lock,
@@ -446,7 +433,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 				card.locked = locked
 				card.lock.Visible = locked
 				card.viewport.ImageColor3 = if locked then Color3.fromRGB(120, 124, 135) else Color3.new(1, 1, 1)
-				card.title.TextColor3 = if locked then Colors.Gray else Colors.White
+				card.title.TextColor3 = if locked then Colors.NavyLight else Colors.Dark
 			end
 			local n = picked[card.role] or 0
 			card.countFrame.Visible = n > 0
@@ -454,7 +441,7 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			if selected ~= card.selected then
 				card.selected = selected
 				card.ribbon.Visible = selected
-				card.stroke.Color = if selected then Colors.Gold else (Classes :: any)[card.role].Color
+				card.stroke.Color = if selected then Colors.Turquoise else (Classes :: any)[card.role].Color
 				card.stroke.Thickness = if selected then 3 else 2
 				card.stroke.Transparency = if selected then 0 else 0.35
 				TweenService:Create(card.button, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -463,24 +450,6 @@ function ClassCards.new(gui: Instance, touchOnly: boolean, onChoose: (role: stri
 			end
 		end
 	end
-
-	-- Картинки медленно крутятся (выбранная — быстрее), пока карточки видны
-	RunService.RenderStepped:Connect(function(dt)
-		if not panel.Visible then
-			return
-		end
-		for _, card in cards do
-			card.angle += dt * (if card.selected then 1.3 else 0.45)
-			local rig = card.rig
-			if rig then
-				-- Собака: поворот вокруг середины и живая поза (детали ставит DogAnimator)
-				DogAnimator.previewPose(card.pose, os.clock())
-				DogAnimator.solve(rig, card.base * CFrame.Angles(0, card.angle, 0) * card.base:Inverse(), card.pose, false)
-			else
-				card.model:PivotTo(card.base * CFrame.Angles(0, card.angle, 0))
-			end
-		end
-	end)
 
 	return {
 		frame = panel,

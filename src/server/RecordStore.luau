@@ -81,22 +81,23 @@ function RecordStore.weekNumber(time: number?): number
 	return math.floor(((time or os.time()) - Settings.WeekOffsetSeconds) / WEEK_SECONDS)
 end
 
-local function storeName(scope: string): string
+local function storeName(scope: string, level: string?): string
+ local suffix = if level == "Hard" then "_Hard" else "_Normal"
 	if scope == "Weekly" then
-		return Settings.WeeklyStorePrefix .. tostring(RecordStore.weekNumber())
+		return Settings.WeeklyStorePrefix .. tostring(RecordStore.weekNumber()) .. suffix
 	end
-	return Settings.AllTimeStore
+	return Settings.AllTimeStore .. suffix
 end
 
 -- Музей, конец забега: команда продержалась nights ночей. Остаётся лучший результат команды (UpdateAsync).
-function RecordStore.submit(userIds: { number }, nights: number): boolean
+function RecordStore.submit(userIds: { number }, nights: number, level: string?): boolean
 	if #userIds == 0 or nights < Settings.MinNights or RunService:IsStudio() then
 		return false
 	end
 	local key = RecordStore.teamKey(userIds)
 	local allOk = true
 	for _, scope in { "AllTime", "Weekly" } do
-		local name = storeName(scope)
+		local name = storeName(scope, level)
 		local ok, err = Retry.call(Settings.Retries, Settings.RetryDelay, function()
 			local store = DataStoreService:GetOrderedDataStore(name)
 			store:UpdateAsync(key, function(old: any): any
@@ -117,22 +118,22 @@ function RecordStore.submit(userIds: { number }, nights: number): boolean
 end
 
 -- То же, но не ждём ответа (игровой цикл не стоит, пока DataStore отвечает).
-function RecordStore.submitAsync(userIds: { number }, nights: number)
+function RecordStore.submitAsync(userIds: { number }, nights: number, level: string?)
 	if #userIds == 0 or nights < Settings.MinNights or RunService:IsStudio() then
 		return
 	end
 	inflight += 1
 	local copy = table.clone(userIds)
 	task.spawn(function()
-		pcall(RecordStore.submit, copy, nights)
+		pcall(RecordStore.submit, copy, nights, level)
 		inflight -= 1
 	end)
 end
 
 -- Хаб: лучшие команды. scope — "AllTime" или "Weekly". nil и текст ошибки — хранилище недоступно
 -- (например, Studio без доступа к API).
-function RecordStore.top(scope: string, count: number): ({ Entry }?, string?)
-	local name = storeName(scope)
+function RecordStore.top(scope: string, count: number, level: string?): ({ Entry }?, string?)
+	local name = storeName(scope, level)
 	-- В Studio без доступа к API ошибка сразу и навсегда — повторять незачем
 	local attempts = if RunService:IsStudio() then 1 else Settings.Retries
 	local ok, result = Retry.call(attempts, Settings.RetryDelay, function()

@@ -26,7 +26,7 @@ local localPlayer = Players.LocalPlayer
 
 local Codes = {}
 
-local window = PixelWindow.new({ name = "Codes", title = "CODES", width = 480, height = 310 })
+local window = PixelWindow.new({ name = "Codes", title = "REDEEM CODE", width = 480, height = 310 })
 local content = window.content
 
 Theme.pixelLabel({
@@ -48,7 +48,7 @@ local inputFrame = Theme.new("Frame", {
 	ZIndex = 3,
 	Parent = content,
 })
-local inputInset = PixelWindow.box(inputFrame, Colors.Dark, Colors.Gold)
+local inputInset = PixelWindow.box(inputFrame, Colors.Dark, Colors.Turquoise)
 
 local inputBox = Theme.new("TextBox", {
 	Name = "CodeInput",
@@ -61,7 +61,7 @@ local inputBox = Theme.new("TextBox", {
 	Text = "",
 	TextSize = 16,
 	TextColor3 = Colors.White,
-	PlaceholderText = "ENTER CODE...",
+	PlaceholderText = "TYPE OR PASTE A CODE",
 	PlaceholderColor3 = Colors.Gray,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	ZIndex = 5,

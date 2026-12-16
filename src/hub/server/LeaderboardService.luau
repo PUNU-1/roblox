@@ -1,8 +1,5 @@
--- Доска рекордов в хабе (блок 6): две доски на восточной стене — топ-10 команд по числу ночей за всё время
--- и за эту неделю. Данные — RecordStore (OrderedDataStore, pcall с повтором), имена — UserService одним
--- запросом на всех. Доску рисует сервер (SurfaceGui на детали), клиентам ничего слать не нужно.
--- В Studio без доступа к API доска пишет «Leaderboard unavailable in Studio» и больше не спрашивает.
-
+-- The plaza and the portable records window use the same server snapshots.
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
@@ -15,18 +12,21 @@ local RecordStore = require(script.Parent:WaitForChild("RecordStore"))
 local Settings = Config.Leaderboard
 local hex = Color3.fromHex
 
-local NAVY = hex("1E2A44")
-local DARK = hex("141B2E")
-local GOLD = hex("D4A93A")
-local MARBLE = hex("E8DCC4")
+local NAVY = hex("162747")
+local DARK = hex("0C152D")
+local GOLD = hex("FFBE32")
+local MARBLE = hex("FFF2CF")
+local MINT = hex("41E2C2")
+local SKY = hex("80CEFF")
 local MEDALS = { hex("F2C230"), hex("C9CED6"), hex("CD8A4A") } -- золото, серебро, бронза
 
 local LeaderboardService = {}
 
 type Row = { frame: Frame, medal: Frame, rank: TextLabel, names: TextLabel, nights: TextLabel }
-type Board = { kind: "teams" | "arrests", scope: string, rows: { Row }, status: TextLabel }
+type Board = { kind: "teams" | "arrests", scope: string, rows: { Row }, status: TextLabel, subtitle: TextLabel }
 
 local boards: { Board } = {}
+local podiums: {Instance} = {}
 local nameCache: { [number]: string } = {}
 
 local function label(parent: Instance, props: { [string]: any }): TextLabel
@@ -74,47 +74,45 @@ local function buildBoard(
 	gui.Name = "Leaderboard"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
+	gui.PixelsPerStud = 80
 	gui.LightInfluence = 0
 	gui.Parent = part
 	local root = frame(gui, UDim2.new(), UDim2.fromScale(1, 1), DARK, 1)
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(NAVY, DARK)
-	gradient.Parent = root
-
-	label(root, { Text = title, TextColor3 = GOLD, Position = UDim2.fromScale(0.04, 0.02), Size = UDim2.fromScale(0.92, 0.11), ZIndex = 2 })
-	label(root, {
-		Text = subtitle,
-		TextColor3 = MARBLE,
-		Font = Enum.Font.GothamBold,
-		Position = UDim2.fromScale(0.08, 0.13),
-		Size = UDim2.fromScale(0.84, 0.045),
-		ZIndex = 2,
-	})
-	frame(root, UDim2.fromScale(0.04, 0.19), UDim2.fromScale(0.92, 0.006), GOLD, 2)
-	-- Шапка таблицы
-	label(root, { Text = "#", TextColor3 = GOLD, Position = UDim2.fromScale(0.05, 0.205), Size = UDim2.fromScale(0.08, 0.045), ZIndex = 2 })
-	label(root, {
-		Text = colHeader,
-		TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromScale(0.16, 0.205),
-		Size = UDim2.fromScale(0.5, 0.045),
-		ZIndex = 2,
-	})
-	label(root, { Text = valueHeader, TextColor3 = GOLD, Position = UDim2.fromScale(0.76, 0.205), Size = UDim2.fromScale(0.18, 0.045), ZIndex = 2 })
-
+	local accent = if scope == "Weekly" then MINT elseif kind == "arrests" then SKY else GOLD
+	local edge = frame(root, UDim2.fromScale(.009,.012), UDim2.fromScale(.982,.976), MARBLE, 1)
+	corner(edge, UDim.new(.035,0))
+	local face = frame(edge, UDim2.fromScale(.006,.008), UDim2.fromScale(.988,.984), NAVY, 1)
+	corner(face, UDim.new(.03,0))
+	for _, x in {0, .973} do
+		corner(frame(root, UDim2.fromScale(x,.474), UDim2.fromScale(.027,.052), DARK, 6), UDim.new(.5,0))
+	end
+	local head = frame(root, UDim2.fromScale(.035,.04), UDim2.fromScale(.93,.112), DARK, 2)
+	corner(head, UDim.new(.18,0))
+	local chip = frame(head, UDim2.fromScale(.014,.15), UDim2.fromScale(.105,.70), accent, 3)
+	corner(chip, UDim.new(.2,0))
+	label(chip, {Text = if kind == "arrests" then "03" elseif scope == "Weekly" then "02" else "01",
+		TextColor3 = DARK, Size = UDim2.fromScale(1,.91), ZIndex = 4})
+	label(head, {Text = title, TextColor3 = MARBLE, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromScale(.145,.15), Size = UDim2.fromScale(.46,.68), ZIndex = 3})
+	local sub = label(head, {Text = subtitle, TextColor3 = accent, TextXAlignment = Enum.TextXAlignment.Right,
+		Position = UDim2.fromScale(.625,.26), Size = UDim2.fromScale(.345,.46), ZIndex = 3})
+	for i=0,29 do
+		frame(root, UDim2.fromScale(.042+i*.031,.166), UDim2.fromScale(.018,.004), accent, 2)
+	end
+	for i, text in {"RANK", colHeader, valueHeader} do
+		label(root, {Text=text, TextColor3=accent, TextXAlignment=if i==2 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
+			Position=UDim2.fromScale(({.046,.16,.758})[i],.183), Size=UDim2.fromScale(({.084,.5,.19})[i],.039), ZIndex=3})
+	end
 	local rows: { Row } = {}
-	local top, rowH = 0.26, 0.066
+	local top, rowH = 0.234, 0.675 / Settings.Top
 	for index = 1, Settings.Top do
 		local y = top + (index - 1) * rowH
-		local rowFrame = frame(root, UDim2.fromScale(0.04, y), UDim2.fromScale(0.92, rowH - 0.008), if index % 2 == 0 then NAVY else DARK, 2)
-		rowFrame.BackgroundTransparency = 0.2
+		local rowFrame = frame(root, UDim2.fromScale(0.04, y), UDim2.fromScale(0.92, rowH - 0.008), if index % 2 == 0 then hex("233C60") else DARK, 2)
+		rowFrame.BackgroundTransparency = 0
 		corner(rowFrame, UDim.new(0.25, 0))
 		local medal = frame(rowFrame, UDim2.fromScale(0.015, 0.1), UDim2.fromScale(0.07, 0.8), MEDALS[index] or NAVY, 3)
 		corner(medal, UDim.new(0.5, 0))
-		medal.Visible = index <= 3
+		medal.Visible = true
 		local rank = label(rowFrame, {
 			Text = tostring(index),
 			TextColor3 = if index <= 3 then NAVY else MARBLE,
@@ -132,7 +130,7 @@ local function buildBoard(
 		})
 		local nights = label(rowFrame, {
 			Text = "",
-			TextColor3 = GOLD,
+			TextColor3 = MEDALS[index] or accent,
 			Position = UDim2.fromScale(0.78, 0.1),
 			Size = UDim2.fromScale(0.18, 0.8),
 			ZIndex = 4,
@@ -141,14 +139,14 @@ local function buildBoard(
 	end
 	label(root, {
 		Text = footer,
-		TextColor3 = hex("8A93A6"),
+		TextColor3 = MARBLE,
 		Font = Enum.Font.GothamBold,
-		Position = UDim2.fromScale(0.1, 0.935),
+		Position = UDim2.fromScale(0.1, 0.919),
 		Size = UDim2.fromScale(0.8, 0.04),
 		ZIndex = 2,
 	})
 	local status = label(root, {
-		Text = "Loading...",
+		Text = "Loading records...",
 		TextColor3 = MARBLE,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.58),
@@ -158,7 +156,7 @@ local function buildBoard(
 		ZIndex = 6,
 	})
 	corner(status, UDim.new(0.3, 0))
-	return { kind = kind, scope = scope, rows = rows, status = status }
+	return { kind = kind, scope = scope, rows = rows, status = status, subtitle = sub }
 end
 
 -- Имена игроков (DisplayName) одним запросом на всех, кого ещё не знаем.
@@ -186,16 +184,34 @@ end
 
 local function showStatus(board: Board, text: string?)
 	board.status.Visible = text ~= nil
+	for _, row in board.rows do
+		row.frame.Visible = text == nil and row.names.Text ~= ""
+	end
 	if text then
 		board.status.Text = text
 	end
 end
 
-local function setUnavailable(board: Board, err: string?)
+-- Replicate a complete page at once, including its difficulty. Reading a tab never calls DataStore.
+local function publish(board: Board, level: string, entries: {any}?, message: string?)
+	local key = "Records" .. board.scope .. (if board.kind == "teams" then level else "")
+	local data = {}
+	local current: {any} = entries or {}
+	for index, entry in current do
+		local row = board.rows[index]
+		if row then
+			table.insert(data, {name = row.names.Text, score = row.nights.Text, ids = entry.userIds or {entry.userId}})
+		end
+	end
+	ReplicatedStorage:SetAttribute(key, HttpService:JSONEncode({rows=data, message=message, updated=os.time()}))
+end
+
+local function setUnavailable(board: Board, err: string?, level: string)
 	if not RunService:IsStudio() then
 		warn(("[LeaderboardService] Доска %s недоступна: %s"):format(board.scope, tostring(err)))
 	end
 	showStatus(board, if RunService:IsStudio() then "Leaderboard unavailable in Studio" else "Leaderboard unavailable — try again later")
+	publish(board, level, nil, board.status.Text)
 	for _, row in board.rows do
 		row.names.Text = ""
 		row.nights.Text = ""
@@ -203,14 +219,15 @@ local function setUnavailable(board: Board, err: string?)
 end
 
 -- Перечитывает все доски. false — хранилище недоступно.
-local function refresh(): boolean
+local function refresh(level: string, teamsOnly: boolean?): boolean
 	local allOk = true
 	for _, board in boards do
 		if board.kind == "arrests" then
+			if teamsOnly then continue end
 			local entries, err = RecordStore.topArrests(Settings.Top)
 			if not entries then
 				allOk = false
-				setUnavailable(board, err)
+				setUnavailable(board, err, level)
 				continue
 			end
 			local ids = {}
@@ -220,6 +237,10 @@ local function refresh(): boolean
 			fetchNames(ids)
 			for index, row in board.rows do
 				local entry = entries[index]
+				local podium=podiums[index]
+				if podium then
+					podium:SetAttribute("GuardId",if entry then entry.userId else nil)
+				end
 				if entry then
 					row.names.Text = nameCache[entry.userId] or "Guard"
 					row.nights.Text = tostring(entry.arrests)
@@ -228,13 +249,16 @@ local function refresh(): boolean
 					row.nights.Text = ""
 				end
 			end
+			publish(board, level, entries, nil)
 			showStatus(board, if #entries == 0 then "No arrests recorded yet!" else nil)
 			continue
 		end
-		local entries, err = RecordStore.top(board.scope, Settings.Top)
+		local entries, err = RecordStore.top(board.scope, Settings.Top, level)
+
 		if not entries then
 			allOk = false
-			setUnavailable(board, err)
+			board.subtitle.Text = string.upper(level)
+			setUnavailable(board, err, level)
 			continue
 		end
 		local ids = {}
@@ -258,29 +282,35 @@ local function refresh(): boolean
 				row.nights.Text = ""
 			end
 		end
+		board.subtitle.Text = string.upper(level) .. "   /   TEAMS"
+		publish(board, level, entries, nil)
 		showStatus(board, if #entries == 0 then "No records yet — be the first team!" else nil)
 	end
 	return allOk
 end
 
 function LeaderboardService.init(map: Instance)
+	for rank,slot in {2,1,3} do
+		local podium=map:FindFirstChild("Podium"..slot)
+		if podium then podiums[rank]=podium end
+	end
 	for _, spec in {
 		{
 			name = MapSchema.LeaderboardAllTime,
 			kind = "teams" :: "teams",
 			scope = "AllTime",
 			title = "ALL TIME",
-			subtitle = "TOP TEAMS BY NIGHTS SURVIVED",
+			subtitle = "TEAM RECORDS",
 			col = "TEAM",
 			val = "NIGHTS",
-			footer = "Every museum shift ever",
+			footer = "Best run by each team",
 		},
 		{
 			name = MapSchema.LeaderboardWeekly,
 			kind = "teams" :: "teams",
 			scope = "Weekly",
 			title = "THIS WEEK",
-			subtitle = "TOP TEAMS BY NIGHTS SURVIVED",
+			subtitle = "TEAM RECORDS",
 			col = "TEAM",
 			val = "NIGHTS",
 			footer = "Starts over every Monday",
@@ -290,10 +320,10 @@ function LeaderboardService.init(map: Instance)
 			kind = "arrests" :: "arrests",
 			scope = "Arrests",
 			title = "TOP ARRESTS",
-			subtitle = "ALL-TIME GUARD ARRESTS",
+			subtitle = "ALL TIME",
 			col = "GUARD",
 			val = "ARRESTS",
-			footer = "Thieves & robbers caught",
+			footer = "Total arrests by each guard",
 		},
 	} do
 		local part = map:FindFirstChild(spec.name, true)
@@ -304,8 +334,11 @@ function LeaderboardService.init(map: Instance)
 		end
 	end
 	task.spawn(function()
+		local level = "Normal"
+		refresh("Hard", true)
 		while true do
-			local ok = refresh()
+			local ok = refresh(level)
+			level = if level == "Normal" then "Hard" else "Normal"
 			if not ok and RunService:IsStudio() then
 				break -- в Studio без доступа к API ответ не изменится; надпись уже на доске
 			end

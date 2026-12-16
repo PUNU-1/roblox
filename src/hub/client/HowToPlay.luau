@@ -1,11 +1,4 @@
--- Окно HOW TO PLAY в хабе (этап 5, блок A): 4 страницы-картинки, стрелки ◀ ▶ (и клавиши ← →).
--- Картинки — простые сцены из пиксельных иконок (UI/PixelIcon) и 3D-модели класса в ViewportFrame.
---  1. День: туристы приносят деньги, покупай экспонаты и крылья.
---  2. Ночь: воры входят через двери, держи F, чтобы арестовать.
---  3. Украли Мону Лизу — игра окончена.
---  4. Классы и алмазы.
--- Внизу справа — кнопка TUTORIAL: ON / OFF (этап 5, блок C): обучение со стрелками в музее, сохраняется в профиле.
-
+-- Illustrated introduction in the hub. The tutorial toggle is stored by the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,7 +18,7 @@ local ClassCards = require(UI:WaitForChild("ClassCards"))
 local Colors = Theme.Colors
 local touchOnly = Theme.touchOnly()
 
-local HowToPlay = {}
+local HowToPlay = {finished=Instance.new("BindableEvent")}
 
 -- Элемент сцены: иконка (over — вторая иконка поверх, например крестик), крупный текст или 3D-модель класса
 type Element = { icon: string?, over: string?, text: string?, color: Color3?, class: string? }
@@ -35,36 +28,36 @@ local tackleKey = if touchOnly then "Tap PUSH" else "Press F"
 local cuffKey = if touchOnly then "tap ARREST" else "press F again"
 local PAGES: { Page } = {
 	{
-		title = "GUARD VANS",
-		text = "Touch the barrier at a guard van. Empty van: pick seats, who can join, difficulty, and NEW GAME or CONTINUE. Occupied van: tap JOIN. Jump to leave.",
-		scene = { { icon = "Van" }, { icon = "Seats" }, { icon = "Skull" } },
+		title = "FIND YOUR VAN",
+		text = "Press PLAY or use the green ROOMS circle. Pick CREATE TEAM or JOIN OPEN TEAM. An empty van seats you straight away. Red means someone is setting up. Jump to leave.",
+		scene = { { icon = "Guard" }, { icon = "ArrowRight" }, { icon = "Van" } },
 	},
 	{
-		title = "DAY",
-		text = "Tourists bring money. Buy exhibits and wings to get more tourists.",
-		scene = { { icon = "Sun" }, { text = "+$", color = Colors.Gold }, { icon = "Painting" } },
+		title = "SET UP YOUR SHIFT",
+		text = "Choose SOLO or set seats and access for your team. CONTINUE keeps your saved difficulty. Starting a NEW GAME replaces your save after confirmation.",
+		scene = { { icon = "Van" }, { icon = "Invite" }, { icon = "Shield" } },
 	},
 	{
-		title = "NIGHT",
-		text = "Thieves come through the doors. " .. tackleKey .. " near a thief to knock him down, then " .. cuffKey .. " to arrest. Push the Brute only from behind — or stun him with the taser. Guns work only in a raid.",
-		scene = { { icon = "Moon" }, { icon = "Thief" }, { icon = "KeyF" } },
+		title = "DAY   /   GROW THE MUSEUM",
+		text = "Find the Mona Lisa. Visitors pay at the door. " .. (if touchOnly then "Tap Menu, then Shop." else "Press B for Shop.") .. " Choose an exhibit and use PUT IN to share its cost.",
+		scene = { { icon = "Sun" }, { icon = "Coins" }, { icon = "Exhibit" } },
 	},
 	{
-		title = "GAME OVER",
-		text = "If thieves carry the Mona Lisa out - the game is over. Guard it!",
-		scene = { { icon = "Thief" }, { text = ">", color = Colors.Red }, { icon = "Painting", over = "Close" } },
+		title = "NIGHT   /   PROTECT THE PAINTING",
+		text = "Stay near the Mona Lisa. If thieves carry it outside, the shift ends. " .. tackleKey .. " near a thief to push, then " .. cuffKey .. " to arrest.",
+		scene = { { icon = "Moon" }, { icon = "Thief" }, { icon = "Painting" } },
+	},
+	{
+		title = "EXPAND TOGETHER",
+		text = "Open a wing at a boarded wall or use the HALLS tab in Shop. Choose a share in Shop. Your first payment locks the price. Open halls offer optional team contracts.",
+		scene = { { icon = "Shop" }, { icon = "ArrowRight" }, { icon = "Exhibit" } },
 	},
 	{
 		title = "CLASSES & DIAMONDS",
-		text = if Config.Diamonds.PerArrest > 0
-			then ("Survive nights (+%d) and arrest thieves (+%d) to earn diamonds. Spend them on classes in the SHOP."):format(
-				Config.Diamonds.PerNight,
-				Config.Diamonds.PerArrest
-			)
-			else ("Survive nights (+%d) and complete daily quests to earn diamonds. Spend them on classes in the SHOP."):format(
-				Config.Diamonds.PerNight
-			),
-		scene = { { icon = "Classes" }, { class = "Assault" }, { icon = "Diamond" } },
+		text = ("Earn %d / %d / %d diamonds per night on Easy / Normal / Hard. Keep every exhibit for +1. Try a class free each week."):format(
+   Config.Diamonds.NightAwards.Easy, Config.Diamonds.NightAwards.Normal, Config.Diamonds.NightAwards.Hard
+  ),
+  scene = { { icon = "Classes" }, { class = "Assault" }, { icon = "Diamond" } },
 	},
 }
 
@@ -76,11 +69,11 @@ local content = window.content
 local pageTitle = Theme.pixelLabel({
 	Name = "PageTitle",
 	Position = UDim2.fromOffset(0, 4),
-	Size = UDim2.new(1, 0, 0, 24),
+	Size = UDim2.new(1, 0, 0, 32),
 	TextColor3 = Colors.Turquoise,
 	ZIndex = 3,
 	Parent = content,
-}, 16, 2)
+}, 24, 2)
 
 local sceneFrame = Theme.new("Frame", {
 	Name = "Scene",
@@ -92,16 +85,17 @@ local sceneFrame = Theme.new("Frame", {
 	Parent = content,
 })
 
-local pageText = Theme.pixelLabel({
+local pageText = Theme.label({
+	MaxTextSize = 21,
 	Name = "Text",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 206),
-	Size = UDim2.new(1, -60, 0, 64),
+	Size = UDim2.new(1, -60, 0, 82),
 	TextColor3 = Colors.Marble,
 	TextWrapped = true,
 	ZIndex = 3,
 	Parent = content,
-}, 12, 2)
+})
 
 local pageNumber = Theme.pixelLabel({
 	Name = "Number",
@@ -111,7 +105,7 @@ local pageNumber = Theme.pixelLabel({
 	TextColor3 = Colors.Gray,
 	ZIndex = 3,
 	Parent = content,
-}, 12, 2)
+}, 16, 2)
 
 -- Сцена страницы: элементы в ряд по центру
 local spinning: { { model: Model, base: CFrame, angle: number } } = {}
@@ -173,11 +167,28 @@ end
 
 local current = 1
 
-local function show(index: number)
+local show: (number) -> ()
+local forward = PixelButton.text({
+	name = "Next", text = "NEXT", textSize = 18, parent = content,
+	size = UDim2.fromOffset(180, 48), anchor = Vector2.new(0, 1),
+	position = UDim2.new(0, 4, 1, -4), zIndex = 4,
+	onActivated = function()
+		if current == #PAGES then window.close(); HowToPlay.finished:Fire() else show(current + 1) end
+	end,
+})
+
+local steps={}
+for i=1,#PAGES do
+	steps[i]=Theme.new("Frame",{Size=UDim2.fromOffset(32,5),Position=UDim2.new(.5,(i-1-#PAGES/2)*38,0,196),
+		BorderSizePixel=0,ZIndex=4,Parent=content},{Theme.corner(2)})
+end
+function show(index: number)
 	current = ((index - 1) % #PAGES) + 1
 	local page = PAGES[current]
+	for i,step in steps do step.BackgroundColor3=if i<=current then Colors.Turquoise else Colors.NavyLight end
 	pageTitle.Text = page.title
-	pageText.Text = string.upper(page.text)
+	pageText.Text = page.text
+	forward.setText(if current == #PAGES then "FIND A VAN" else "NEXT")
 	pageNumber.Text = ("%d / %d"):format(current, #PAGES)
 	buildScene(page)
 end
@@ -205,8 +216,8 @@ local tutorialButton = PixelButton.text({
 	text = "TUTORIAL: ON",
 	name = "TutorialToggle",
 	color = Colors.Green,
-	textSize = 12,
-	size = UDim2.fromOffset(210, 40),
+	textSize = 16,
+	size = UDim2.fromOffset(210, 48),
 	anchor = Vector2.new(1, 1),
 	position = UDim2.new(1, -4, 1, -4),
 	zIndex = 4,

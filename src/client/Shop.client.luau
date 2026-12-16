@@ -19,6 +19,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
+local Guide = require(Shared:WaitForChild("TutorialGuide"))
 local UI = script.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local Mobile = require(UI:WaitForChild("Mobile"))
@@ -26,6 +27,7 @@ local MobileMenu = require(UI:WaitForChild("MobileMenu"))
 local ClassCards = require(UI:WaitForChild("ClassCards"))
 local PixelButton = require(UI:WaitForChild("PixelButton"))
 
+local PixelIcon = require(UI:WaitForChild("PixelIcon"))
 local Colors = Theme.Colors
 local Phase = GameState.Phase
 local PlayerAttr = GameState.PlayerAttr
@@ -37,19 +39,18 @@ local localPlayer = Players.LocalPlayer
 local touchOnly = Theme.touchOnly()
 
 -- На телефоне (этап 8, блок Q) окно ниже: карточки и так прокручиваются, а низкое окно меньше уменьшается по высоте
-local PANEL_W, PANEL_H = 960, if touchOnly then 440 else 640
-local CARD_W, CARD_H, GAP = 168, 236, 12
+local PANEL_W, PANEL_H = if touchOnly then 610 else 960, if touchOnly then 460 else 640
+local CARD_W, CARD_H, GAP = 168, if touchOnly then 252 else 236, 12
 local GRID_TOP = 152
 
 -- Вкладки: подпись, цвет и строка под заголовком
 local TAB_LOOK: { [string]: { title: string, color: Color3, sub: string } } = {
 	Exhibits = { title = "EXHIBITS", color = Colors.Gold, sub = "Exhibits bring more tourists — and more money every day" },
-	Halls = { title = "HALLS", color = Colors.Marble, sub = "A wing moves its entrance farther and brings tourists. A hall opens from its wing" },
+	Halls = { title = "HALLS", color = Colors.Marble, sub = "Open a wing together to unlock its halls and attract visitors." },
 	Security = { title = "SECURITY", color = Colors.Turquoise, sub = "Laser grids slow thieves down, cameras show where they are" },
-	Weapons = { title = "WEAPONS", color = Colors.Red, sub = "Personal: every guard buys their own. Firearms work only during a raid" },
+	Weapons = { title = "WEAPONS", color = Colors.Red, sub = "Personal items. Each guard buys their own." },
 	Gear = { title = "GEAR", color = Colors.Green, sub = "Personal: every guard buys their own" },
 }
-local SHARED_SUB = "Money comes from tourists. Shared items (halls, exhibits, cameras) can be paid together"
 
 local function money(): number
 	return math.floor(tonumber(localPlayer:GetAttribute(PlayerAttr.Money)) or 0)
@@ -167,11 +168,8 @@ local panel = Theme.new("Frame", {
 	ClipsDescendants = true,
 	ZIndex = 10,
 	Parent = overlay,
-}, {
-	Theme.corner(20),
-	Theme.stroke(Colors.Gold, 3),
-	Theme.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Colors.Navy, Colors.Dark) }),
 })
+Theme.passPanel(panel,Colors.Gold)
 local panelScale = Theme.new("UIScale", { Parent = panel })
 local function rescale()
 	panelScale.Scale = Mobile.fitScale(PANEL_W, PANEL_H, gui.AbsoluteSize)
@@ -182,10 +180,18 @@ if Workspace.CurrentCamera then
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
+Theme.new("Frame", {
+	Name="ShopHeader", Position=UDim2.fromOffset(12,11), Size=UDim2.new(1,-24,0,55),
+	BackgroundColor3=Colors.Dark, BorderSizePixel=0, ZIndex=10, Parent=panel,
+}, {Theme.corner(8)})
+local shopArt = PixelIcon.new("Shop", false, 11)
+shopArt.Position = UDim2.fromOffset(24, 12)
+shopArt.Size = UDim2.fromOffset(54, 50)
+shopArt.Parent = panel
 local header = Theme.label({
-	Position = UDim2.fromOffset(28, 14),
-	Size = UDim2.fromOffset(380, 50),
-	Text = "🛒 MUSEUM SHOP",
+	Position = UDim2.fromOffset(88, 14),
+	Size = UDim2.fromOffset(if touchOnly then 228 else 380, 50),
+	Text = "MUSEUM SHOP",
 	TextColor3 = Colors.Gold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	MaxTextSize = 44,
@@ -200,12 +206,12 @@ local walletPill = Theme.new("Frame", {
 	Name = "Wallet",
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -(36 + CLOSE_SIZE), 0, 18),
-	Size = UDim2.fromOffset(170, 44),
+	Size = UDim2.fromOffset(if touchOnly then 144 else 170, 44),
 	BackgroundColor3 = Colors.Dark,
 	BackgroundTransparency = 0.2,
 	ZIndex = 11,
 	Parent = panel,
-}, { Theme.corner(22), Theme.stroke(Colors.Gold, 2), Theme.padding(6) })
+}, { Theme.corner(8), Theme.stroke(Colors.Gold, 2), Theme.padding(6) })
 local walletLabel = Theme.label({ Size = UDim2.fromScale(1, 1), TextColor3 = Colors.Gold, MaxTextSize = 28, ZIndex = 11, Parent = walletPill })
 
 local closeButton = Theme.button({
@@ -222,7 +228,7 @@ local closeButton = Theme.button({
 })
 
 local subLabel = Theme.label({
-	Position = UDim2.fromOffset(28, 66),
+	Position = UDim2.fromOffset(28, 69),
 	Size = UDim2.new(1, -56, 0, 22),
 	Font = Theme.BodyFont,
 	TextColor3 = Colors.Marble,
@@ -265,7 +271,7 @@ local tabButtons: { [string]: TextButton } = {}
 local tabPages: { [string]: ScrollingFrame } = {}
 local selectTab: (name: string) -> ()
 
-local TAB_W, TAB_GAP = 168, 12
+local TAB_W, TAB_GAP = if touchOnly then 102 else 168, 12
 for index, name in ShopConfig.Tabs do
 	local look = TAB_LOOK[name]
 	local button = Theme.button({
@@ -303,7 +309,7 @@ for index, name in ShopConfig.Tabs do
 			CellSize = UDim2.fromOffset(CARD_W, CARD_H),
 			CellPadding = UDim2.fromOffset(GAP, GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
-			FillDirectionMaxCells = 5,
+			FillDirectionMaxCells = if touchOnly then 3 else 5,
 		}),
 		Theme.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }),
 	})
@@ -406,12 +412,12 @@ local function cardState(card: Card): ButtonState
 	return sharedState(card)
 end
 
-local function refreshCard(card: Card)
+local function refreshCard(card: Card): boolean
 	local state = cardState(card)
 	local button = card.button
 	button.Text = state.text
 	button.BackgroundColor3 = state.color
-	button.TextColor3 = if state.color == Colors.Gold or state.color == Colors.Turquoise then Colors.Navy else Colors.White
+	button.TextColor3 = Theme.ink(state.color)
 	button.AutoButtonColor = state.enabled
 	button.BackgroundTransparency = if state.enabled or state.owned then 0 else 0.3
 	card.badge.Visible = state.owned
@@ -422,33 +428,108 @@ local function refreshCard(card: Card)
 	local paid = if attrText(card, ShopAttr.Item) == "" then attrNumber(card, ShopAttr.Paid) else 0
 	local progress = paid > 0 and paid < price and not state.owned
 	card.price.Text = if progress then ("$%d / $%d"):format(paid, price) else ("$%d"):format(price)
-	card.price.TextColor3 = if state.owned then Colors.Gray else Colors.Gold
+	card.price.TextColor3 = if state.owned then Colors.NavyLight else Colors.Dark
 	card.bar.Visible = progress
 	card.barFill.Size = UDim2.fromScale(math.clamp(if price > 0 then paid / price else 0, 0, 1), 1)
+	return state.enabled
 end
 
 local function refresh()
 	dirty = false
 	walletLabel.Text = ("$%d"):format(money())
 	local look = TAB_LOOK[currentTab]
-	subLabel.Text = if currentTab == "Weapons" or currentTab == "Gear" then look.sub else SHARED_SUB .. "   •   " .. look.sub
+	local guide = localPlayer:GetAttribute("GuideShop") == true and currentTab == "Exhibits"
+	subLabel.TextColor3 = if guide then Colors.Turquoise else Colors.Marble
+	local spent = tonumber(localPlayer:GetAttribute(PlayerAttr.RunSpent)) or 0
+	subLabel.Text = if guide then Guide.shopHint(spent, money(), touchOnly)
+		else look.sub
 	for name, button in tabButtons do
 		local selected = name == currentTab
-		button.BackgroundColor3 = if selected then TAB_LOOK[name].color else Colors.NavyLight
+		button.BackgroundColor3 = if selected then Colors.Turquoise else Colors.NavyLight
 		button.TextColor3 = if selected then Colors.Navy else Colors.White
 	end
+	local suggested: Card? = nil
 	for _, card in cards do
 		if card.category == currentTab then
-			refreshCard(card)
+			local available = refreshCard(card)
+			card.stroke.Color = look.color
+			card.stroke.Thickness = 2
+			card.stroke.Transparency = 0.45
+			if guide and spent == 0 and available and (not suggested or card.frame.LayoutOrder < suggested.frame.LayoutOrder) then
+				suggested = card
+			end
 		end
+	end
+	if suggested then
+		suggested.stroke.Color = Colors.Turquoise
+		suggested.stroke.Transparency = 0
+		suggested.stroke.Thickness = 4
+	elseif guide and spent == 0 and money() > 0 then
+		subLabel.Text = "No exhibits available? Open HALLS to expand the museum."
 	end
 end
 
 -- Нажатие на кнопку карточки: купить, а если нельзя — сказать почему
+local contribution = Theme.new("Frame", {
+ Name = "Contribution", Size = UDim2.fromScale(1,1), BackgroundColor3 = Colors.Dark,
+ BackgroundTransparency = 0.1, Active = true, Visible = false, Parent = panel, ZIndex = 31,
+})
+local receipt = Theme.new("Frame", {
+	Name = "Receipt", AnchorPoint = Vector2.new(0.5,0.5), Position = UDim2.fromScale(0.5,0.5),
+	Size = UDim2.fromOffset(554,280), Parent = contribution, ZIndex = 32,
+})
+Theme.passPanel(receipt, Colors.Turquoise)
+local heading = Theme.label({
+	Size = UDim2.new(1,-36,0,42), Position = UDim2.fromOffset(18,16), TextColor3 = Colors.Gold,
+	MaxTextSize = 24, Parent = receipt, ZIndex = 33,
+})
+local itemName = Theme.label({
+	Size = UDim2.new(1,-40,0,38), Position = UDim2.fromOffset(20,58), TextColor3 = Colors.Marble,
+	MaxTextSize = 22, Parent = receipt, ZIndex = 33,
+})
+local selected: Card? = nil
+local amounts: {number} = {}
+local options = {}
+for i = 1,4 do
+ local button = Theme.button({
+  Name = "Share"..i, Text = "CANCEL", MaxTextSize = 19, ZIndex = 33,
+  BackgroundColor3 = ({Colors.NavyLight,Colors.Turquoise,Colors.Gold,Colors.Dark})[i],
+  TextColor3 = if i == 2 or i == 3 then Colors.Dark else Colors.Marble,
+  Position = if i == 4 then UDim2.new(0.5,-77,0.5,52) else UDim2.new(0.5,(i-2)*164-77,0.5,-30),
+  Size = UDim2.fromOffset(154,60), Parent = receipt,
+ })
+ table.insert(options, button)
+ button.Activated:Connect(function()
+  local card = selected
+  contribution.Visible = false
+  selected = nil
+  if not card or i == 4 or not cardState(card).enabled then return end
+  pending[card.key] = os.clock()+3
+  dirty = true
+  Remotes.get(Remotes.Names.ShopBuy):FireServer(card.category,card.id,amounts[i])
+ end)
+end
+
 local function press(card: Card)
 	local state = cardState(card)
 	if state.enabled then
-		pending[card.key] = os.clock() + 3 -- сервер не ответил (сбой сети) — кнопку не держим вечно
+  if attrText(card, ShopAttr.Item) == "" then
+   local due = attrNumber(card,ShopAttr.Price) - attrNumber(card,ShopAttr.Paid)
+   local maximum = math.min(money(), due)
+   heading.Text = if localPlayer:GetAttribute("GuideShop") == true
+    then "Choose how much to pay. Any amount counts!"
+    else ("TEAM PURCHASE    /    $%d LEFT"):format(due)
+   itemName.Text = attrText(card, ShopAttr.Title) .. "   /   $" .. tostring(maximum) .. " available to pay"
+   selected = card
+   for i, fraction in {0.25,0.5,1} do
+    local amount = math.ceil(maximum*fraction)
+    amounts[i] = amount
+    options[i].Text = ("%s  $%d"):format(if i==3 and maximum==due then "FINISH" else tostring(fraction*100).."%",amount)
+   end
+   contribution.Visible = true
+   return
+  end
+  pending[card.key] = os.clock() + 3 -- сервер не ответил (сбой сети) — кнопку не держим вечно
 		dirty = true
 		Remotes.get(Remotes.Names.ShopBuy):FireServer(card.category, card.id)
 		return
@@ -521,18 +602,8 @@ local function addCard(category: string, folder: Instance)
 		BackgroundColor3 = Colors.White,
 		ZIndex = 12,
 		Parent = page,
-	}, {
-		Theme.corner(14),
-		Theme.new("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, color:Lerp(Colors.Navy, 0.62)),
-				ColorSequenceKeypoint.new(0.5, Colors.Navy),
-				ColorSequenceKeypoint.new(1, Colors.Dark),
-			}),
-		}),
 	})
-	local stroke = Theme.stroke(color, 2)
+	local stroke = Theme.stockCard(frame,color)
 	stroke.Transparency = 0.45
 	stroke.Parent = frame
 
@@ -571,10 +642,11 @@ local function addCard(category: string, folder: Instance)
 		ZIndex = 14,
 		Parent = frame,
 	}, { Theme.corner(11) })
-	local badgeLabel = Theme.label({ Size = UDim2.fromScale(1, 1), MaxTextSize = 13, ZIndex = 14, Parent = badge })
+	local badgeLabel = Theme.label({ TextColor3 = Colors.Dark, Size = UDim2.fromScale(1, 1), MaxTextSize = 13, ZIndex = 14, Parent = badge })
 
 	Theme.label({
 		Name = "Title",
+		TextColor3 = Colors.Dark,
 		Position = UDim2.fromOffset(8, 112),
 		Size = UDim2.new(1, -16, 0, 24),
 		Text = string.upper(attrTextOf(folder, ShopAttr.Title)),
@@ -588,7 +660,7 @@ local function addCard(category: string, folder: Instance)
 		Size = UDim2.new(1, -16, 0, 28),
 		Font = Theme.BodyFont,
 		Text = attrTextOf(folder, ShopAttr.Info),
-		TextColor3 = Colors.Marble,
+		TextColor3 = Colors.NavyLight,
 		TextWrapped = true,
 		MaxTextSize = 12,
 		ZIndex = 13,
@@ -623,7 +695,7 @@ local function addCard(category: string, folder: Instance)
 		Name = "Buy",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.new(1, -16, 0, 34),
+		Size = UDim2.new(1, -16, 0, if touchOnly then 48 else 34),
 		MaxTextSize = 18,
 		ZIndex = 13,
 		Parent = frame,
@@ -751,7 +823,7 @@ local function open()
 	localPlayer:SetAttribute(GameState.PlayerAttr.ShopOpen, true) -- только у себя: обучение засчитывает шаг (блок C)
 	messageLabel.Text = DEFAULT_MESSAGE
 	messageLabel.TextColor3 = Colors.Gray
-	selectTab(currentTab)
+	selectTab(if localPlayer:GetAttribute("GuideShop") == true then "Exhibits" else currentTab)
 	rescale()
 	local target = panelScale.Scale
 	panelScale.Scale = target * 0.92
@@ -763,6 +835,8 @@ local function close()
 		return
 	end
 	openFlag = false
+ selected = nil
+ contribution.Visible = false
 	overlay.Visible = false
 	localPlayer:SetAttribute(GameState.PlayerAttr.ShopOpen, false)
 	rescale()
@@ -850,14 +924,9 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	accumulator = 0
-	-- Кнопка SHOP: видна, пока игрок на смене; серая, когда магазин закрыт (ночью — «Shop opens in the morning»)
 	local onShift = localPlayer:GetAttribute(PlayerAttr.InRound) == true
-	shopButton.root.Visible = onShift
+	shopButton.root.Visible = onShift and GameState.phase() == Phase.Day
 	local available = canShop()
-	local shopLabel = shopButton.label
-	if shopLabel then
-		shopLabel.TextColor3 = if available then Colors.White else Colors.Gray
-	end
 	if openFlag and not available then
 		close()
 	elseif openFlag then

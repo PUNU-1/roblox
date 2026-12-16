@@ -392,9 +392,7 @@ local function onPlayerAdded(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			onCharacterAdded(player, character)
 		end),
-		player.CharacterAppearanceLoaded:Connect(function(character)
-			Uniform.apply(character) -- форма охраны и костюм класса, шапки и волосы остаются (решения 55, 82)
-		end),
+		Uniform.bindCharacter(player),
 		Uniform.watch(player), -- выбрал другой класс в лобби — костюм переодевается
 	}
 	GameState.set(GameState.Attr.Solo, RoleService.isSolo())
@@ -500,7 +498,7 @@ local function keepInside()
 				continue
 			end
 			local position = root.Position
-			if math.max(math.abs(position.X), math.abs(position.Z)) <= cfg.MuseumHalf then
+			if math.abs(position.X)<=cfg.MuseumHalfX and math.abs(position.Z)<=cfg.MuseumHalfZ then
 				continue
 			end
 			local best: CFrame? = nil
@@ -509,7 +507,7 @@ local function keepInside()
 			for _, marker in (if folder then folder:GetChildren() else {}) do
 				local door = marker:GetAttribute(GameState.EntranceAttr.DoorPoint)
 				local outward = marker:GetAttribute(GameState.EntranceAttr.DoorOutward)
-				if typeof(door) == "Vector3" and typeof(outward) == "Vector3" and math.abs(door.X) + math.abs(door.Z) > cfg.MuseumHalf - 10
+				if typeof(door) == "Vector3" and typeof(outward) == "Vector3" and marker:GetAttribute(GameState.EntranceAttr.UntilWing)==nil
 					and GameState.isEntranceOpen(marker)
 				then
 					local inside = door - outward * cfg.InsideOffset + Vector3.new(0, 3, 0)
@@ -538,9 +536,6 @@ function RoleService.init(builtMap: Instance)
 		onPlayerAdded(player)
 		if player.Character then
 			onCharacterAdded(player, player.Character)
-			if player:HasAppearanceLoaded() then
-				Uniform.apply(player.Character)
-			end
 		end
 	end
 end

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Rules = require(Shared:WaitForChild("MuseumRules"))
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
@@ -253,8 +254,27 @@ function HallService.init(map: Instance)
 			end
 		end
 	end
+	local links: {BasePart} = {}
+	local geometry=map:FindFirstChild(MapSchema.Geometry)
+	if geometry then
+		for _,part in geometry:GetChildren() do
+			if part.Name=="GalleryLink" and part:IsA("BasePart") then
+				table.insert(links,part)
+			end
+		end
+	end
+	local function updateLinks()
+		for _,part in links do
+			local open=Rules.linkOpen(GameState.isHallOpen(part:GetAttribute("FirstHall")),GameState.isHallOpen(part:GetAttribute("SecondHall")))
+			part.CanCollide=not open
+			part.CanQuery=not open
+			part.Transparency=if open then 1 else 0
+		end
+	end
+	updateLinks()
 	-- Крыло купили или забег начался заново — у двери зала меняются надпись и кнопка
 	GameState.folder().AttributeChanged:Connect(function(attr)
+		if attr:sub(1,9)=="HallOpen_" then updateLinks() end
 		if string.sub(attr, 1, #"HallOpen_Wing") == "HallOpen_Wing" then
 			for _, door in doors do
 				if not GameState.isHallOpen(door.hall) then
@@ -279,4 +299,23 @@ function HallService.init(map: Instance)
 	end
 end
 
+
+function HallService.saveDeposits(data: { [string]: number })
+
+ for _, door in doors do
+  if not GameState.isHallOpen(door.hall) and door.paid > 0 then data["Hall/"..door.hall] = door.paid end
+ end
+end
+
+function HallService.restoreDeposits(data: { [string]: number })
+ for _, door in doors do
+
+  local amount = data["Hall/"..door.hall]
+  if not GameState.isHallOpen(door.hall) and typeof(amount) == "number" and amount > 0 and door.price then
+   door.paid = math.clamp(math.floor(amount), 0, door.price - 1)
+   updateSign(door)
+  end
+ end
+
+end
 return HallService

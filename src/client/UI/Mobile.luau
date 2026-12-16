@@ -53,8 +53,8 @@ function Mobile.fitScale(width: number, height: number, area: Vector2?): number
 	end
 	local size = if area and area.X > 0 and area.Y > 0 then area else viewport
 	local margin = 2 * Settings.WindowMargin
-	-- Окна тоже на 25 % меньше (решение 126), но не меньше 0.3
-	return math.clamp(math.min((size.X - margin) / width, (size.Y - margin) / height, 1 / Settings.UiShrink) * Settings.UiShrink, 0.3, 1)
+	-- Use the safe area for text-heavy windows, independent of the action button scale.
+	return math.clamp(math.min((size.X - margin) / width, (size.Y - margin) / height), 0.2, 1)
 end
 
 -- Крестик и другие кнопки окна: какой размер дать до масштаба окна, чтобы после него было не меньше пальца.
@@ -305,19 +305,20 @@ function Mobile.roundButton(props: RoundProps): RoundButton
 		parent = frame
 	end
 	local color = props.color or Colors.Gold
+	local smart = props.name == "SmartButton"
 	local button = Theme.new("TextButton", {
 		Name = props.name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(64, 64),
-		BackgroundColor3 = Colors.Navy,
-		BackgroundTransparency = 0.3,
+		BackgroundColor3 = if smart then Colors.Gold else Colors.Navy,
+		BackgroundTransparency = 0.08,
 		AutoButtonColor = false,
 		Active = true,
 		Text = "",
 		ZIndex = 2,
 		Parent = parent,
 	}, { Theme.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-	local stroke = Theme.stroke(color, 2)
+	local stroke = Theme.stroke(if smart then Colors.Dark else color, 3)
 	stroke.Parent = button
 	local scale = Theme.new("UIScale", { Parent = button })
 
@@ -391,8 +392,8 @@ function Mobile.roundButton(props: RoundProps): RoundButton
 	local active = true
 	local function setActive(on: boolean)
 		active = on
-		button.BackgroundTransparency = if on then 0.3 else 0.7
-		stroke.Color = if on then color else Colors.Gray
+		button.BackgroundTransparency = if on then 0.08 else 0.68
+		stroke.Color = if not on then Colors.Gray elseif smart then Colors.Dark else color
 		stroke.Transparency = if on then 0 else 0.4
 		iconHolder.Visible = on and currentIcon ~= nil
 	end
@@ -488,7 +489,7 @@ function Mobile.roundButton(props: RoundProps): RoundButton
 		setColor = function(newColor: Color3)
 			color = newColor
 			if active then
-				stroke.Color = newColor
+				stroke.Color = if smart then Colors.Dark else newColor
 			end
 		end,
 		destroy = function()

@@ -15,6 +15,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local PixelIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("PixelIcon"))
 local Mobile = require(script.Parent:WaitForChild("UI"):WaitForChild("Mobile"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local CameraShake = require(script.Parent:WaitForChild("CameraShake"))
@@ -45,19 +46,26 @@ local healthPanel = Theme.new("Frame", {
 	Position = if touchOnly then UDim2.new(0, 16, 0, 236) else UDim2.new(0, 16, 1, -16),
 	Size = UDim2.new(0, 250, 0, 66),
 	BackgroundColor3 = Colors.Navy,
-	BackgroundTransparency = 0.2,
+	BackgroundTransparency = 0.04,
 	Visible = false,
 	Parent = gui,
-}, { Theme.corner(12), Theme.stroke(Colors.Gold, 2), Theme.padding(8) })
+}, { Theme.corner(12), Theme.stroke(Colors.Marble, 2), Theme.padding(8) })
 
+local iconSize = if touchOnly then 20 else 28
 local function bar(name: string, y: number, color: Color3): (Frame, Frame, TextLabel)
+	local indent = iconSize + 6
 	local back = Theme.new("Frame", {
 		Name = name,
-		Position = UDim2.new(0, 0, y, 0),
-		Size = UDim2.new(1, 0, 0.46, 0),
+		Position = UDim2.new(0, indent, y, 0),
+		Size = UDim2.new(1, -indent, 0.46, 0),
 		BackgroundColor3 = Colors.Dark,
 		Parent = healthPanel,
 	}, { Theme.corner(8) })
+	local icon = PixelIcon.new(if name == "Armor" then "Shield" else "Heart", false, 3)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, -indent, 0.5, 0)
+	icon.Size = UDim2.fromOffset(iconSize, iconSize)
+	icon.Parent = back
 	local fill = Theme.new("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(1, 1),
@@ -87,7 +95,7 @@ if touchOnly then
 end
 
 local armorBack, armorFill, armorLabel = bar("Armor", 0, Color3.fromHex("4A90E2"))
-local _healthBack, healthFill, healthLabel = bar("HealthBar", 0.54, Colors.Green)
+local healthBack, healthFill, healthLabel = bar("HealthBar", 0.54, Colors.Green)
 Theme.pixelize(armorLabel, healthLabel) -- пиксельный шрифт, как весь интерфейс (этап 5, блок D)
 
 local function healthColor(fraction: number): Color3
@@ -109,6 +117,8 @@ local function refreshHealth()
 	-- телефон: короче — полоска узкая (между джойстиком и умной кнопкой)
 	healthLabel.Text = (if touchOnly then "HP %d/%d" else "HEALTH %d / %d"):format(math.ceil(health), maxHealth)
 	armorBack.Visible = armor > 0
+	healthBack.Position = UDim2.new(0, iconSize + 6, if armor > 0 then 0.54 else 0.15, 0)
+	healthBack.Size = UDim2.new(1, -iconSize - 6, if armor > 0 then 0.46 else 0.7, 0)
 	armorFill.Size = UDim2.fromScale(math.clamp(armor / Config.Weapons.Vest.Armor, 0, 1), 1)
 	armorLabel.Text = ("ARMOR %d"):format(math.ceil(armor))
 end

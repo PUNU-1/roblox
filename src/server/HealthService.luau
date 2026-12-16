@@ -40,7 +40,8 @@ local function reviveDurationFor(reviver: Player): number
 	if GameState.roleOf(reviver) == GameState.Role.Medic then
 		return Settings.ReviveSeconds / Config.Classes.Medic.ReviveSpeedMultiplier
 	end
-	return Settings.ReviveSeconds
+	if GameState.roleOf(reviver) == "Assault" then return Settings.ReviveSeconds * 0.75 end
+ return Settings.ReviveSeconds
 end
 
 local hurtRemote = Remotes.get(Remotes.Names.Hurt)

@@ -3,8 +3,6 @@
 --  • LevelUp — крупно по центру «LEVEL UP!», «LV 12», новое звание и «+3» с алмазом, пиксельное конфетти, звук;
 --  • Quest — полоска «QUEST DONE! +2» с алмазом и текстом задания;
 --  • Badge — полоска «ACHIEVEMENT!» с медалью;
---  • Newbie — полоска «WELCOME, GUARD! +5» и «1 FREE RUN WITH ANY CLASS»;
---  • TrialOver — полоска «LIKED TECHNICIAN?» и «GET IT FOREVER IN THE LOBBY CLASS SHOP - 30»;
 --  • Card — полоска «NEW IN COLLECTION!» и имя карточки (этап 6, блок H2);
 --  • Collection — полоска «COLLECTION COMPLETE! +10» (этап 6, блок H2).
 -- Полоски идут по очереди, по 3.5 сек.
@@ -338,18 +336,6 @@ function ProgressFx.start()
 			pushStrip({ icon = "Quests", title = ("WEEKLY QUEST DONE! +%d"):format(reward), titleColor = Colors.Gold, text = a, diamonds = reward })
 		elseif kind == "Badge" and typeof(a) == "string" then
 			pushStrip({ icon = "Medal", title = "ACHIEVEMENT!", titleColor = Colors.Gold, text = a })
-		elseif kind == "Newbie" then
-			local diamonds = if typeof(a) == "number" then a else 0
-			local tries = if typeof(b) == "number" then b else 0
-			pushStrip({
-				icon = "Gift",
-				title = ("WELCOME, GUARD! +%d"):format(diamonds),
-				titleColor = Colors.Gold,
-				text = if tries > 0
-					then ("%d FREE RUN WITH ANY CLASS - OPEN CLASSES"):format(tries)
-					else "EARN DIAMONDS BY SURVIVING NIGHTS",
-				diamonds = diamonds,
-			})
 		elseif kind == "Card" and typeof(a) == "string" then
 			pushStrip({
 				icon = if b == "Exhibit" then "Painting" else "Thief",
@@ -366,15 +352,6 @@ function ProgressFx.start()
 				titleColor = Colors.Gold,
 				text = if a == "thieves" then "YOU CAUGHT EVERY KIND OF THIEF" else "EVERY EXHIBIT IS IN YOUR COLLECTION",
 				diamonds = diamonds,
-			})
-		elseif kind == "TrialOver" and typeof(a) == "string" then
-			local price = if typeof(b) == "number" then b else 0
-			pushStrip({
-				icon = "Classes",
-				title = ("LIKED %s?"):format(string.upper(a)),
-				titleColor = Colors.Gold,
-				text = ("GET IT FOREVER IN THE LOBBY CLASS SHOP - %d"):format(price),
-				diamonds = nil,
 			})
 		elseif kind == "InviteReward" then
 			local diamonds = if typeof(a) == "number" then a else 0

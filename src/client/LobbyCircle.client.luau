@@ -46,8 +46,8 @@ local panel = Theme.new("Frame", {
 	BackgroundColor3 = Colors.Navy,
 	BackgroundTransparency = 0.2,
 	Parent = billboard,
-}, { Theme.corner(16), Theme.stroke(Colors.Gold, 3) })
-Theme.padding(8).Parent = panel
+})
+Theme.passPanel(panel, Colors.Gold, 10)
 
 local titleLabel = Theme.label({
 	Text = "START SHIFT",

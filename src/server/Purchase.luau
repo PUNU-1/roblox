@@ -20,6 +20,10 @@ local Audio = require(Server:WaitForChild("Audio"))
 local BuyPrompt = GameState.BuyPrompt
 
 local Purchase = {}
+local limits: { [Player]: number? } = {}
+function Purchase.limit(player: Player, amount: number?)
+ limits[player] = amount
+end
 
 -- Кто вкладывал в каждую покупку вскладчину (этап 6, блок H1): опыт и задания «помоги купить» — всем вкладчикам.
 -- Ключ — деталь покупки (part), слабые ключи: удалённая деталь не держится в памяти.
@@ -122,7 +126,7 @@ function Purchase.take(player: Player, part: BasePart, paid: number, price: numb
 		return 0
 	end
 	local money = math.floor(tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0)
-	local amount = math.min(money, price - paid)
+	local amount = math.min(money, price - paid, if fromShop then limits[player] or math.huge else math.huge)
 	if amount <= 0 then
 		return 0
 	end

@@ -13,6 +13,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Outfits = require(Shared:WaitForChild("GuardOutfits"))
 local SkinModels = require(Shared:WaitForChild("SkinModels"))
 
 local UI = script.Parent:WaitForChild("UI")
@@ -166,7 +167,7 @@ local viewport = Theme.new("ViewportFrame", {
 	Name = "CharacterViewport",
 	Position = UDim2.fromOffset(8, 48),
 	Size = UDim2.fromOffset(PREVIEW_W - 16, 266),
-	BackgroundColor3 = Color3.fromHex("101524"),
+	BackgroundColor3 = Colors.Dark,
 	BackgroundTransparency = 0.15,
 	Ambient = Color3.fromRGB(160, 165, 180),
 	LightColor = Color3.fromRGB(255, 246, 230),
@@ -360,7 +361,7 @@ local function clearPreviewModel()
 	end
 end
 
-local function clonePlayerForPreview(): Model?
+local function clonePlayerForPreview(destination: WorldModel?): Model?
 	local source = localPlayer.Character
 	if not source then
 		return nil
@@ -414,7 +415,7 @@ local function clonePlayerForPreview(): Model?
 		cloned:PivotTo(CFrame.identity)
 		root.Anchored = true
 	end
-	cloned.Parent = previewWorld
+	cloned.Parent = destination or previewWorld
 	return cloned
 end
 
@@ -440,7 +441,8 @@ local function makePreviewPart(spec: SkinModels.PartSpec): Part
 end
 
 local function applyPreviewSkins(model: Model, uniformId: string, flashlightId: string, badgeId: string, cuffsId: string)
-	local palette = SkinModels.uniformPalette(uniformId)
+	local role = GameState.roleOf(localPlayer)
+	local palette = if uniformId == "" or uniformId == "Navy" then Outfits.palette(role) else SkinModels.uniformPalette(uniformId)
 	local bodyColors = model:FindFirstChildOfClass("BodyColors")
 	if bodyColors then
 		bodyColors.TorsoColor3 = palette.torso
@@ -450,35 +452,10 @@ local function applyPreviewSkins(model: Model, uniformId: string, flashlightId: 
 		bodyColors.RightLegColor3 = palette.legs
 	end
 
-	-- Перекрасить рубашку и нашивки (если они надеты Uniform.luau)
-	local shirtModel = model:FindFirstChild("guard_shirt_01")
-	if shirtModel then
-		local darkParts = { CollarL = true, CollarR = true, CollarBack = true, Placket = true, PocketL = true, PocketR = true, EpauletL = true, EpauletR = true }
-		local trimParts = { PlacketBtn1 = true, PlacketBtn2 = true, ButtonL = true, ButtonR = true, NameTag = true, EpButtonL = true, EpButtonR = true }
-		for _, part in shirtModel:GetDescendants() do
-			if part:IsA("BasePart") then
-				if darkParts[part.Name] then
-					part.Color = palette.torsoDark
-				elseif trimParts[part.Name] then
-					part.Color = palette.trim
-				elseif part.Name == "FlapL" or part.Name == "FlapR" then
-					part.Color = palette.torso
-				end
-			end
-		end
-	end
-	for _, child in model:GetChildren() do
-		if child.Name == "guard_patch_01" then
-			for _, part in child:GetDescendants() do
-				if part:IsA("BasePart") then
-					if part.Name == "Inner" then
-						part.Color = palette.torsoDark
-					elseif part.Name == "Patch" or part.Name == "Chevron" then
-						part.Color = palette.trim
-					end
-				end
-			end
-		end
+	local shirt = model:FindFirstChild("guard_shirt_01")
+	if shirt and shirt:GetAttribute("OutfitId") then
+		shirt:Destroy()
+		Outfits.build(role, model, palette)
 	end
 
 	-- Обновить цвет наручников на поясе
@@ -514,7 +491,7 @@ local function applyPreviewSkins(model: Model, uniformId: string, flashlightId: 
 			local weld = Instance.new("Weld")
 			weld.Part0 = upperTorso
 			weld.Part1 = part
-			weld.C0 = baseOffset * spec.offset
+			weld.C0 = baseOffset * Outfits.badgeOffset * spec.offset
 			weld.Parent = part
 			part.CFrame = upperTorso.CFrame * weld.C0
 			part.Parent = badgeGroup
@@ -667,16 +644,16 @@ local function updateActionAndPreviewHeader()
 			actionButton.setEnabled(true)
 		else
 			actionButton.setText("EQUIPPED")
-			actionButton.setColor(Colors.Gray, Colors.Marble)
+			actionButton.setColor(Colors.Gray)
 			actionButton.setEnabled(false)
 		end
 	elseif owned then
 		actionButton.setText("EQUIP")
-		actionButton.setColor(Colors.Green, Colors.White)
+		actionButton.setColor(Colors.Green)
 		actionButton.setEnabled(true)
 	elseif status ~= ProfileStatus.Ready and status ~= ProfileStatus.Offline then
 		actionButton.setText("LOADING...")
-		actionButton.setColor(Colors.Gray, Colors.Marble)
+		actionButton.setColor(Colors.Gray)
 		actionButton.setEnabled(false)
 	elseif diamonds >= price then
 		actionButton.setText(("BUY %d 💎"):format(price))
@@ -718,7 +695,7 @@ local function makeSwatch(parent: Frame, cat: string, skinId: string, info: { [s
 			Parent = swatch,
 		}, { Theme.corner(4) :: Instance })
 	elseif cat == "Flashlight" then
-		swatch.BackgroundColor3 = Color3.fromHex("141926")
+		swatch.BackgroundColor3 = Colors.Navy
 		Theme.new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -728,7 +705,7 @@ local function makeSwatch(parent: Frame, cat: string, skinId: string, info: { [s
 			Parent = swatch,
 		}, { Theme.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 	elseif cat == "Badge" then
-		swatch.BackgroundColor3 = Color3.fromHex("1A243B")
+		swatch.BackgroundColor3 = Colors.Navy
 		local iconName = if skinId == "Crown" then "Medal" elseif skinId == "Shield" then "Classes" else "Exhibit"
 		local icon = PixelIcon.new(iconName, true, 5)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -736,7 +713,7 @@ local function makeSwatch(parent: Frame, cat: string, skinId: string, info: { [s
 		icon.Size = PixelIcon.size(iconName, 2)
 		icon.Parent = swatch
 	elseif cat == "Handcuffs" then
-		swatch.BackgroundColor3 = Color3.fromHex("181C26")
+		swatch.BackgroundColor3 = Colors.Navy
 		Theme.new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.35, 0.45),
@@ -762,7 +739,7 @@ refresh = function()
 
 	for cat, btn in tabButtons do
 		if cat == activeCategory then
-			btn.setColor(Colors.Gold, Colors.Dark)
+			btn.setColor(Colors.Turquoise, Colors.Dark)
 		else
 			btn.setColor(Colors.NavyLight, Colors.Marble)
 		end
@@ -797,12 +774,12 @@ refresh = function()
 			Name = "Card_" .. skinId,
 			Position = UDim2.fromOffset(col * (cardW + gap), 4 + row * (cardH + gap)),
 			Size = UDim2.fromOffset(cardW, cardH),
-			BackgroundColor3 = if isSelected then Color3.fromHex("26365A") else Colors.Navy,
+			BackgroundColor3 = if isSelected then Color3.fromHex("ADFFEC") else Colors.Marble,
 			ZIndex = 3,
 			Parent = cardsScroll,
 		}, {
 			Theme.corner(10) :: Instance,
-			Theme.stroke(if isSelected then Colors.Gold elseif isEquipped then Colors.Green else Colors.Gray, if isSelected then 3 else 2) :: Instance,
+			Theme.stroke(if isSelected then Colors.Turquoise elseif isEquipped then Colors.Green else Colors.Gray, if isSelected then 3 else 2) :: Instance,
 		})
 		table.insert(cardFrames, card)
 
@@ -813,11 +790,11 @@ refresh = function()
 			Position = UDim2.fromOffset(74, 14),
 			Size = UDim2.new(1, -84, 0, 22),
 			Text = string.upper(tostring(info.Title)),
-			TextColor3 = Colors.White,
+			TextScaled = true, TextColor3 = Colors.Dark,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 4,
 			Parent = card,
-		}, 12, 2)
+		}, 14, 0)
 
 		local statusText: string
 		local statusColor: Color3
@@ -841,7 +818,7 @@ refresh = function()
 			Size = UDim2.new(1, -84, 0, 22),
 			Font = Theme.BodyFont,
 			Text = statusText,
-			TextColor3 = statusColor,
+			TextColor3 = statusColor:Lerp(Colors.Dark, 0.75),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			MaxTextSize = 16,
 			ZIndex = 4,
@@ -1004,4 +981,5 @@ SkinsWindow.close = window.close
 SkinsWindow.toggle = window.toggle
 SkinsWindow.isOpen = window.isOpen
 
+SkinsWindow.clonePlayerForPreview = clonePlayerForPreview
 return SkinsWindow

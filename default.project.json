@@ -35,6 +35,8 @@
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": {
+        "LoadCharacterAppearance": true,
+        "GameSettingsAvatar": "R15",
         "CameraMode": "LockFirstPerson"
       },
       "StarterPlayerScripts": {

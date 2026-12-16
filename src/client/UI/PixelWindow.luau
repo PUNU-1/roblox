@@ -1,11 +1,4 @@
--- Окно в пиксельном стиле (этап 5, блок A, решение 75): тёмная панель с толстой пиксельной каймой (углы
--- ступеньками из квадратиков, без UICorner), заголовок пиксельным шрифтом, крестик — пиксельная иконка.
--- Общий модуль: хаб (CLASS SHOP, Classes, Gifts, How to play, Coming soon), позже — музей (блок D).
---
--- Открыто только одно окно за раз: открыл новое — прежнее закрылось. Меню Roblox (Esc) закрывает все окна.
--- На маленьком экране окно уменьшается целиком (UIScale). На телефоне (этап 8, блок Q) — по безопасной зоне экрана
--- (UI/Mobile.fitScale), затемнение закрывает и вырез, у крестика зона нажатия не меньше пальца (Config.Mobile.MinTouch).
-
+-- Shared ticket windows. The original content rectangle stays stable across layouts.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -52,9 +45,16 @@ local windows: { Window } = {}
 
 -- Цвета каймы снаружи внутрь: чёрный контур, золото, тёмное золото, заливка
 local function frameLayers(): { Color3 }
-	return { PixelIcon.Outline, Colors.Gold, Color3.fromHex("8C6A1E"), Colors.Navy }
+	return { Colors.Dark, Colors.Marble, Colors.Dark, Colors.Navy }
 end
 
+-- Hub tickets share the same hit boxes, inset and mobile scale.
+local icons: {[string]:string} = {
+	ClassShop="Shop", ClassesWindow="Classes", OutfitGallery="Skins", FittingRoom="Skins",
+	SkinsWindow="Skins", Gifts="Gift", Quests="Quests", Codes="Codes", Collection="Collection",
+	Directory="Van",Van="Van",HowToPlay="HowToPlay",Settings="Settings",More="Settings",
+	Level="Diamond",StoreWindow="Store",Records="Medal",Stats="Medal",
+}
 function PixelWindow.new(props: Props): Window
 	local cell = Config.PixelUI.WindowCell
 	local gui = Theme.screenGui(props.name, props.displayOrder or 5)
@@ -91,39 +91,42 @@ function PixelWindow.new(props: Props): Window
 	})
 	local scale = Theme.new("UIScale", { Parent = panel })
 
-	local title = Theme.pixelLabel({
-		Name = "Title",
-		Position = UDim2.fromOffset(inset + 10, inset + 8),
-		Size = UDim2.new(1, -2 * inset - 80, 0, TITLE_H - 12),
-		Text = props.title,
-		TextColor3 = Colors.Gold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 3,
-		Parent = panel,
-	}, 24, 3)
-
-	-- Фон окна картинкой (этап 10): Config.PixelUI.Real.Backgrounds по имени окна, иначе общий Window; пусто — без фона
-	local real = Config.PixelUI.Real
-	local backgroundId = real.Backgrounds[props.name]
-	if typeof(backgroundId) ~= "string" or backgroundId == "" then
-		backgroundId = real.Backgrounds.Window
+	local header = Theme.new("Frame", {
+		Name = "TicketHeader", Position = UDim2.fromOffset(inset, inset),
+		Size = UDim2.new(1, -2 * inset, 0, TITLE_H - 3), BackgroundColor3 = Colors.Dark,
+		BorderSizePixel = 0, ZIndex = 2, Parent = panel,
+	}, { Theme.corner(7) })
+	local symbol=icons[props.name] or "Shield"
+	local accent=if symbol=="Van" or symbol=="Quests" or symbol=="HowToPlay" then Colors.Turquoise
+		elseif symbol=="Skins" or symbol=="Classes" or symbol=="Diamond" then Colors.Diamond else Colors.Gold
+	if symbol then
+		header.BackgroundColor3=Colors.White
+		Theme.new("UIGradient",{Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Colors.NavyLight),ColorSequenceKeypoint.new(.45,Colors.Dark),
+			ColorSequenceKeypoint.new(1,Colors.Navy)}),Parent=header})
+		Theme.new("Frame",{Size=UDim2.fromOffset(42,34),Position=UDim2.fromOffset(9,2),
+			BackgroundColor3=Colors.Dark,BorderSizePixel=0,ZIndex=2,Parent=header},{Theme.corner(7),Theme.stroke(accent,1)})
 	end
-	if Theme.Realistic and typeof(backgroundId) == "string" and backgroundId ~= "" then
-		local background = Theme.new("ImageLabel", {
-			Name = "Background",
-			Position = UDim2.fromOffset(inset, inset),
-			Size = UDim2.new(1, -2 * inset, 1, -2 * inset),
-			BackgroundTransparency = 1,
-			Image = backgroundId,
-			ImageTransparency = real.BackgroundTransparency,
-			ScaleType = Enum.ScaleType.Crop,
-			ResampleMode = if real.Pixelated then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default,
-			ZIndex = 1,
-			Parent = panel,
-		})
-		Theme.new("UICorner", { CornerRadius = UDim.new(0, 2 * cell), Parent = background })
+	local badge = PixelIcon.new(symbol or "Shield", false, 3)
+	badge.Size = UDim2.fromOffset(46, 44)
+	badge.Position = UDim2.fromOffset(7, -3)
+	if symbol then
+		badge.Size=UDim2.fromOffset(30,30)
+		badge.Position=UDim2.fromOffset(15,4)
+		badge.ZIndex=4
 	end
-
+	badge.Parent = header
+	local title = Theme.label({
+		Name = "Title", Position = UDim2.fromOffset(57, 0),
+		Size = UDim2.new(1, -114, 1, -2), Text = props.title, MaxTextSize = 28,
+		TextColor3 = Colors.Marble, ZIndex = 3, Parent = header,
+	})
+	Theme.new("Frame", {
+		Name = "GoldRule", Position = UDim2.new(0, 9, 1, -2),
+		Size = UDim2.new(1, -18, 0, 2), BackgroundColor3 = accent,
+		BorderSizePixel = 0, ZIndex = 3, Parent = header,
+	})
+	Theme.notches(panel, 2)
 	local content = Theme.new("Frame", {
 		Name = "Content",
 		Position = UDim2.fromOffset(inset, inset + TITLE_H),
@@ -184,18 +187,18 @@ function PixelWindow.new(props: Props): Window
 	local closeButton = PixelButton.new({
 		icon = "Close",
 		name = "Close",
-		cell = 3,
+		cell = 2,
 		zIndex = 4,
 		parent = panel,
 		onActivated = close,
 	})
-	closeButton.root.Position = UDim2.new(1, -inset - 54, 0, inset + 2)
+	closeButton.root.Position = UDim2.new(1, -inset - 45, 0, inset + 3)
 	if Mobile.enabled then
 		-- Невидимая зона нажатия вокруг крестика: после уменьшения окна крестик меньше пальца, а зона — нет
 		local hit = Theme.new("TextButton", {
 			Name = "CloseHit",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -inset - 27, 0, inset + 2 + 24),
+			Position = UDim2.new(1, -inset - 27, 0, inset + 20),
 			Size = UDim2.fromOffset(54, 54),
 			BackgroundTransparency = 1,
 			Text = "",
@@ -208,8 +211,8 @@ function PixelWindow.new(props: Props): Window
 		end)
 		closeHit = hit
 		rescale()
-		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
 	window = {
 		gui = gui,
@@ -258,7 +261,7 @@ end
 function PixelWindow.box(parent: Instance, fill: Color3?, border: Color3?): number
 	local frames = Config.PixelUI.Real.Frames
 	local _, inset = PixelIcon.box(parent, 3, {
-		layers = { PixelIcon.Outline, border or Colors.Gold, fill or Colors.Navy },
+		layers = { PixelIcon.Outline, border or Colors.Marble, fill or Colors.Navy },
 		shadow = true,
 		-- этап 11, U7: картинка рамки окна (только золотая рамка по умолчанию — у цветных своя рамка кодом)
 		image = if border == nil and fill == nil then frames.Window else nil,

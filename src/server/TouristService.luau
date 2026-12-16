@@ -95,6 +95,7 @@ local updateConnection: RBXScriptConnection? = nil
 local spawnThread: thread? = nil
 local random = Random.new()
 local touristsToday = 0
+local bookings, ticketPriceToday = 0, 0
 local closing = false -- музей закрывается: новые не приходят, все идут к выходу
 
 local function now(): number
@@ -643,7 +644,7 @@ local function spawnTourist(): boolean
 	if #entrances == 0 then
 		return false
 	end
-	local isChild = (touristsToday + 1) % TouristConfig.ChildEvery == 0
+	local isChild = touristsToday % TouristConfig.ChildEvery == 0
 	local model = createTourist(isChild)
 	if not model then
 		return false
@@ -701,10 +702,7 @@ local function spawnTourist(): boolean
 	tourists[model] = tourist
 	startVisit(tourist)
 
-	touristsToday += 1
-	GameState.set(GameState.Attr.TouristsToday, touristsToday)
 	local ticketPrice = Difficulty.scaleReward(Config.Money.TicketPrice, GameState.get(GameState.Attr.Difficulty))
-	ScoreService.addIncome(ticketPrice)
 	showTicket(tourist, ticketPrice)
 	Audio.purchase(root, Config.Sounds.TicketVolume)
 	return true
@@ -732,30 +730,35 @@ end
 
 -- appeal — сумма привлекательности купленных экспонатов (Мона Лиза входит в базу).
 -- daySeconds — длина этого дня (растёт с каждым днём, решение 66).
-function TouristService.beginDay(appeal: number, daySeconds: number)
+function TouristService.beginDay(appeal: number, daySeconds: number, bonus: number?)
 	TouristService.endDay()
 	closing = false
 	touristsToday = 0
 	GameState.set(GameState.Attr.TouristsToday, 0)
-	local total = touristsForDay(appeal)
+	local total = touristsForDay(appeal) + (bonus or 0)
+ bookings = total
+ ticketPriceToday = Difficulty.scaleReward(Config.Money.TicketPrice, GameState.get(GameState.Attr.Difficulty))
 	-- Туристы приходят в первую часть дня, пока музей открыт (за 10 сек до ночи он закрывается)
 	local openSeconds = math.max(1, daySeconds - TouristConfig.LeaveBeforeNightSeconds)
 	local window = openSeconds * TouristConfig.SpawnWindow
 	local interval = window / math.max(1, total)
 
 	spawnThread = task.spawn(function()
-		local spawned = 0
-		while spawned < total do
-			if aliveCount() < TouristConfig.MaxAlive then
-				if spawnTourist() then
-					spawned += 1
-				end
-			end
-			task.wait(interval)
-		end
-	end)
+		local start = workspace:GetServerTimeNow()
+  local ticket = ticketPriceToday
+  while touristsToday < total and not closing do
+   local due = math.min(total, 1 + math.floor((workspace:GetServerTimeNow() - start) / interval))
+   if due > touristsToday then
+    ScoreService.addIncome(ticket * (due - touristsToday))
+    touristsToday = due
+    GameState.set(GameState.Attr.TouristsToday, due)
+    if aliveCount() < TouristConfig.MaxAlive then spawnTourist() end
+   end
+   task.wait(math.max(0.03, start + touristsToday * interval - workspace:GetServerTimeNow()))
+  end
+ end)
 
-	local accumulator = 0
+ local accumulator = 0
 	updateConnection = RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
 		if accumulator < TouristConfig.UpdateSeconds then
@@ -770,6 +773,11 @@ end
 
 -- Музей закрывается (за несколько секунд до ночи): новые туристы не приходят, все идут к выходу.
 function TouristService.closeMuseum()
+ if bookings > touristsToday then
+  ScoreService.addIncome((bookings - touristsToday) * ticketPriceToday)
+  touristsToday = bookings
+  GameState.set(GameState.Attr.TouristsToday, bookings)
+ end
 	closing = true
 	if spawnThread then
 		pcall(task.cancel, spawnThread)

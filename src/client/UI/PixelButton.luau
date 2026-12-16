@@ -1,7 +1,7 @@
 -- Пиксельные кнопки (этап 5, блок A, решение 75). Общий модуль: хаб сейчас, кнопки музея — в блоке D.
 --
 -- PixelButton.new — кнопка-иконка: пиксельная иконка (PixelIcon) и под ней подпись пиксельным шрифтом.
---   Никакой рамки, фона и скругления: только иконка с тенью и белый текст с чёрной обводкой у самого текста.
+--   Подписанные кнопки — билеты с тёмным корешком.
 --   Мышь над кнопкой — иконка подрастает и покачивается, нажали — сжимается, короткий клик.
 --   Красная точка-уведомление в углу иконки (setDot) — например, «подарок можно забрать».
 -- PixelButton.text — кнопка с текстом в пиксельной рамке (BUY, CLAIM, START, YES / NO): ступенчатые углы из
@@ -118,17 +118,26 @@ function PixelButton.new(props: IconProps): IconButton
 
 	local label: TextLabel? = nil
 	if props.label then
+		Theme.ticket(root, Theme.Colors.Marble, 0)
 		label = Theme.pixelLabel({
 			Name = "Label",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Text = props.label,
+			BackgroundColor3 = Theme.Colors.Navy,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			TextScaled = true,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			TextYAlignment = Enum.TextYAlignment.Top,
+			TextYAlignment = Enum.TextYAlignment.Center,
 			ZIndex = z + 2,
 			Parent = root,
 		})
 	end
 
+	if label then
+		Theme.corner(5).Parent = label
+		Theme.new("UITextSizeConstraint", { MinTextSize = 7, MaxTextSize = 16, Parent = label })
+	end
 	local keyLabel: TextLabel? = nil
 	if props.key and not touchOnly then
 		keyLabel = Theme.pixelLabel({
@@ -181,15 +190,16 @@ function PixelButton.new(props: IconProps): IconButton
 		currentCell = math.max(1, math.floor(newCell))
 		local px = iconPixels()
 		root.Size = UDim2.fromOffset(width(), height())
-		holder.Size = UDim2.fromOffset(px, px)
-		holder.Position = UDim2.new(0.5, 0, 0, px / 2)
+		local artSize = if label then math.max(1, math.min(px - 7, width() - 18)) else px
+		holder.Size = UDim2.fromOffset(artSize, artSize)
+		holder.Position = UDim2.new(0.5, 0, 0, px / 2 + (if label then 2 else 0))
 		local dotCell = math.max(2, currentCell - 2)
 		dot.Size = UDim2.fromOffset(8 * dotCell, 8 * dotCell)
 		if label then
 			local size = labelSize(currentCell)
 			label.TextSize = size
-			label.Position = UDim2.new(0.5, 0, 0, px + currentCell * 2)
-			label.Size = UDim2.new(1, 0, 0, size + 4)
+			label.Position = UDim2.new(0.5, 0, 0, px + 1)
+			label.Size = UDim2.new(1, -8, 0, height() - px - 5)
 			local stroke = label:FindFirstChildOfClass("UIStroke")
 			if stroke then
 				stroke.Thickness = math.max(1, math.floor(size / 8))
@@ -398,18 +408,18 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		sliceScale = math.clamp(height * buttons.SliceScale / 48, 0.05, 0.25),
 		button = true,
 	})
-	local textSize = props.textSize or 16
+	local textSize = math.max(14, (props.textSize or 16) + 2)
 	local label = Theme.pixelLabel({
 		Name = "Label",
 		Position = UDim2.fromOffset(inset, inset),
 		Size = UDim2.new(1, -2 * inset, 1, -2 * inset - cell),
 		Text = props.text,
-		TextColor3 = props.textColor or Theme.Colors.White,
+		TextColor3 = props.textColor or Theme.ink(fill),
 		TextScaled = Theme.Realistic,
 		TextWrapped = true,
 		ZIndex = z + 1,
 		Parent = root,
-	}, textSize)
+	}, textSize, 0)
 	if Theme.Realistic then
 		Theme.new("UITextSizeConstraint", { MaxTextSize = textSize, MinTextSize = 8, Parent = label })
 	end
@@ -462,9 +472,7 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		setColor = function(color: Color3, textColor: Color3?)
 			current = color
 			paint(if hovered and enabled then color:Lerp(Color3.new(1, 1, 1), 0.15) else color)
-			if textColor then
-				label.TextColor3 = textColor
-			end
+			label.TextColor3 = textColor or props.textColor or Theme.ink(color)
 		end,
 		setEnabled = function(on: boolean)
 			enabled = on

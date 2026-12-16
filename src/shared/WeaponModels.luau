@@ -486,25 +486,25 @@ local INFO: { [string]: Info } = {
 		specs = TASER,
 		muzzle = at(0, 0.3, -0.9),
 		support = at(-0.12, -0.12, 0.08),
-		labels = { { part = "SerialPlate", face = Enum.NormalId.Left, text = "X26", color = C.Yellow, pixelsPerStud = 240 } },
+		labels = { { part = "SerialPlate", face = Enum.NormalId.Left, text = "AQUA", color = C.Yellow, pixelsPerStud = 240 } },
 	},
 	Pistol = {
 		specs = PISTOL,
 		muzzle = at(0, 0.37, -0.9),
 		support = at(-0.12, -0.12, 0.08),
-		labels = { { part = "SerialPlate", face = Enum.NormalId.Left, text = "9MM", color = C.Gold, pixelsPerStud = 240 } },
+		labels = { { part = "SerialPlate", face = Enum.NormalId.Left, text = "IRIS", color = C.Gold, pixelsPerStud = 240 } },
 	},
 	Shotgun = {
 		specs = SHOTGUN,
 		muzzle = at(0, 0.43, -3.02),
 		support = at(0, 0.08, -1.42),
-		labels = { { part = "CaliberPlate", face = Enum.NormalId.Left, text = "12 GA", color = C.Gold, pixelsPerStud = 240 } },
+		labels = { { part = "CaliberPlate", face = Enum.NormalId.Left, text = "RUBY", color = C.Gold, pixelsPerStud = 240 } },
 	},
 	Rifle = {
 		specs = RIFLE,
 		muzzle = at(0, 0.36, -2.78),
 		support = at(0, 0.14, -1.45),
-		labels = { { part = "CaliberPlate", face = Enum.NormalId.Left, text = "5.56", color = C.Gold, pixelsPerStud = 240 } },
+		labels = { { part = "CaliberPlate", face = Enum.NormalId.Left, text = "JADE", color = C.Gold, pixelsPerStud = 240 } },
 	},
 	Medkit = {
 		specs = MEDKIT,
@@ -522,6 +522,47 @@ local INFO: { [string]: Info } = {
 }
 
 ---------------------------------------------------------------- сборка
+
+-- Cosmetic museum collection. The same decorative geometry is used in world and UI.
+local finishes: {{list:{Spec},base:string,enamel:string,accent:string}} = {
+	{list=TASER,base="142E48",enamel="12B4AD",accent="AAFFF3"},
+	{list=PISTOL,base="252B48",enamel="784788",accent="F4C66E"},
+	{list=SHOTGUN,base="292842",enamel="9B343E",accent="FFCB68"},
+	{list=RIFLE,base="17293F",enamel="166862",accent="F6D386"},
+	{list=MEDKIT,base="183D4D",enamel="0F827C",accent="FFF1C2"},
+	{list=BATON,base="221935",enamel="534983",accent="C7ABFF"},
+	{list=SMOKE,base="20374A",enamel="45747D",accent="7FFFE0"},
+}
+for i,entry in finishes do
+	local list=entry.list
+	local navy,glaze,inlay=hex(entry.base),hex(entry.enamel),hex(entry.accent)
+	for _,piece in list do
+		local tint=piece.color
+		if tint==C.Polymer or tint==C.PolymerDark or tint==C.NavyDark or tint==C.Black then
+			piece.color=navy
+		elseif tint==C.Steel or tint==C.Wood or tint==C.WoodDark or tint==C.Olive or tint==C.Yellow then
+			piece.color=glaze
+		elseif tint==C.SteelLight or tint==C.Brass or tint==C.Gold then
+			piece.color=inlay
+		end
+	end
+	if i<=4 then
+		local length=if i<=2 then .64 else 1.14
+		for _,s in {-1,1} do
+			local cf=at(.176*s,.322,-length*.38)
+			table.insert(list,box("Enamel",v3(.077,.223,length),cf,glaze))
+			table.insert(list,box("GiltLine",v3(.082,.024,length),cf*at(0,-.094,0),inlay,M.Metal))
+			table.insert(list,box("MuseumCrest",v3(.032,.128,.128),cf*at(s*.048,.012,0)*CFrame.Angles(.785,0,0),inlay,M.Metal))
+			table.insert(list,box("CrestInlay",v3(.026,.066,.066),cf*at(s*.064,.012,0)*CFrame.Angles(.785,0,0),navy))
+		end
+	end
+end
+for _,side in {-1,1} do
+	table.insert(MEDKIT,box("CaseGuard",v3(.11,.78,.51),at(.55*side,-.565,0),hex("197D80")))
+	for _,y in {-.219,-.902} do
+		table.insert(MEDKIT,box("BrassCorner",v3(.154,.124,.529),at(.544*side,y,0),C.Brass,M.Metal))
+	end
+end
 
 local function newPart(spec: Spec, index: number): BasePart
 	local part: BasePart

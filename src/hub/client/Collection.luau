@@ -47,7 +47,7 @@ local content = window.content
 ---------------------------------------------------------------- вкладки
 
 type Card = { key: string, open: Frame, closed: Frame, title: TextLabel, note: TextLabel, question: TextLabel }
-type Tab = { name: string, page: Frame, button: PixelButton.TextButtonObject, hint: TextLabel, cards: { Card } }
+type Tab = { name: string, page: Frame, button: PixelButton.TextButtonObject, hint: TextLabel, fill: Frame, cards: { Card } }
 local tabs: { Tab } = {}
 local current = 1
 
@@ -75,7 +75,7 @@ local function selectTab(index: number)
 	for i, tab in tabs do
 		local on = i == index
 		tab.page.Visible = on
-		tab.button.setColor(if on then Colors.Gold else Colors.NavyLight, if on then Colors.Navy else Colors.White)
+		tab.button.setColor(if on then Colors.Turquoise else Colors.NavyLight, if on then Colors.Navy else Colors.White)
 	end
 	refreshCurrent()
 end
@@ -95,7 +95,7 @@ local function addTab(name: string, columns: number, cardHeight: number, cell: n
 	local button = PixelButton.text({
 		name = name .. "Tab",
 		text = name,
-		textSize = 12,
+		textSize = 16,
 		color = Colors.NavyLight,
 		position = UDim2.fromOffset((index - 1) * 186, 0),
 		size = UDim2.fromOffset(176, TAB_H),
@@ -105,13 +105,17 @@ local function addTab(name: string, columns: number, cardHeight: number, cell: n
 			selectTab(index)
 		end,
 	})
+	local track=Theme.new("Frame",{Position=UDim2.fromOffset(2,16),Size=UDim2.new(1,-4,0,4),
+		BackgroundColor3=Colors.Dark,BorderSizePixel=0,ZIndex=4,Parent=page})
+	local fill=Theme.new("Frame",{Size=UDim2.fromScale(0,1),BackgroundColor3=Colors.Turquoise,
+		BorderSizePixel=0,ZIndex=5,Parent=track})
 	local hint = Theme.pixelLabel({
 		Name = "Hint",
 		Size = UDim2.new(1, 0, 0, 14),
 		TextColor3 = Colors.Marble,
 		ZIndex = 3,
 		Parent = page,
-	}, 8, 1)
+	}, 12, 1)
 	local cards: { Card } = {}
 	for i, item in items do
 		local column = (i - 1) % columns
@@ -124,9 +128,9 @@ local function addTab(name: string, columns: number, cardHeight: number, cell: n
 			ZIndex = 3,
 			Parent = page,
 		})
-		local inset = PixelWindow.box(frame, Colors.NavyLight, Colors.Gray)
+		local inset = PixelWindow.box(frame, Colors.Marble, Colors.NavyLight)
 		local iconSize = PixelIcon.size(item.icon, cell)
-		local open = PixelIcon.new(item.icon, true, 5)
+		local open = PixelIcon.new(if item.key == Config.Collection.MonaLisa then "Painting" else item.icon, true, 5)
 		open.AnchorPoint = Vector2.new(0.5, 0)
 		open.Position = UDim2.new(0.5, 0, 0, inset + 4)
 		open.Size = iconSize
@@ -146,26 +150,27 @@ local function addTab(name: string, columns: number, cardHeight: number, cell: n
 			Parent = frame,
 		}, if cell >= 4 then 32 else 24, 2)
 		local top = inset + 4 + iconSize.Y.Offset + 4
-		local title = Theme.pixelLabel({
+		local title = Theme.label({
+			MaxTextSize = 14,
 			Position = UDim2.fromOffset(inset + 2, top),
 			Size = UDim2.new(1, -2 * inset - 4, 0, 18),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			ZIndex = 5,
 			Parent = frame,
-		}, 8, 1)
+		})
 		local note = Theme.pixelLabel({
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, inset + 2, 1, -inset - 2),
 			Size = UDim2.new(1, -2 * inset - 4, 0, 8),
-			TextColor3 = Colors.Gray,
+			TextColor3 = Colors.NavyLight,
 			Text = item.note,
 			ZIndex = 5,
 			Parent = frame,
-		}, 8, 1)
+		}, 10, 0)
 		table.insert(cards, { key = item.key, open = open, closed = closed, title = title, note = note, question = question })
 	end
-	table.insert(tabs, { name = name, page = page, button = button, hint = hint, cards = cards })
+	table.insert(tabs, { name = name, page = page, button = button, hint = hint, fill = fill, cards = cards })
 end
 
 ---------------------------------------------------------------- карточки
@@ -228,16 +233,19 @@ refreshCurrent = function()
 		card.closed.Visible = not isOpen
 		card.question.Visible = not isOpen
 		card.title.Text = if isOpen then Progress.cardTitle((if isThieves then "Thief:" else "Exhibit:") .. card.key) else "???"
-		card.title.TextColor3 = if isOpen then Colors.Gold else Colors.Gray
+		card.title.TextColor3 = if isOpen then Colors.Dark else Colors.NavyLight
 		if isThieves then
 			card.note.Visible = not isOpen -- «NIGHT 3+» — с какой ночи приходит
 		end
 	end
+	tab.fill.Size=UDim2.fromScale(opened/math.max(1,#tab.cards),1)
 	if not ready then
+		window.setTitle("COLLECTION")
 		tab.hint.Text = if status == ProfileStatus.Error then "COLLECTION IS UNAVAILABLE - TRYING AGAIN" else "LOADING..."
 		return
 	end
 	local total = #tab.cards
+	window.setTitle(("COLLECTION   /   %s   %d%%"):format(tab.name,math.floor(100*opened/math.max(total,1))))
 	local reward = if isThieves then Config.Collection.ThievesDiamonds else Config.Collection.ExhibitsDiamonds
 	local how = if isThieves then "ARREST A THIEF TO ADD IT" else "HELP BUY AN EXHIBIT IN THE MUSEUM TO ADD IT"
 	local paid = if isThieves then data.colPaid.thieves == true else data.colPaid.exhibits == true

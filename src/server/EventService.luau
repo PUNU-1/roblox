@@ -278,6 +278,10 @@ function EventService.beginNight(night: number, nightLength: number)
 	end)
 end
 
+function EventService.pending(): boolean
+ return thread ~= nil and coroutine.status(thread) ~= "dead"
+end
+
 function EventService.endNight()
 	active = false
 	if thread then

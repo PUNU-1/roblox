@@ -52,7 +52,9 @@ export type Results = {
 	diamondsRun: { [string]: number }, -- userId (строкой) -> алмазы за весь забег
 	diamondsSaved: boolean, -- false — Studio без доступа к API: алмазы не сохраняются
 	friendsBonus: { [string]: number }, -- userId (строкой) -> сколько алмазов из них — бонус за друга (этап 6, блок H2)
-	personalBest: { [string]: number }?, -- GAME OVER: userId (строкой) -> личный рекорд до этого забега (этап 6, блок H2)
+	perfect: boolean?,
+ played: { [string]: number }?,
+ personalBest: { [string]: number }?, -- GAME OVER: userId (строкой) -> личный рекорд до этого забега (этап 6, блок H2)
 	difficulty: string?, -- уровень сложности забега (этап 7, M1)
 }
 
@@ -74,14 +76,22 @@ function ScoreService.beginRun(participants: { Player })
 	ProgressService.runStarted(participants) -- забеги для достижения Night Owl (этап 6, блок H1)
 end
 
+function ScoreService.remainder(): number
+ return incomePool
+end
+
+function ScoreService.restoreRemainder(value: number?)
+ incomePool = math.clamp(math.floor(tonumber(value) or 0), 0, Config.Players.Max - 1)
+end
+
 function ScoreService.beginDay()
 	dayTickets = 0
 end
 
 -- Доход (например, билет туриста) делится поровну между игроками забега.
 -- Остаток, который не делится нацело, копится до следующего раза.
-function ScoreService.addIncome(amount: number)
-	dayTickets += amount
+function ScoreService.addIncome(amount: number, nonTicket: boolean?)
+ if not nonTicket then dayTickets += amount end
 	incomePool += amount
 	local players = {}
 	for _, player in Players:GetPlayers() do
@@ -175,7 +185,7 @@ end
 -- Итог ночи: кто сколько поймал и заработал арестами, сколько денег у каждого. Денег за ночь нет.
 -- Алмазы: пережили ночь — PerNight каждому, кто ещё на смене; плюс PerArrest за каждый свой арест.
 -- Опыт и задания за ночь (этап 6, блок H1) — тоже только тем, кто на смене. raided — этой ночью был налёт.
-function ScoreService.finish(survived: boolean, raided: boolean?): Results
+function ScoreService.finish(survived: boolean, raided: boolean?, perfect: boolean?): Results
 	local earnings: { [string]: number } = {}
 	local catches: { [string]: number } = {}
 	local wallets: { [string]: number } = {}
@@ -210,8 +220,8 @@ function ScoreService.finish(survived: boolean, raided: boolean?): Results
 		-- Алмазы — только тем, кто ещё на сервере и на смене
 		local award = 0
 		if player and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
-			local baseAward = caught * Config.Diamonds.PerArrest + (if survived then Config.Diamonds.PerNight else 0)
-			award = Difficulty.scaleReward(baseAward, diffName)
+			local base = (Config.Diamonds.NightAwards :: any)[diffName] or 2
+   award = if survived then base + (if perfect then 1 else 0) else 0
 			if survived and FriendService.hasFriendIn(player, team) then
 				friendNights[userId] = (friendNights[userId] or 0) + 1
 				if friendNights[userId] >= Config.Diamonds.FriendsMinNights and not friendBonusPaid[userId] then

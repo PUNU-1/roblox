@@ -165,7 +165,7 @@ function GateService.zoneOf(position: Vector3): string?
 	if typeof(hall) ~= "string" then
 		return nil
 	end
-	local wing = if GameState.isWing(hall) then hall else (GameState.HallWing :: any)[hall]
+	local wing = if GameState.isWing(hall) then hall else nil
 	if typeof(wing) ~= "string" then
 		return nil
 	end
@@ -187,11 +187,21 @@ function GateService.routeBlocked(from: Vector3, exit: BasePart, zone: string?):
 		return false
 	end
 	local inner = exit:GetAttribute(GameState.EntranceAttr.UntilWing) ~= nil
+	-- Both open galleries on a side connect the atrium and the side passage.
+	local function separated(direction: string): boolean
+		if not isClosed(direction,"Center") then return false end
+		if direction=="West" then
+			return not (GameState.isHallOpen("Dinosaurs") and GameState.isHallOpen("Sculptures"))
+		elseif direction=="East" then
+			return not (GameState.isHallOpen("Jewelry") and GameState.isHallOpen("Space"))
+		end
+		return true
+	end
 	if zone ~= side then
-		if zone and isClosed(zone, "Center") then
+		if zone and separated(zone) then
 			return true
 		end
-		if isClosed(side, "Center") then
+		if separated(side) then
 			return true
 		end
 	end

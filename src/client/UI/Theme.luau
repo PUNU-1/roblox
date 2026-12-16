@@ -10,16 +10,16 @@ local Config = require(Shared:WaitForChild("Config"))
 local Theme = {}
 
 Theme.Colors = {
-	Navy = Color3.fromHex("1E2A44"),
-	NavyLight = Color3.fromHex("2E4170"),
-	Marble = Color3.fromHex("E8DCC4"),
-	Gold = Color3.fromHex("D4A93A"),
-	Red = Color3.fromHex("C8343A"),
-	Turquoise = Color3.fromHex("3BC6C1"),
-	Dark = Color3.fromHex("151821"),
+	Navy = Color3.fromHex("162747"),
+	NavyLight = Color3.fromHex("29456B"),
+	Marble = Color3.fromHex("FFF2CF"),
+	Gold = Color3.fromHex("FFBE32"),
+	Red = Color3.fromHex("FF6259"),
+	Turquoise = Color3.fromHex("41E2C2"),
+	Dark = Color3.fromHex("0C152D"),
 	White = Color3.fromHex("FFFFFF"),
-	Gray = Color3.fromHex("8A93A6"),
-	Green = Color3.fromHex("3FB56B"),
+	Gray = Color3.fromHex("B0BCD0"),
+	Green = Color3.fromHex("42D8A0"),
 	Diamond = Config.Diamonds.Color, -- алмазы 💎 (этап 4, блок 1)
 }
 
@@ -59,8 +59,8 @@ function Theme.pixelLabel(props: { [string]: any }, size: number?, strokeThickne
 	local real = Config.PixelUI.Real
 	-- Мультяшный стиль: обводка толще (размер / StrokeDivider, не меньше 2) и тёмно-синяя
 	local thickness = strokeThickness or math.max(1, math.floor((size or 16) / 8))
-	if Theme.Realistic then
-		thickness = math.max(2, thickness, math.floor((size or 16) / real.StrokeDivider + 0.5))
+	if Theme.Realistic and thickness > 0 then
+		thickness = math.clamp((size or 16) / real.StrokeDivider, 1, 3)
 	end
 	Theme.new("UIStroke", {
 		Color = if Theme.Realistic then real.StrokeColor else Color3.new(0, 0, 0),
@@ -258,6 +258,79 @@ end
 -- Привязывает клиентский звук к SoundGroup "Music" (чтобы ползунок Music в настройках управлял и им).
 function Theme.bindMusic(sound: Sound)
 	bindSoundGroup(sound, "Music")
+end
+
+-- The backing always sits in its own sibling layer, below labels and hit targets.
+function Theme.ticket(parent: Instance, fill: Color3, z: number?, rim: Color3?): Frame
+	local c = Theme.Colors
+	local base = Theme.new("Frame", {
+		Name = "Ticket", BackgroundColor3 = c.Dark, BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1), ZIndex = z or 0, Parent = parent,
+	}, { Theme.corner(12) })
+	local edge = Theme.new("Frame", {
+		Name = "Rim", BackgroundColor3 = rim or c.Marble, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -6), Parent = base,
+	}, { Theme.corner(10) })
+	Theme.new("Frame", {
+		Name = "Face", BackgroundColor3 = fill, BorderSizePixel = 0,
+		Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), Parent = edge,
+	}, { Theme.corner(8) })
+	Theme.notches(base, 2)
+	return base
+end
+
+function Theme.notches(parent: Instance, z: number)
+	for side = 0, 1 do
+		Theme.new("Frame", {
+			Name = "Punch", AnchorPoint = Vector2.new(side, 0.5),
+			Position = UDim2.fromScale(side, 0.5), Size = UDim2.fromOffset(8, 10),
+			BackgroundColor3 = Theme.Colors.Dark, BorderSizePixel = 0, ZIndex = z, Parent = parent,
+		}, { Theme.corner(5) })
+	end
+end
+
+function Theme.ink(fill: Color3): Color3
+	return if fill.R * 0.299 + fill.G * 0.587 + fill.B * 0.114 > 0.47 then Theme.Colors.Dark else Theme.Colors.Marble
+end
+
+-- Shared treatment for panels which keep their own layout and input handling.
+function Theme.passPanel(panel: Frame, accent: Color3, padding: number?)
+	panel.BackgroundColor3 = Theme.Colors.Navy
+	panel.BackgroundTransparency = 0
+	panel.BorderSizePixel = 0
+	Theme.corner(12).Parent = panel
+	Theme.stroke(Theme.Colors.Marble, 3).Parent = panel
+	if padding then Theme.padding(padding).Parent = panel end
+	local inset = padding or 0
+	local edge = Theme.new("Frame", {
+		Name = "TicketStripe", Position = UDim2.fromOffset(12-inset, 4-inset),
+		Size = UDim2.new(1, 2*inset-24, 0, 3), BackgroundColor3 = accent, BorderSizePixel = 0,
+		ZIndex = 0, Parent = panel,
+	})
+	Theme.corner(2).Parent = edge
+	for side = 0,1 do
+		Theme.new("Frame", {
+			Name = "Punch", AnchorPoint = Vector2.new(side,0.5),
+			Position = UDim2.new(side, if side == 0 then -inset else inset, 0.5, 0),
+			Size = UDim2.fromOffset(7,12), BackgroundColor3 = Theme.Colors.Dark,
+			BorderSizePixel = 0, ZIndex = 0, Parent = panel,
+		}, {Theme.corner(4)})
+	end
+end
+
+function Theme.stockCard(card: GuiObject, color: Color3): UIStroke
+	card.BorderSizePixel = 0
+	card.BackgroundColor3 = Theme.Colors.Marble
+	Theme.corner(10).Parent = card
+	local stroke = Theme.stroke(color,2)
+	stroke.Parent = card
+	Theme.new("Frame", {
+		Name = "ClassStripe", Position = UDim2.fromOffset(9,2),
+		Size = UDim2.new(1,-18,0,4), BackgroundColor3 = color,
+		BorderSizePixel = 0, ZIndex = 0, Parent = card,
+	}, {Theme.corner(2)})
+	Theme.notches(card, 0)
+	return stroke
 end
 
 return Theme

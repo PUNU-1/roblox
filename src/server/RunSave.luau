@@ -21,6 +21,8 @@ export type Data = {
 	night: number, -- номер следующей ночи (день перед ней)
 	difficulty: string, -- "Easy" | "Normal" | "Hard"
 	savedAt: number, -- os.time()
+	participation: { [string]: number }?,
+ deposits: { [string]: number }?,
 	money: { [string]: number }, -- UserId -> деньги
 	wings: { string }, -- купленные крылья по порядку покупки
 	halls: { string }, -- купленные залы по порядку покупки
@@ -94,7 +96,9 @@ local function clean(raw: any): Data?
 		night = math.floor(night),
 		difficulty = difficulty,
 		savedAt = tonumber(raw.savedAt) or 0,
-		money = map(raw.money) :: any,
+		participation = map(raw.participation),
+  deposits = map(raw.deposits),
+	money = map(raw.money) :: any,
 		wings = list(raw.wings),
 		halls = list(raw.halls),
 		exhibits = list(raw.exhibits),
@@ -122,19 +126,21 @@ function RunSave.load(userId: number): (boolean, Data?)
 		return false, nil
 	end
 	local data = clean(result)
+	if result ~= nil and not data then return false, nil end
 	summaries[userId] = if data then { night = data.night, difficulty = data.difficulty } else false
 	return true, data
 end
 
 -- Итог слота для окна фургона: { night, difficulty } или nil. Первый раз читает DataStore (может подождать),
 -- дальше — из кэша; fresh = true — прочитать заново.
-function RunSave.summary(userId: number, fresh: boolean?): Summary?
+function RunSave.summary(userId: number, fresh: boolean?): (Summary?, boolean)
 	local cached = summaries[userId]
 	if cached == nil or fresh then
-		RunSave.load(userId)
+		local ok = RunSave.load(userId)
+		if not ok then return nil, offline or (userId <= 0 and RunService:IsStudio()) end
 		cached = summaries[userId]
 	end
-	return if cached then cached else nil
+	return (if cached then cached else nil), true
 end
 
 -- Записать слот (UpdateAsync: последняя запись побеждает, но не трогает чужой формат).

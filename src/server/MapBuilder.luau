@@ -1,37 +1,5 @@
--- Строит музей кодом, если в Workspace ещё нет готовой карты "Map".
--- Если владелец соберёт настоящую карту в Studio с именами из MapSchema, этот код её не тронет.
--- Координаты ниже — геометрия уровня, а не баланс, поэтому они здесь, а не в Config.
---
--- Новый большой музей (блок 2, решение 69). Вид сверху: X вправо, Z вниз, север — вверх (−Z).
--- Наружная стена — квадрат ±130 (260 × 260), двери посередине сторон.
---
---   +-----------------------------[ N ]--------------------------------+
---   |  ДИНОЗАВРЫ (вход из W)        |холл|   ДРАГОЦЕННОСТИ (вход из N)    |
---   |                         коридор N, повороты                        |
---  [W] холл                   +-----------+                     холл  [E]
---   |  коридор W, повороты    |   ЦЕНТР   |    коридор E, повороты       |
---   |                         | Мона Лиза |                              |
---   |                         +-----------+                              |
---   |  СКУЛЬПТУРЫ (вход из S)   коридор S     КОСМОС (вход из E)         |
---   |                               |        служебный угол: щиток, оружейная
---   +-----------------------------[ S ]--------------------------------+
---                         портик NIGHT MUSEUM, площадь
---                         домик SECURITY (лобби, круг START SHIFT)
---
---  • Центр 120 × 120 в два этажа (этап 5, блок B; было 88 × 88): Мона Лиза на бархатной стене в самой середине, над ней стеклянный
---    потолок; вдоль северной стены балкон с двумя лестницами, на балконе пульт камер.
---  • Крыло (входной холл + коридор с тремя поворотами + зал за деньги) описано в координатах южного
---    крыла и повёрнуто на 90° для остальных: дверь → холл → на восток → на север → на запад → в центр.
---    Коридор от центра стал короче на 16 (последний отрезок C3 — 8 стадов), холл и повороты на месте.
---  • Каждая комната — прямоугольник со своими стенами; соседние комнаты стоят вплотную (стены
---    касаются), проходы между ними — арки. Всё, что не комната, — глухое пространство за стенами.
---  • Музей растёт от центра (этап 5, блок B): в начале забега открыт только центр, в его 4 стенах — двери-входы.
---    За каждой дверью «тамбур» (отрезок C3 и угол C2), где появляются туристы и воры, дальше — заколоченная
---    стена крыла с ценой (WingService). Купили крыло — доски падают, дверь центра остаётся открытой аркой,
---    вход этой стороны — снова наружная дверь в конце крыла.
---  • Залы открываются за деньги (HallService), в зал ведёт одна дверь — в конце отрезка C2, где коридор
---    поворачивает к центру. Зал 88 × 44 (стал мельче: его край упёрся в новый центр).
-
+-- Museum-plan.svg. X runs east, Z south. Coordinates are wall centre lines.
+-- Doors, gallery transforms and pedestals share the same layout.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -91,8 +59,8 @@ local STYLES: { [string]: WallStyle } = {
 	Main = { wall = hex("9E2634"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("593420"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Corridor = { wall = hex("26586B"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("593420"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Lobby = { wall = hex("F2E5C8"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
-	Sculptures = { wall = hex("ECE5D6"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("B8AE98"), trim = hex("FBF8F1"), trimMaterial = Enum.Material.Marble },
-	Dinosaurs = { wall = hex("E8C284"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = hex("A37648"), trimMaterial = Enum.Material.Wood },
+	Sculptures = { wall = hex("B46B50"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("B8AE98"), trim = hex("FBF8F1"), trimMaterial = Enum.Material.Marble },
+	Dinosaurs = { wall = hex("225644"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = hex("A37648"), trimMaterial = Enum.Material.Wood },
 	Jewelry = { wall = hex("4C2678"), wallMaterial = Enum.Material.Fabric, wainscot = hex("331D14"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Space = { wall = hex("182452"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("101838"), trim = hex("2CE6D8"), trimMaterial = Enum.Material.Neon },
 	Staff = { wall = hex("4B5873"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("2C3445"), trim = hex("9AA6BC"), trimMaterial = Enum.Material.Metal },
@@ -111,13 +79,13 @@ local PALETTES = {
 }
 
 local WALL_T = 1 -- толщина стен
-local OPENING_H = 9 -- высота дверей в залы (доски 8 × 9)
+local OPENING_H = 9
 local ARCH_H = 11 -- высота арок между коридорами и в центр
 local WAINSCOT_H = 4 -- деревянные панели снизу
 local DAY_LIGHT = "DayLight" -- атрибут: этот свет горит только днём (люстры)
 
 -- Размеры музея
-local HALF = 130 -- внутренняя сторона наружной стены
+local EAST, SOUTH = 140, 110
 local SHELL_H = 21 -- высота наружной стены
 local CENTER_H = 26 -- центр в два этажа
 local CORRIDOR_H = 14
@@ -138,31 +106,29 @@ end
 local CENTER = rect(-60, 60, -60, 60)
 local SKYLIGHT = rect(-24, 24, -24, 24)
 -- Крыло в координатах южного крыла (k = 0). Остальные крылья — поворот на 90°: k = 1 запад, 2 север, 3 восток.
-local WING = {
-	Lobby = rect(-14, 46, 110, 129), -- входной холл, дверь в южной стене (x от −5 до 5)
-	C1 = rect(34, 46, 86, 108), -- из холла на север
-	C2 = rect(-6, 46, 72, 84), -- на запад
-	C3 = rect(-6, 6, CENTER.maxZ + 2, 70), -- на север, в центр (между полами центра и C3 — 2 стада стен)
-}
--- Ковровая дорожка от двери до центра (осевая линия коридора)
-local WING_PATH = { Vector2.new(0, 130), Vector2.new(0, 116), Vector2.new(40, 116), Vector2.new(40, 78), Vector2.new(0, 78), Vector2.new(0, CENTER.maxZ) }
-local HALL_RECT = rect(-96, -8, CENTER.maxZ + 2, 106) -- зал южного крыла (Скульптуры); остальные залы — поворот
-local HALL_DOOR = { x = -7, z1 = 74, z2 = 82 } -- дверь зала: в западном торце коридора C2 (поворот к центру)
+local function depth(k: number): number
+	return if k%2==0 then SOUTH else EAST
+end
+local function wingWidth(k: number): number
+	return if k%2==0 then 14 else 10
+end
 local SIDE_NAMES = { [0] = "South", [1] = "West", [2] = "North", [3] = "East" }
--- Заколоченная стена крыла (этап 5, блок B): поперёк C2 сразу за углом, где коридор поворачивает к центру.
--- До неё — «тамбур» (C3 и угол C2 с дверью зала): тут появляются туристы и воры, пока крыло закрыто.
-local WING_WALL_X = 7
-local INNER_ENTRANCE = Vector3.new(2, 3, 79) -- где появляются туристы и воры у двери центра (~17 стадов за дверью)
+local HALL_RECT = rect(-100.5,-3.5,62,139)
+local function quadrant(k: number): (number,number)
+	return if k<2 then -1 else 1, if k==0 or k==3 then 1 else -1
+end
+local function hallFrame(k: number): CFrame
+	local sx,sz=quadrant(k)
+	return CFrame.new(0,0,sz*60.5-sx*52)*CFrame.Angles(0,sx*math.pi/2,0)
+end
 local WING_HALLS = { [0] = "Sculptures", [1] = "Dinosaurs", [2] = "Jewelry", [3] = "Space" }
--- Служебный угол на юго-востоке (только у южного крыла): дверь STAFF ONLY из коридора C1
-local STAFF_CORRIDOR = rect(48, 100, 98, 106)
-local ARMORY = rect(102, 128, 98, 128)
-local STAFF_DOOR = { x = 47, z1 = 99, z2 = 105 }
--- Комната охраны (лобби) — отдельный домик SECURITY к югу от площади
-local LOBBY = rect(-25, 25, 200, 240)
-local GUARD_H = 14 -- высота домика охраны
-local START_CIRCLE_CENTER = Vector3.new(0, 0, 218)
-local LOBBY_SPAWN = Vector3.new(0, 0.5, 232)
+local STAFF_CORRIDOR = rect(16,32,62,109)
+local ARMORY = rect(34,60,62,109)
+local STAFF_DOOR = { x=15, z1=101, z2=107 }
+local LOBBY = rect(-60,-16,62,109)
+local GUARD_H = 14
+local START_CIRCLE_CENTER = Vector3.new(-38, 0, 82)
+local LOBBY_SPAWN = Vector3.new(-38, 0.5, 99)
 
 local MapBuilder = {}
 
@@ -1432,6 +1398,55 @@ end
 
 ---------------------------------------------------------------- центр
 
+-- The brass ribs are purely architectural. The original skylight stays intact.
+local function buildRotunda(edge: number)
+	local V, CF, rot = Vector3.new, CFrame.new, CFrame.Angles
+	local brass, velvet = hex("E5AF51"),hex("801835")
+	local function piece(name, size, cf, color, mat)
+		local p=decorPart(name,size,cf,color,mat)
+		p.CanQuery=false
+		return p
+	end
+	local function disc(y,d,color,mat)
+		piece("Aubusson",V(.04,d,d),CF(0,y,0)*rot(0,0,math.pi/2),color,mat).Shape=Enum.PartType.Cylinder
+	end
+	disc(.061,33,brass,Enum.Material.Metal)
+	disc(.078,32.4,velvet,Enum.Material.Fabric)
+	disc(.092,29.5,brass,Enum.Material.Fabric)
+	disc(.105,29.1,hex("9F2344"),Enum.Material.Fabric)
+	for i=0,23 do
+		local a=i*math.pi/12
+		local radial=rot(0,a,0)
+		piece("Rosette",V(.58,.04,.58),radial*CF(0,.135,15.42)*rot(0,math.pi/4,0),brass,Enum.Material.Fabric)
+		local rim=radial*CF(0,20.4,10.4)
+		piece("Corona",V(2.8,.48,.29),rim,brass,Enum.Material.Metal)
+		piece("Opal",V(.47,i%2==0 and 1.8 or 1,.47),rim*CF(0,-.76,0),hex("FFD699"),Enum.Material.Neon).Shape=Enum.PartType.Ball
+		if i%4==0 then
+			piece("Suspension",V(.09,5.7,.09),rim*CF(0,2.85,0),brass,Enum.Material.Metal)
+		end
+	end
+	-- A fan of ribs above the existing square glass, with a clear central oculus.
+	for i=0,11 do
+		local radial=rot(0,i*math.pi/6,0)
+		local function point(a)
+			return radial*V(0,27.3+8*math.sin(a),22*math.cos(a))
+		end
+		for j=0,2 do
+			local a,b=point(j*.48),point((j+1)*.48)
+			piece("DomeRib",V(.3,.3,(a-b).Magnitude+.15),CFrame.lookAt((a+b)/2,b),brass,Enum.Material.Metal)
+		end
+		piece("Oculus",V(1.56,.27,.27),radial*CF(0,35.24,2.83),brass,Enum.Material.Metal)
+	end
+	for _,s in {-1,1} do
+		for _,x in {19,26,33} do
+			local base=CF(x*s,9,edge+.52)
+			piece("Valance",V(4,6,.15),base,velvet,Enum.Material.Fabric)
+			piece("ValanceFringe",V(4,.22,.18),base*CF(0,-2.8,0),brass,Enum.Material.Metal)
+			piece("Seal",V(1.4,1.4,.2),base*CF(0,0,.1)*rot(0,0,math.pi/4),brass,Enum.Material.Metal)
+		end
+	end
+end
+
 local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 	local main = STYLES.Main
 	buildRoom({
@@ -1447,7 +1462,7 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		lampSpacing = 22,
 		area = "CENTER HALL",
 	}, "Center")
-	checkerTiles(CENTER, 12, COLORS.MarbleDark)
+	checkerTiles(CENTER, 12, hex("D6C5A9"))
 
 	-- Стена в самом центре из тёмно-красного бархата, на ней Мона Лиза (лицом на юг)
 	local displayWall = solidPart("DisplayWall", Vector3.new(24, 12, 2), CFrame.new(0, 6, 0), COLORS.Velvet, Enum.Material.Fabric)
@@ -1584,8 +1599,8 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 			local position = if alongZ then Vector3.new(offset, y, mid) else Vector3.new(mid, y, offset)
 			decorPart(name, size, CFrame.new(position), if name == "Carpet" then COLORS.Red else COLORS.Gold, Enum.Material.Fabric)
 		end
-		strip("Carpet", 4, 0, 0.05, 0.03)
-		for _, offset in { -2.1, 2.1 } do
+		strip("Carpet", 6, 0, 0.05, 0.03)
+		for _, offset in { -3.1, 3.1 } do
 			strip("CarpetEdge", 0.3, offset, 0.06, 0.035)
 		end
 	end
@@ -1607,7 +1622,7 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		paintingOn(c, side, 46, 17, 12, 7)
 		paintingOn(c, side, 0, 18, 10, 6)
 		-- Высокие декоративные окна на западной и восточной стенах (лунный свет ночью, этап 7 L2)
-		for _, along in { -18, 12.5 } do
+		for _, along in { -10, 10 } do
 			local point, facing = onWall(c, side, along, 17.5)
 			local look = CFrame.lookAt(point - facing * (WALL_T / 2), point + facing)
 			decorPart("WindowFrame", Vector3.new(5.1, 8.6, 0.24), look * CFrame.new(0, 0, -0.68), COLORS.WhiteMarble, Enum.Material.Marble)
@@ -1624,25 +1639,11 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 		chandelier(spot[1], spot[2], CENTER_H, 7, index <= 4)
 	end
 	-- Края центра (этап 5, блок E): витрины, статуи, скамейки, кадки, лампы, баннеры, большие картины
+	buildRotunda(edge)
 	MapDecor.centerEdges(makeKit(), CENTER)
 end
 
 ---------------------------------------------------------------- крылья: входной холл и коридор
-
--- Ковровая дорожка по осевой линии коридора (в координатах крыла T).
-local function carpetPath(T: CFrame)
-	for i = 1, #WING_PATH - 1 do
-		local a, b = WING_PATH[i], WING_PATH[i + 1]
-		local length = (b - a).Magnitude + 4 -- +4: углы дорожки перекрываются
-		local mid = (a + b) / 2
-		local along = Vector3.new(b.X - a.X, 0, b.Y - a.Y).Unit
-		local base = T * CFrame.lookAt(Vector3.new(mid.X, 0.03, mid.Y), Vector3.new(mid.X, 0.03, mid.Y) + along)
-		decorPart("Carpet", Vector3.new(4, 0.05, length), base, COLORS.Red, Enum.Material.Fabric)
-		for _, side in { -2.1, 2.1 } do
-			decorPart("CarpetEdge", Vector3.new(0.3, 0.06, length - 4), base * CFrame.new(side, 0.005, 0), COLORS.Gold, Enum.Material.Fabric)
-		end
-	end
-end
 
 local function buildWing(k: number, doorsFolder: Folder)
 	local T = turn(k)
@@ -1655,75 +1656,30 @@ local function buildWing(k: number, doorsFolder: Folder)
 		return T:VectorToWorldSpace(Vector3.new(x, 0, z))
 	end
 
-	local lobby = rotRect(k, WING.Lobby)
-	buildRoom({ name = side .. "Lobby", rect = lobby, height = LOBBY_H, style = STYLES.Lobby, floorColor = COLORS.Marble, floorMaterial = Enum.Material.Marble, hall = main, lampSpacing = 30, area = string.upper(side) .. " ENTRANCE" }, "Lobby")
-	checkerTiles(lobby, 4, hex("C9BBA0"))
-	for _, key in { "C1", "C2", "C3" } do
-		buildRoom({ name = side .. "Corridor", rect = rotRect(k, WING[key]), height = CORRIDOR_H, style = STYLES.Corridor, floorColor = COLORS.Parquet, floorMaterial = Enum.Material.WoodPlanks, hall = main, lampSpacing = 20, area = string.upper(side) .. " CORRIDOR" }, "Corridor")
+	local reach,halfWidth=depth(k),wingWidth(k)
+	local split=reach-25
+	local lobby=rotRect(k,rect(-halfWidth,halfWidth,split+1,reach-1))
+	local corridor=rotRect(k,rect(-halfWidth,halfWidth,62,split-1))
+	buildRoom({name=side.."Lobby",rect=lobby,height=LOBBY_H,style=STYLES.Lobby,floorColor=COLORS.Marble,floorMaterial=Enum.Material.Marble,hall=main,lampSpacing=24,area=string.upper(side).." ENTRANCE"},"Lobby")
+	buildRoom({name=side.."Corridor",rect=corridor,height=CORRIDOR_H,style=STYLES.Corridor,floorColor=COLORS.Marble,floorMaterial=Enum.Material.Marble,hall=main,lampSpacing=24,area=string.upper(side).." WALK"},"Corridor")
+	if k==0 or k==2 then
+		placeModel(MapSchema.Models.Reception,T*CFrame.new(11.5,0,91)*CFrame.Angles(0,math.pi/2,0),RECEPTION_STUB)
 	end
-	carpetPath(T)
-
-	-- Входной холл (местные координаты: x от −14 до 46, z от 110 до 129, дверь в южной стене)
-	decorPart("WelcomeMat", Vector3.new(9, 0.06, 4), T * CFrame.new(0, 0.04, 126.5), hex("7A1E24"), Enum.Material.Fabric)
-	placeModel(MapSchema.Models.Reception, T * CFrame.lookAt(Vector3.new(-10, 0, 118), Vector3.new(-9, 0, 118)), RECEPTION_STUB)
-	wallSign(at(-14, 9, 118), dir(1, 0), 6, 1.6, "TICKETS  $" .. Config.Money.TicketPrice)
-	placeModel(MapSchema.Models.Bench, T * CFrame.new(16, 0, 112.4), BENCH_STUB)
-	for _, spot in { { -12, 127 }, { 44, 127 }, { 26, 112 }, { -4, 111.5 } } do
-		local p = at(spot[1], 0, spot[2])
-		plant(p.X, p.Z)
+	local length=reach-62
+	local frame=T*CFrame.new(0,.035,62+length/2)
+	decorPart("Runner",Vector3.new(6,.055,length),frame,COLORS.Red,Enum.Material.Fabric).CanQuery=false
+	for _,s in {-1,1} do
+		decorPart("Braid",Vector3.new(.16,.06,length),frame*CFrame.new(3*s,.01,0),COLORS.Gold,Enum.Material.Metal).CanQuery=false
+		local spot=at(s*(halfWidth-2.3),0,reach-5)
+		if k~=0 or s<0 then plant(spot.X,spot.Z) end
 	end
-	wallSign(at(0, 11.6, 129), dir(0, -1), 3.4, 1.2, "EXIT", hex("FFFFFF"), COLORS.ExitGreen)
-	wallSign(at(40, 12.6, 110), dir(0, 1), 7, 1.4, "▲  MONA LISA", COLORS.Gold)
-	wallSign(at(-14, 12.5, 124), dir(1, 0), 7, 1.2, string.upper(side) .. " ENTRANCE", COLORS.Gold)
-	local lobbyArea = WING.Lobby
-	for _, x in { 20, 34 } do
-		local point, facing = onWall(lobbyArea, "S", x, 7)
-		wallPainting(at(point.X, point.Y, point.Z) - dir(facing.X, facing.Z) * 0.5, dir(facing.X, facing.Z), 6, 4.5)
-	end
-	do
-		local point, facing = onWall(lobbyArea, "E", 120, 7)
-		wallPainting(at(point.X, point.Y, point.Z) - dir(facing.X, facing.Z) * 0.5, dir(facing.X, facing.Z), 6, 4.5)
-	end
-	local chandelierPoint = at(14, 0, 119.5)
-	chandelier(chandelierPoint.X, chandelierPoint.Z, LOBBY_H, 3.6)
-
-	-- Коридор C1 (x от 34 до 46, z от 86 до 108): витрина у западной стены
-	placeModel(MapSchema.Models.DisplayCase, T * CFrame.lookAt(Vector3.new(35.2, 0, 97), Vector3.new(36.2, 0, 97)), DISPLAY_CASE_STUB):SetAttribute("MapObstacle", true)
-	local function paint(area: Rect, wallSide: string, along: number)
-		local point, facing = onWall(area, wallSide, along, 7)
-		wallPainting(at(point.X, point.Y, point.Z) - dir(facing.X, facing.Z) * 0.5, dir(facing.X, facing.Z), 5, 3.8)
-	end
-	paint(WING.C1, "W", 89)
-	paint(WING.C1, "W", 105)
-	paint(WING.C1, "E", 91)
-
-	-- Коридор C2 (x от −6 до 46, z от 72 до 84): «ворота» из двух колонн, витрины по разные стороны, банкетка
-	for _, z in { 73.5, 82.5 } do
-		local p = at(20, 0, z)
-		column(p.X, p.Z, CORRIDOR_H, COLORS.WhiteMarble, Enum.Material.Marble)
-	end
-	placeModel(MapSchema.Models.DisplayCase, T * CFrame.lookAt(Vector3.new(31, 0, 73.2), Vector3.new(31, 0, 74.2)), DISPLAY_CASE_STUB):SetAttribute("MapObstacle", true)
-	placeModel(MapSchema.Models.DisplayCase, T * CFrame.lookAt(Vector3.new(11, 0, 82.8), Vector3.new(11, 0, 81.8)), DISPLAY_CASE_STUB):SetAttribute("MapObstacle", true) -- за стеной крыла (x = 7)
-	placeModel(MapSchema.Models.Bench, T * CFrame.new(32, 0, 82.8), BENCH_STUB)
-	paint(WING.C2, "N", 12)
-	paint(WING.C2, "N", 40)
-	paint(WING.C2, "S", 0)
-	paint(WING.C2, "S", 22)
-	for _, spot in { { 4, 82.4 }, { 44, 73.6 } } do -- у западного торца C2 — дверь зала
-		local p = at(spot[1], 0, spot[2])
-		plant(p.X, p.Z)
-	end
-
-	-- Коридор C3 (x от −6 до 6, z от 62 до 70): табличка над проходом в центр
-	wallSign(at(0, 12.4, WING.C3.minZ), dir(0, 1), 6, 1.2, "▲  MONA LISA", COLORS.Gold)
-	-- Изнутри центра над проходом — куда он ведёт
-	wallSign(at(0, 12.6, CENTER.maxZ), dir(0, -1), 7, 1.2, string.upper(side) .. " EXIT", COLORS.Gold)
-
+	wallSign(at(0,12.6,60),dir(0,-1),8,1.4,string.upper(side).." EXIT", COLORS.Gold)
+	wallSign(at(0,12,split+1),dir(0,1),10,1.5,"GRAND ATRIUM",COLORS.Gold)
 	-- Дверь входа: две стеклянные створки, разъезжаются в стену, когда рядом кто-то есть (DoorService)
 	local door = Instance.new("Model")
 	door.Name = side .. "Door"
 	door:SetAttribute(GameState.DoorAttr.Open, false)
-	local base = T * CFrame.new(0, 0, HALF)
+	local base = T * CFrame.new(0, 0, reach)
 	for _, s in { -1, 1 } do
 		local leafPivot = base * CFrame.new(s * DOOR_HALF / 2, 0, 0) * (if s > 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
 		local leaf = ModelLibrary.place(MapSchema.Models.EntranceDoor, leafPivot, ENTRANCE_DOOR_STUB, door)
@@ -1760,23 +1716,21 @@ local function buildWing(k: number, doorsFolder: Folder)
 end
 
 -- Заколоченная стена крыла (этап 5, блок B): щит во всё сечение коридора, доски и табличка с ценой (текст пишет
--- WingService). Стоит поперёк C2 на x = WING_WALL_X и смотрит в тамбур — к центру.
+-- WingService). Смотрит из вестибюля в сторону атриума.
 local function buildWingWall(folder: Folder, k: number)
 	local T = turn(k)
 	local side = SIDE_NAMES[k]
 	local wall = Instance.new("Model")
 	wall.Name = "WingDoor_" .. side
 	wall:SetAttribute("Wing", GameState.Wings[side])
-	local c2 = WING.C2
-	local width = c2.maxZ - c2.minZ
-	local center = T * Vector3.new(WING_WALL_X, 0, (c2.minZ + c2.maxZ) / 2)
-	local cframe = CFrame.lookAt(center, center + T:VectorToWorldSpace(Vector3.new(-1, 0, 0)))
+	local width=if k%2==0 then wingWidth(k)*2 else 12
+	local cframe=T*CFrame.new(0,0,if k%2==0 then 99 else depth(k)-25)
 	newPart(wall, MapSchema.HallDoorPanel, Vector3.new(width, CORRIDOR_H, 0.6), cframe * CFrame.new(0, CORRIDOR_H / 2, 0), COLORS.Plank, Enum.Material.WoodPlanks)
 	for index, angle in { 0.3, -0.3, 0.12, -0.12 } do
 		local plank = newPart(wall, "Plank", Vector3.new(width + 1, 0.9, 0.3), cframe * CFrame.new(0, 1.8 + index * 2.3, -0.45) * CFrame.Angles(0, 0, angle), COLORS.Plank, Enum.Material.Wood)
 		plank.CanCollide = false
 	end
-	local sign = newPart(wall, MapSchema.HallDoorSign, Vector3.new(8, 3.2, 0.2), cframe * CFrame.new(0, 10.5, -0.75), COLORS.Dark)
+	local sign = newPart(wall, MapSchema.HallDoorSign, Vector3.new(8, 3.2, 0.2), cframe * CFrame.new(0, 8.8, -0.75), COLORS.Dark)
 	sign.CanCollide = false
 	local gui = surfaceGui(sign, Enum.NormalId.Front, 40, 0)
 	gui.Name = "SignGui"
@@ -1794,12 +1748,13 @@ local function buildWingWall(folder: Folder, k: number)
 end
 
 local function addWingDoorways(k: number)
-	addDoorway(k, -DOOR_HALF, HALF, DOOR_HALF, HALF, DOOR_H) -- входная дверь (холл + наружная стена)
-	addDoorway(k, 34, 109, 46, 109, ARCH_H) -- холл → C1
-	addDoorway(k, 34, 85, 46, 85, ARCH_H) -- C1 → C2
-	addDoorway(k, -6, 71, 6, 71, ARCH_H) -- C2 → C3
-	addDoorway(k, -DOOR_HALF, CENTER.maxZ + 1, DOOR_HALF, CENTER.maxZ + 1, DOOR_H) -- C3 → центр: дверь центра
-	addDoorway(k, HALL_DOOR.x, HALL_DOOR.z1, HALL_DOOR.x, HALL_DOOR.z2, OPENING_H) -- C3 → зал
+	local reach=depth(k)
+	addDoorway(k,-5,reach,5,reach,DOOR_H)
+	addDoorway(k,-6,reach-25,6,reach-25,ARCH_H)
+	addDoorway(k,-5,61,5,61,DOOR_H)
+	local x,z=quadrant(k)
+	addDoorway(0,x*61,z*12,x*61,z*26,OPENING_H)
+	addDoorway(0,x*71,z*11,x*81,z*11,OPENING_H)
 end
 
 ---------------------------------------------------------------- залы за деньги
@@ -1811,10 +1766,10 @@ local function buildHallDoor(folder: Folder, hall: string, center: Vector3, faci
 	door.Name = "HallDoor_" .. hall
 	door:SetAttribute("Hall", hall)
 	local cframe = CFrame.lookAt(center, center + facing)
-	local panel = newPart(door, MapSchema.HallDoorPanel, Vector3.new(8, OPENING_H, 0.6), cframe * CFrame.new(0, OPENING_H / 2, 0), COLORS.Plank, Enum.Material.WoodPlanks)
+	local panel = newPart(door, MapSchema.HallDoorPanel, Vector3.new(14, OPENING_H, 0.6), cframe * CFrame.new(0, OPENING_H / 2, 0), COLORS.Plank, Enum.Material.WoodPlanks)
 	panel.Transparency = 0.2
 	for index, angle in { 0.35, -0.35, 0 } do
-		local plank = newPart(door, "Plank", Vector3.new(9, 0.8, 0.3), cframe * CFrame.new(0, 2 + index * 2.2, -0.45) * CFrame.Angles(0, 0, angle), COLORS.Plank, Enum.Material.Wood)
+		local plank = newPart(door, "Plank", Vector3.new(14.4, 0.8, 0.3), cframe * CFrame.new(0, 2 + index * 2.2, -0.45) * CFrame.Angles(0, 0, angle), COLORS.Plank, Enum.Material.Wood)
 		plank.CanCollide = false
 	end
 	local sign = newPart(door, MapSchema.HallDoorSign, Vector3.new(6, 2.4, 0.2), cframe * CFrame.new(0, OPENING_H + 2, -1.15), COLORS.Dark)
@@ -1842,29 +1797,54 @@ end
 -- Вид залов: стены, пол, потолок. Украшения — MapDecor.
 local HALL_LOOK: { [string]: { floor: Color3, material: Enum.Material, ceiling: Color3?, skylight: Rect? } } = {
 	Sculptures = { floor = COLORS.WhiteMarble, material = Enum.Material.Marble, skylight = rect(-70, -34, 62, 92) },
-	Dinosaurs = { floor = hex("E2C48B"), material = Enum.Material.Sand, ceiling = hex("EADBC0") },
-	Jewelry = { floor = COLORS.DarkWood, material = Enum.Material.WoodPlanks },
+	Dinosaurs = { floor = hex("95A06B"), material = Enum.Material.Sand, ceiling = hex("466858") },
+	Jewelry = { floor = hex("392448"), material = Enum.Material.Marble, ceiling = hex("312244") },
 	Space = { floor = hex("232A40"), material = Enum.Material.SmoothPlastic, ceiling = hex("0B1024") },
 }
 
 local function buildHall(k: number, hallDoors: Folder, kit: MapDecor.Kit)
 	local hall = WING_HALLS[k]
 	local look = HALL_LOOK[hall]
-	local T = turn(k)
+	local sx,sz=quadrant(k)
+	local T=hallFrame(k)
+	local function bounds(r: Rect): Rect
+		local a,b=T*Vector3.new(r.minX,0,r.minZ),T*Vector3.new(r.maxX,0,r.maxZ)
+		return rect(math.round(math.min(a.X,b.X)),math.round(math.max(a.X,b.X)),math.round(math.min(a.Z,b.Z)),math.round(math.max(a.Z,b.Z)))
+	end
 	local _, slabs = buildRoom({
 		name = hall,
-		rect = rotRect(k, HALL_RECT),
+		rect = bounds(HALL_RECT),
 		height = HALL_H,
 		style = STYLES[hall],
 		floorColor = look.floor,
 		floorMaterial = look.material,
 		hall = hall,
-		skylight = if look.skylight then rotRect(k, look.skylight) else nil,
+		skylight = if look.skylight then bounds(look.skylight) else nil,
 		ceilingColor = look.ceiling,
 		lampSpacing = 28,
 		area = (Config.Halls :: any)[hall].Title,
 	}, hall)
-	buildHallDoor(hallDoors, hall, T * Vector3.new(HALL_DOOR.x, 0, (HALL_DOOR.z1 + HALL_DOOR.z2) / 2), T:VectorToWorldSpace(Vector3.new(1, 0, 0)))
+	buildHallDoor(hallDoors,hall,Vector3.new(sx*61,0,sz*19),Vector3.new(-sx,0,0))
+	local panel=solidPart("GalleryLink",Vector3.new(10,OPENING_H,.6),CFrame.new(sx*76,OPENING_H/2,sz*11),COLORS.Navy,Enum.Material.Wood)
+	panel:SetAttribute("FirstHall",if sx<0 then "Dinosaurs" else "Jewelry")
+	panel:SetAttribute("SecondHall",if sx<0 then "Sculptures" else "Space")
+	wallSign(Vector3.new(sx*59.9,13.8,sz*19),Vector3.new(-sx,0,0),13,1.5,string.upper((Config.Halls :: any)[hall].Title),COLORS.Gold)
+	local accent=({Sculptures=hex("BA7049"),Dinosaurs=hex("317254"),Jewelry=hex("854CAB"),Space=hex("336197")})[hall]
+	-- A low freestanding exhibition wall divides the entry from the collection.
+	local partition=CFrame.new(sx*102,0,sz*33)
+	solidPart("GalleryPartition",Vector3.new(16,6,.8),partition*CFrame.new(0,3,0),accent,Enum.Material.Marble):SetAttribute("MapObstacle",true)
+	decorPart("GildedCap",Vector3.new(16.4,.25,1),partition*CFrame.new(0,6.1,0),COLORS.Gold,Enum.Material.Metal)
+	for _,face in {-1,1} do
+		local point=Vector3.new(sx*102,3.4,sz*33+.4*face)
+		wallSign(point,Vector3.new(0,0,face),12,1.75,string.upper((Config.Halls :: any)[hall].Title),COLORS.Gold)
+	end
+	for _,offset in {-1,1} do
+		local x=sx*61
+		local z=sz*19+offset*7.45
+		decorPart("GalleryJamb",Vector3.new(2.6,10,.85),CFrame.new(x,5,z),accent,Enum.Material.Marble).CanQuery=false
+		decorPart("GalleryCapital",Vector3.new(2.8,.5,1),CFrame.new(x,9.65,z),COLORS.Gold,Enum.Material.Metal).CanQuery=false
+	end
+	decorPart("GalleryThreshold",Vector3.new(11,.05,13.8),CFrame.new(sx*65,.045,sz*19),accent,Enum.Material.Fabric).CanQuery=false
 	MapDecor.hall(kit, hall, T, HALL_RECT, slabs)
 end
 
@@ -1999,14 +1979,9 @@ end
 local PEDESTAL_STUBS: { [string]: { ModelLibrary.StubPart } } = buildPedestalStubs()
 
 -- Где стоят постаменты залов (в координатах зала Скульптур): x, z и куда смотрит экспонат.
--- z — по старому залу 88 × 58 (MapDecor.hallZ пересчитывает в нынешний, как украшения).
+-- Абсолютные смещения от центра, отражаются по осям для каждого зала.
 -- Порядок = порядок экспонатов в Config.Exhibits.Slots (в зале — по возрастанию цены).
-local HALL_PEDESTALS: { [string]: { { number } } } = {
-	Sculptures = { { -52, 58, 0, 1 }, { -52, 96, 0, -1 }, { -80, 77, 1, 0 }, { -24, 77, -1, 0 } }, -- крестом вокруг фонтана
-	Dinosaurs = { { -62, 56, 0, 1 }, { -62, 98, 0, -1 }, { -30, 56, 0, 1 }, { -30, 98, 0, -1 } }, -- по бокам от скелета
-	Jewelry = { { -70, 68, 0, 1 }, { -70, 86, 0, -1 }, { -40, 68, 0, 1 }, { -40, 86, 0, -1 } }, -- вдоль ковровой дорожки
-	Space = { { -62, 58, 0, 1 }, { -62, 96, 0, -1 }, { -34, 58, 0, 1 }, { -34, 96, 0, -1 } }, -- под планетами
-}
+local HALL_PEDESTALS={{79,55},{123,54},{72,84},{123,90}}
 
 -- Табличка с названием экспоната на передней стороне постамента (этап 5, блок F2): латунная рамка и тёмная доска.
 -- Видна и днём, и ночью; цена днём — по-прежнему над постаментом. y и depth — у каждого вида постамента свои.
@@ -2046,10 +2021,10 @@ local function buildPedestals(folder: Folder)
 	end
 	for k = 0, 3 do
 		local hall = WING_HALLS[k]
-		local T = turn(k)
-		for _, spot in HALL_PEDESTALS[hall] do
-			local position = Vector3.new(spot[1], 0, MapDecor.hallZ(HALL_RECT, spot[2])) -- z — по старому залу, как украшения
-			local cframe = T * CFrame.lookAt(position, position + Vector3.new(spot[3], 0, spot[4]))
+		local sx,sz=quadrant(k)
+		for _,spot in HALL_PEDESTALS do
+			local position=Vector3.new(sx*spot[1],0,sz*spot[2])
+			local cframe=CFrame.lookAt(position,Vector3.new(sx*100.5,0,position.Z))
 			table.insert(spots, { hall = hall, cframe = cframe, stub = hall })
 		end
 	end
@@ -2074,8 +2049,8 @@ local function buildStaffArea(doorsFolder: Folder)
 	buildRoom({ name = "StaffCorridor", rect = STAFF_CORRIDOR, height = STAFF_H, style = STYLES.Staff, floorColor = hex("5A6070"), floorMaterial = Enum.Material.Concrete, hall = main, wander = false, lampSpacing = 18, area = "STAFF CORRIDOR" }, "Staff")
 	buildRoom({ name = "Armory", rect = ARMORY, height = STAFF_H, style = STYLES.Armory, floorColor = hex("4A505C"), floorMaterial = Enum.Material.DiamondPlate, hall = main, wander = false, lampSpacing = 14, area = "ARMORY" }, "Staff")
 	-- Жёлто-чёрная полоса по полу у входа и табличка на стороне коридора
-	decorPart("HazardStripe", Vector3.new(2, 0.05, 6), CFrame.new(49.2, 0.03, 102), hex("F2C230"))
-	wallSign(Vector3.new(46, 10.6, 102), Vector3.new(-1, 0, 0), 5, 1.4, "STAFF ONLY", hex("FFFFFF"), COLORS.Red)
+	decorPart("HazardStripe", Vector3.new(2, 0.05, 6), CFrame.new(17.2, 0.03, 104), hex("F2C230"))
+	wallSign(Vector3.new(14, 10.6, 104), Vector3.new(-1, 0, 0), 5, 1.4, "STAFF ONLY", hex("FFFFFF"), COLORS.Red)
 
 	-- Дверь STAFF ONLY: одна створка, уезжает в стену
 	local door = Instance.new("Model")
@@ -2095,29 +2070,29 @@ local function buildStaffArea(doorsFolder: Folder)
 	door.Parent = doorsFolder
 
 	-- Щиток POWER у северной стены коридора (для вора, который выключает свет, блок 3)
-	local fuse = placeModel(MapSchema.Models.FuseBox, CFrame.lookAt(Vector3.new(86, 0, 98), Vector3.new(86, 0, 99)), FUSEBOX_STUB)
+	local fuse = placeModel(MapSchema.Models.FuseBox, CFrame.lookAt(Vector3.new(25, 0, 62), Vector3.new(25, 0, 63)), FUSEBOX_STUB)
 	fuse.Name = MapSchema.FuseBox
 	fuse:SetAttribute("Hall", main) -- Светорез приходит, только когда южное крыло открыто (BlackoutService)
-	wallSign(Vector3.new(86, 8.4, 98), Vector3.new(0, 0, 1), 3.6, 1, "⚡ POWER", hex("1E2A44"), hex("F2C230"))
-	wallSign(Vector3.new(100, 8, 102), Vector3.new(-1, 0, 0), 4, 1, "ARMORY", hex("FFFFFF"), COLORS.Red)
-	for _, z in { 99.2, 104.8 } do
-		local pipe = decorPart("Pipe", Vector3.new(52, 0.6, 0.6), CFrame.new(74, 10.8, z), hex("6E7686"), Enum.Material.Metal)
+	wallSign(Vector3.new(25, 8.4, 62), Vector3.new(0, 0, 1), 3.6, 1, "⚡ POWER", hex("1E2A44"), hex("F2C230"))
+	wallSign(Vector3.new(32, 8, 104), Vector3.new(-1, 0, 0), 4, 1, "ARMORY", hex("FFFFFF"), COLORS.Red)
+	for _, z in { 65, 108 } do
+		local pipe = decorPart("Pipe", Vector3.new(16, 0.6, 0.6), CFrame.new(24, 10.8, z), hex("6E7686"), Enum.Material.Metal)
 		pipe.Shape = Enum.PartType.Cylinder
 	end
 
 	-- Оружейная: стойка у восточной стены (товары ставит ArmoryService, блок 4), шкафчики, мишень
-	local rack = placeModel(MapSchema.Models.WeaponRack, CFrame.lookAt(Vector3.new(ARMORY.maxX, 0, 113), Vector3.new(ARMORY.maxX - 1, 0, 113)), WEAPON_RACK_STUB)
+	local rack = placeModel(MapSchema.Models.WeaponRack, CFrame.lookAt(Vector3.new(ARMORY.maxX, 0, 85), Vector3.new(ARMORY.maxX - 1, 0, 85)), WEAPON_RACK_STUB)
 	rack.Name = MapSchema.ArmoryRack
-	wallSign(Vector3.new(ARMORY.maxX, 9.2, 113), Vector3.new(-1, 0, 0), 6, 1.4, "ARMORY", hex("FFFFFF"), COLORS.Red)
+	wallSign(Vector3.new(ARMORY.maxX, 9.2, 85), Vector3.new(-1, 0, 0), 6, 1.4, "ARMORY", hex("FFFFFF"), COLORS.Red)
 	-- Прилавок с оружием, стол с патронами и манекен в бронежилете ставит ArmoryService (блок 4) от этой стойки
 	local locker = {
 		{ size = Vector3.new(3, 7, 2), offset = CFrame.new(0, 3.5, 0), color = COLORS.Steel, material = Enum.Material.Metal },
 		{ size = Vector3.new(0.1, 6.6, 0.1), offset = CFrame.new(0, 3.5, -1.02), color = hex("2B2F3A") },
 	}
-	for _, x in { 106, 110, 114, 118 } do
+	for _, x in { 38, 42, 46, 50 } do
 		placeModel(MapSchema.Models.Locker, CFrame.lookAt(Vector3.new(x, 0, ARMORY.maxZ - 1.1), Vector3.new(x, 0, ARMORY.maxZ - 2)), locker)
 	end
-	local target = decorPart("TargetBoard", Vector3.new(4, 4, 0.1), CFrame.lookAt(Vector3.new(115, 6, ARMORY.minZ + 0.6), Vector3.new(115, 6, ARMORY.minZ + 2)), hex("F2EEE6"))
+	local target = decorPart("TargetBoard", Vector3.new(4, 4, 0.1), CFrame.lookAt(Vector3.new(47, 6, ARMORY.minZ + 0.6), Vector3.new(47, 6, ARMORY.minZ + 2)), hex("F2EEE6"))
 	local gui = surfaceGui(target, Enum.NormalId.Front, 30, 1)
 	for index, ring in { { 1, "C8343A" }, { 0.7, "F2EEE6" }, { 0.45, "C8343A" }, { 0.2, "1E2A44" } } do
 		local frame = guiFrame(gui, UDim2.fromScale((1 - ring[1]) / 2, (1 - ring[1]) / 2), UDim2.fromScale(ring[1], ring[1]), hex(ring[2]), index)
@@ -2138,73 +2113,69 @@ local function fakeWindow(T: CFrame, x: number, z: number)
 end
 
 local function buildShellAndFacades()
-	-- Наружная стена 260 × 260 с 4 дверями
-	local outer = HALF + 0.5
-	newWall("X", -outer, -outer - 0.5, outer + 0.5, SHELL_H, { openings = openingsFor("X", -outer, -outer - 0.5, outer + 0.5) })
-	newWall("X", outer, -outer - 0.5, outer + 0.5, SHELL_H, { openings = openingsFor("X", outer, -outer - 0.5, outer + 0.5) })
-	newWall("Z", -outer, -outer + 0.5, outer - 0.5, SHELL_H, { openings = openingsFor("Z", -outer, -outer + 0.5, outer - 0.5) })
-	newWall("Z", outer, -outer + 0.5, outer - 0.5, SHELL_H, { openings = openingsFor("Z", outer, -outer + 0.5, outer - 0.5) })
-
-	for k = 0, 3 do
-		local T = turn(k)
+	for k=0,3 do
+		local T=turn(k)
+		local reach,span=depth(k),depth(k+1)
+		local axis=if k%2==0 then "X" else "Z"
+		local fixed=(if k==0 or k==3 then 1 else -1)*(reach+.5)
+		newWall(axis,fixed,-span-1,span+1,SHELL_H,{openings=openingsFor(axis,fixed,-span-1,span+1)})
 		local side = SIDE_NAMES[k]
 		-- Цоколь, карниз и пилястры по фасаду
 		for _, s in { -1, 1 } do -- у двери цоколь прерывается
-			local from, to = DOOR_HALF + 1.6, HALF + 1.5
-			decorPart("Plinth", Vector3.new(to - from, 1.6, 0.8), T * CFrame.new(s * (from + to) / 2, 0.8, HALF + 1.3), COLORS.ExteriorDark, Enum.Material.Concrete)
+			local from, to = DOOR_HALF + 1.6, span + 1.5
+			decorPart("Plinth", Vector3.new(to - from, 1.6, 0.8), T * CFrame.new(s * (from + to) / 2, 0.8, reach + 1.3), COLORS.ExteriorDark, Enum.Material.Concrete)
 		end
-		decorPart("Cornice", Vector3.new(2 * HALF + 4, 1.2, 1.6), T * CFrame.new(0, SHELL_H + 0.1, HALF + 1.2), COLORS.ExteriorDark, Enum.Material.Concrete)
-		decorPart("CorniceTop", Vector3.new(2 * HALF + 4.4, 0.4, 2), T * CFrame.new(0, SHELL_H + 0.9, HALF + 1.2), COLORS.WhiteMarble, Enum.Material.Marble)
-		for _, x in { -117, -91, -65, -39, 39, 65, 91, 117 } do
-			decorPart("Pilaster", Vector3.new(1.8, SHELL_H - 1.6, 0.6), T * CFrame.new(x, SHELL_H / 2 + 0.8, HALF + 1.2), COLORS.Exterior, Enum.Material.Concrete)
+		decorPart("Cornice", Vector3.new(2 * span + 4, 1.2, 1.6), T * CFrame.new(0, SHELL_H + 0.1, reach + 1.2), COLORS.ExteriorDark, Enum.Material.Concrete)
+		decorPart("CorniceTop", Vector3.new(2 * span + 4.4, 0.4, 2), T * CFrame.new(0, SHELL_H + 0.9, reach + 1.2), COLORS.WhiteMarble, Enum.Material.Marble)
+		for _, x in { -102, -91, -65, -39, 39, 65, 91, 102 } do
+			decorPart("Pilaster", Vector3.new(1.8, SHELL_H - 1.6, 0.6), T * CFrame.new(x, SHELL_H / 2 + 0.8, reach + 1.2), COLORS.Exterior, Enum.Material.Concrete)
 		end
 		for _, x in { -104, -78, -52, -26, 26, 52, 78, 104 } do
-			fakeWindow(T, x, HALF + 1.15)
+			fakeWindow(T, x, reach + 1.15)
 		end
 		-- Порог в проёме двери и ступени перед ней
-		solidPart("Threshold", Vector3.new(DOOR_HALF * 2, 1, 2), T * CFrame.new(0, -0.5, HALF + 1), COLORS.Stone, Enum.Material.Slate)
-		solidPart("Step", Vector3.new(18, 0.4, 5), T * CFrame.new(0, 0.2 - 0.25, HALF + 4.5), COLORS.Stone, Enum.Material.Slate)
+		solidPart("Threshold", Vector3.new(DOOR_HALF * 2, 1, 2), T * CFrame.new(0, -0.5, reach + 1), COLORS.Stone, Enum.Material.Slate)
+		solidPart("Step", Vector3.new(18, 0.4, 5), T * CFrame.new(0, 0.2 - 0.25, reach + 4.5), COLORS.Stone, Enum.Material.Slate)
 		-- Обрамление двери и фонари по бокам
 		for _, s in { -1, 1 } do
-			decorPart("DoorPilaster", Vector3.new(1.4, DOOR_H + 1, 0.8), T * CFrame.new(s * (DOOR_HALF + 0.9), (DOOR_H + 1) / 2, HALF + 1.4), COLORS.WhiteMarble, Enum.Material.Marble)
-			local lampPos = T * Vector3.new(s * 8.5, 8.5, HALF + 1.6)
-			decorPart("LanternArm", Vector3.new(0.3, 0.3, 1.2), T * CFrame.new(s * 8.5, 8.2, HALF + 1.3), COLORS.Dark, Enum.Material.Metal)
+			decorPart("DoorPilaster", Vector3.new(1.4, DOOR_H + 1, 0.8), T * CFrame.new(s * (DOOR_HALF + 0.9), (DOOR_H + 1) / 2, reach + 1.4), COLORS.WhiteMarble, Enum.Material.Marble)
+			local lampPos = T * Vector3.new(s * 8.5, 8.5, reach + 1.6)
+			decorPart("LanternArm", Vector3.new(0.3, 0.3, 1.2), T * CFrame.new(s * 8.5, 8.2, reach + 1.3), COLORS.Dark, Enum.Material.Metal)
 			newLamp(propsFolder, lampPos, Vector3.new(0.9, 1.3, 0.9), { Range = 14, Brightness = 1, Color = Config.Lighting.LobbyLamp.Color })
 		end
-		decorPart("DoorLintel", Vector3.new(DOOR_HALF * 2 + 3.2, 1, 1), T * CFrame.new(0, DOOR_H + 0.5, HALF + 1.4), COLORS.WhiteMarble, Enum.Material.Marble)
+		decorPart("DoorLintel", Vector3.new(DOOR_HALF * 2 + 3.2, 1, 1), T * CFrame.new(0, DOOR_H + 0.5, reach + 1.4), COLORS.WhiteMarble, Enum.Material.Marble)
 		if k ~= 0 then
 			-- Простой фасад: навес над дверью и табличка
-			decorPart("Canopy", Vector3.new(16, 0.8, 5), T * CFrame.new(0, DOOR_H + 2, HALF + 3.4), COLORS.WhiteMarble, Enum.Material.Marble)
-			decorPart("CanopyTrim", Vector3.new(16.4, 0.3, 5.4), T * CFrame.new(0, DOOR_H + 1.5, HALF + 3.4), COLORS.Gold, Enum.Material.Metal)
+			decorPart("Canopy", Vector3.new(16, 0.8, 5), T * CFrame.new(0, DOOR_H + 2, reach + 3.4), COLORS.WhiteMarble, Enum.Material.Marble)
+			decorPart("CanopyTrim", Vector3.new(16.4, 0.3, 5.4), T * CFrame.new(0, DOOR_H + 1.5, reach + 3.4), COLORS.Gold, Enum.Material.Metal)
 			for _, s in { -1, 1 } do
-				decorPart("CanopyBracket", Vector3.new(0.4, 2.2, 3.6), T * CFrame.new(s * 7, DOOR_H + 0.6, HALF + 2.8), COLORS.Dark, Enum.Material.Metal)
+				decorPart("CanopyBracket", Vector3.new(0.4, 2.2, 3.6), T * CFrame.new(s * 7, DOOR_H + 0.6, reach + 2.8), COLORS.Dark, Enum.Material.Metal)
 			end
-			local board = decorPart("EntranceSign", Vector3.new(12, 1.8, 0.2), T * CFrame.lookAt(Vector3.new(0, DOOR_H + 4.2, HALF + 1.2), Vector3.new(0, DOOR_H + 4.2, HALF + 3)), COLORS.Navy)
+			local board = decorPart("EntranceSign", Vector3.new(12, 1.8, 0.2), T * CFrame.lookAt(Vector3.new(0, DOOR_H + 4.2, reach + 1.2), Vector3.new(0, DOOR_H + 4.2, reach + 3)), COLORS.Navy)
 			textOn(board, Enum.NormalId.Front, side:upper() .. " ENTRANCE", COLORS.Gold, 0)
 		end
 	end
 
 	-- Юг: портик с 4 колоннами, фронтон и вывеска NIGHT MUSEUM
 	for _, x in { -13, -7, 7, 13 } do
-		column(x, HALF + 7.5, 12, COLORS.WhiteMarble, Enum.Material.Marble)
+		column(x, SOUTH + 7.5, 12, COLORS.WhiteMarble, Enum.Material.Marble)
 	end
-	local beam = solidPart("Portico", Vector3.new(32, 1.5, 7.5), CFrame.new(0, 12.75, HALF + 5.25), hex("EDE6D6"), Enum.Material.Marble)
+	local beam = solidPart("Portico", Vector3.new(32, 1.5, 7.5), CFrame.new(0, 12.75, SOUTH + 5.25), hex("EDE6D6"), Enum.Material.Marble)
 	textOn(beam, Enum.NormalId.Back, "NIGHT MUSEUM", COLORS.Gold, 0)
 	local left = Instance.new("WedgePart")
 	left.Name = "Pediment"
 	left.Anchored = true
 	left.Size = Vector3.new(7.5, 4, 16)
-	left.CFrame = CFrame.new(-8, 15.5, HALF + 5.25) * CFrame.Angles(0, math.rad(90), 0)
+	left.CFrame = CFrame.new(-8, 15.5, SOUTH + 5.25) * CFrame.Angles(0, math.rad(90), 0)
 	left.Color = hex("EDE6D6")
 	left.Material = Enum.Material.Marble
 	left.Parent = geometryFolder
 	local right = left:Clone()
-	right.CFrame = CFrame.new(8, 15.5, HALF + 5.25) * CFrame.Angles(0, math.rad(-90), 0)
+	right.CFrame = CFrame.new(8, 15.5, SOUTH + 5.25) * CFrame.Angles(0, math.rad(-90), 0)
 	right.Parent = geometryFolder
 	-- Площадь перед портиком и дорожка к домику охраны, фонари
-	solidPart("Plaza", Vector3.new(64, 0.2, 30), CFrame.new(0, 0.05, HALF + 16), COLORS.Stone, Enum.Material.Slate)
-	solidPart("Path", Vector3.new(8, 0.2, LOBBY.minZ - HALF - 31), CFrame.new(0, 0.05, (HALF + 31 + LOBBY.minZ) / 2), COLORS.Stone, Enum.Material.Slate)
-	for _, spot in { { -26, HALF + 16 }, { 26, HALF + 16 }, { -6, HALF + 40 }, { 6, HALF + 55 } } do
+	solidPart("Plaza", Vector3.new(64, 0.2, 30), CFrame.new(0, 0.05, SOUTH + 16), COLORS.Stone, Enum.Material.Slate)
+	for _, spot in { { -26, SOUTH + 16 }, { 26, SOUTH + 16 }, { -6, SOUTH + 40 }, { 6, SOUTH + 55 } } do
 		solidPart("LampPost", Vector3.new(0.5, 8, 0.5), CFrame.new(spot[1], 4, spot[2]), COLORS.Dark, Enum.Material.Metal)
 		newLamp(geometryFolder, Vector3.new(spot[1], 8.4, spot[2]), Vector3.new(1, 1, 1), Config.Lighting.LobbyLamp)
 	end
@@ -2224,7 +2195,7 @@ local function buildEntrances(entrances: Folder)
 		local wall = Instance.new("Part")
 		wall.Name = SIDE_NAMES[k] .. "GuardWall"
 		wall.Size = Vector3.new(DOOR_HALF * 2 + 1, DOOR_H + 1, WALL_T)
-		wall.CFrame = T * CFrame.new(0, (DOOR_H + 1) / 2, HALF + WALL_T / 2)
+		wall.CFrame = T * CFrame.new(0, (DOOR_H + 1) / 2, depth(k) + WALL_T / 2)
 		wall.Anchored = true
 		wall.Transparency = 1
 		wall.CanTouch = false
@@ -2237,8 +2208,8 @@ local function buildEntrances(entrances: Folder)
 	end
 	for k = 0, 3 do
 		local T = turn(k)
-		local position = T * Vector3.new(0, 3, HALF + 11)
-		local inside = T * Vector3.new(0, 3, HALF - 5)
+		local position = T * Vector3.new(0, 3, depth(k) + 11)
+		local inside = T * Vector3.new(0, 3, depth(k) - 5)
 		local side = SIDE_NAMES[k]
 		local wing = GameState.Wings[side]
 		local marker = newMarker(entrances, side, CFrame.lookAt(position, inside))
@@ -2246,10 +2217,10 @@ local function buildEntrances(entrances: Folder)
 		marker:SetAttribute("Side", side)
 		-- Где дверь и куда «наружу» (этап 5, блок E): турист пропадает, как только прошёл дверь
 		local outward = T:VectorToWorldSpace(Vector3.new(0, 0, 1))
-		marker:SetAttribute(GameState.EntranceAttr.DoorPoint, T * Vector3.new(0, 0, HALF))
+		marker:SetAttribute(GameState.EntranceAttr.DoorPoint, T * Vector3.new(0, 0, depth(k)))
 		marker:SetAttribute(GameState.EntranceAttr.DoorOutward, outward)
 		-- Дверь центра (этап 5, блок B): вход, пока крыло этой стороны закрыто. Точка — в тамбуре за дверью.
-		local inner = newMarker(entrances, side .. "Center", CFrame.lookAt(T * INNER_ENTRANCE, T * Vector3.new(0, 3, CENTER.maxZ - 6)))
+		local inner = newMarker(entrances, side .. "Center", CFrame.lookAt(T * Vector3.new(0,3,95), T * Vector3.new(0, 3, CENTER.maxZ - 6)))
 		inner:SetAttribute("Hall", GameState.Hall.Main)
 		inner:SetAttribute(GameState.EntranceAttr.UntilWing, wing)
 		inner:SetAttribute("Side", side)
@@ -2270,11 +2241,11 @@ local function cameraSpots(): { CameraSpot }
 		{ hall = GameState.Hall.Main, wall = Vector3.new(CENTER.maxX, 19, 30), normal = Vector3.new(-1, 0, 0), target = Vector3.new(-16, 2, -20) }, -- 2 Center Hall
 	}
 	local function rotated(k: number, hall: string, wall: Vector3, normal: Vector3, target: Vector3): CameraSpot
-		local T = turn(k)
+		local T = if hall==WING_HALLS[k] then hallFrame(k) else turn(k)
 		return { hall = hall, wall = T * wall, normal = T:VectorToWorldSpace(normal), target = T * target }
 	end
 	for k = 0, 3 do -- 3..6: входные холлы (работают, когда крыло куплено)
-		table.insert(spots, rotated(k, GameState.Wings[SIDE_NAMES[k]], Vector3.new(-10, 13, WING.Lobby.minZ), Vector3.new(0, 0, 1), Vector3.new(6, 2, 126)))
+		table.insert(spots, rotated(k, GameState.Wings[SIDE_NAMES[k]], Vector3.new(-8, 13, depth(k)-24), Vector3.new(0, 0, 1), Vector3.new(6, 2, depth(k)-3)))
 	end
 	for k = 0, 3 do -- 7..10: залы
 		table.insert(spots, rotated(k, WING_HALLS[k], Vector3.new(HALL_RECT.minX, 16.5, HALL_RECT.maxZ - 6), Vector3.new(1, 0, 0), Vector3.new(-30, 2, HALL_RECT.minZ + 10)))
@@ -2416,16 +2387,16 @@ local function buildGates(folder: Folder)
 				break
 			end
 		end
-		buildGate(folder, side .. "OuterGate", T * CFrame.new(0, 0, HALF - 0.5), side, "Outer", lobbyCamera)
+		buildGate(folder, side .. "OuterGate", T * CFrame.new(0, 0, depth(k) - 0.5), side, "Outer", lobbyCamera)
 	end
 end
 
----------------------------------------------------------------- лобби: домик охраны
+---------------------------------------------------------------- лобби: пост охраны
 
--- Лобби (блок B1): просторная комната охраны 50×40, закрытая — в музей команду переносит игра.
+-- Лобби (блок B1): пост охраны 44×47, закрытая — в музей команду переносит игра.
 -- Посередине светящийся круг START SHIFT (кто в нём — в команде, LobbyService), игроки появляются
 -- у южной стены лицом к кругу. Шкафчики у северной стены, над ними подсказка.
--- Снаружи — домик из песчаника с вывеской SECURITY к югу от площади музея.
+-- Пост изолирован от маршрутов посетителей, выход через старт смены.
 local function buildLobby(map: Folder, markers: Folder)
 	local r = LOBBY
 	local half = WALL_T / 2
@@ -2439,7 +2410,17 @@ local function buildLobby(map: Folder, markers: Folder)
 	spawn.Duration = 0 -- без защитного поля
 	spawn.Size = Vector3.new(6, 1, 6)
 	spawn.CFrame = CFrame.new(LOBBY_SPAWN)
-	spawn.Color = COLORS.Steel
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	for _,side in {-1,1} do
+		decorPart("LobbyTrim",Vector3.new(.25,.06,36),CFrame.new(-38+side*9,.034,86),COLORS.Gold,Enum.Material.Metal).CanQuery=false
+		for _,z in {73,86,99} do
+			local frame=CFrame.new(-38+side*21.8,6,z)
+			decorPart("LobbyPennant",Vector3.new(.12,7,4),frame,COLORS.Navy,Enum.Material.Fabric).CanQuery=false
+			decorPart("LobbyCrest",Vector3.new(.2,1.8,1.8),frame*CFrame.Angles(math.pi/4,0,0),COLORS.Gold,Enum.Material.Metal).CanQuery=false
+		end
+	end
+	decorPart("LobbyRunner",Vector3.new(7,.055,16),CFrame.new(-38,.03,94),hex("8C2342"),Enum.Material.Fabric).CanQuery=false
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = markers
 
@@ -2467,11 +2448,11 @@ local function buildLobby(map: Folder, markers: Folder)
 	local locker = {
 		{ size = Vector3.new(3, 7, 2), offset = CFrame.new(0, 3.5, 0), color = COLORS.Steel },
 	}
-	for x = -20, 20, 4 do
+	for x = -54, -22, 4 do
 		local position = Vector3.new(x, 0, r.minZ + 1.5)
 		placeModel(MapSchema.Models.Locker, CFrame.lookAt(position, position + Vector3.new(0, 0, 1)), locker)
 	end
-	local sign = solidPart("LobbySign", Vector3.new(30, 2.5, 0.2), CFrame.new(0, 9.5, r.minZ + half + 0.1), COLORS.Navy)
+	local sign = solidPart("LobbySign", Vector3.new(30, 2.5, 0.2), CFrame.new(-38, 9.5, r.minZ + half + 0.1), COLORS.Navy)
 	sign.CanCollide = false
 	textOn(sign, Enum.NormalId.Back, "STAND IN THE CIRCLE TO START YOUR SHIFT", COLORS.Gold, 0)
 
@@ -2490,15 +2471,7 @@ local function buildLobby(map: Folder, markers: Folder)
 		newLamp(propsFolder, Vector3.new(r.minX + half + 0.2, 10, z), alongZ, Config.Lighting.LobbyLamp)
 		newLamp(propsFolder, Vector3.new(r.maxX - half - 0.2, 10, z), alongZ, Config.Lighting.LobbyLamp)
 	end
-	newLamp(propsFolder, Vector3.new(0, 10, r.maxZ - half - 0.2), alongX, Config.Lighting.LobbyLamp)
-
-	-- Снаружи: вывеска SECURITY и дверь-обманка на северной стене (к музею)
-	local outside = r.minZ - WALL_T - 0.05
-	local board = decorPart("SecuritySign", Vector3.new(14, 2.4, 0.2), CFrame.lookAt(Vector3.new(0, 10.5, outside), Vector3.new(0, 10.5, outside - 1)), COLORS.Navy)
-	textOn(board, Enum.NormalId.Front, "SECURITY", COLORS.Gold, 0)
-	decorPart("FakeDoor", Vector3.new(5, 8, 0.2), CFrame.new(0, 4, outside), COLORS.DarkWood, Enum.Material.Wood)
-	decorPart("FakeDoorKnob", Vector3.new(0.4, 0.4, 0.4), CFrame.new(1.8, 4, outside - 0.2), COLORS.Gold, Enum.Material.Metal)
-	newLamp(propsFolder, Vector3.new(0, 8.6, outside - 0.4), Vector3.new(1.2, 0.5, 0.4), Config.Lighting.LobbyLamp)
+	newLamp(propsFolder, Vector3.new(-38, 10, r.maxZ - half - 0.2), alongX, Config.Lighting.LobbyLamp)
 end
 
 ---------------------------------------------------------------- стенд MUSEUM MAP во входных холлах
@@ -2537,14 +2510,14 @@ local function museumMapBoard(cframe: CFrame, here: Vector3)
 	title.Text = "MUSEUM MAP"
 	title.Parent = gui
 	local plan = guiFrame(gui, UDim2.fromScale(0.03, 0.05), UDim2.fromScale(0.56, 0.9), hex("141B2E"), 1)
-	local size = 2 * HALF
+	local size = 2 * EAST
 	local function toPlan(x: number, z: number): (number, number)
-		return (x + HALF) / size, (z + HALF) / size
+		return (x + EAST) / size, (z + SOUTH) / (2*SOUTH)
 	end
 	for _, room in builtRooms do
 		local color = PLAN_COLORS[room.kind]
 		local r = room.rect
-		if color and math.abs(r.minX) <= HALF and math.abs(r.maxZ) <= HALF then
+		if color and math.abs(r.minX) <= EAST and math.abs(r.maxZ) <= SOUTH then
 			local u0, v0 = toPlan(r.minX, r.minZ)
 			local u1, v1 = toPlan(r.maxX, r.maxZ)
 			local frame = guiFrame(plan, UDim2.fromScale(u0, v0), UDim2.fromScale(u1 - u0, v1 - v0), hex(color), 2)
@@ -2639,6 +2612,8 @@ function MapBuilder.build(): Instance
 
 	solidPart("Ground", Vector3.new(900, 1, 900), CFrame.new(0, -0.55, 0), COLORS.Ground, Enum.Material.Grass)
 
+	table.clear(doorways)
+	table.clear(builtRooms)
 	-- Сначала все проходы: комнаты находят их на своих стенах
 	for k = 0, 3 do
 		addWingDoorways(k)
@@ -2646,6 +2621,17 @@ function MapBuilder.build(): Instance
 	addDoorway(0, STAFF_DOOR.x, STAFF_DOOR.z1, STAFF_DOOR.x, STAFF_DOOR.z2, OPENING_H) -- C1 → служебный коридор
 	addDoorway(0, ARMORY.minX - 1, STAFF_DOOR.z1, ARMORY.minX - 1, STAFF_DOOR.z2, OPENING_H) -- коридор → оружейная
 
+	for _,sx in {-1,1} do
+		addDoorway(0,sx*15,-95,sx*15,-85,OPENING_H)
+		local room=rect(if sx<0 then -60 else 16,if sx<0 then -16 else 60,-109,-62)
+		local name=if sx<0 then "LOUNGE" else "ARCHIVE"
+		buildRoom({name=name,rect=room,height=LOBBY_H,style=STYLES.Lobby,floorColor=COLORS.Parquet,floorMaterial=Enum.Material.WoodPlanks,hall=GameState.Wings.North,area=name,lampSpacing=24},"Lobby")
+		wallSign(Vector3.new(sx*14,11,-90),Vector3.new(-sx,0,0),9,1.4,name)
+		for _,z in {-101,-75} do
+			plant(sx*55,z)
+			placeModel(if sx<0 then MapSchema.Models.Bench else MapSchema.Models.DisplayCase,CFrame.new(sx*39,0,z),if sx<0 then BENCH_STUB else DISPLAY_CASE_STUB)
+		end
+	end
 	buildCenter(map, exhibits, markers)
 	for k = 0, 3 do
 		buildWing(k, doorsFolder)
@@ -2662,8 +2648,8 @@ function MapBuilder.build(): Instance
 	-- Стенды MUSEUM MAP — когда все комнаты уже построены
 	for k = 0, 3 do
 		local T = turn(k)
-		local point = T * Vector3.new(6, 7, WING.Lobby.minZ)
-		museumMapBoard(CFrame.lookAt(point, point + T:VectorToWorldSpace(Vector3.new(0, 0, 1))), T * Vector3.new(0, 0, HALF))
+		local point=T*Vector3.new(-wingWidth(k)+.25,6,depth(k)-18)
+		museumMapBoard(CFrame.lookAt(point,point+T:VectorToWorldSpace(Vector3.xAxis)),point)
 	end
 
 	-- Охрана появляется перед Моной Лизой лицом к югу — к перегородкам и южной двери (этап 5, блок B)

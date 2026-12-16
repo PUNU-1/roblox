@@ -1,15 +1,12 @@
 -- Ощущение поимки (блок R4, решение 118). Только картинка и звук: кто кого поймал, решает сервер (CatchService).
 --  • Свой подкат попал (CatchFx "Hit"): стоп-кадр Catch.HitStopSeconds (воры замирают — NpcAnimator), поле зрения
 --    дёргается, тряска. Громила оттолкнул ("Bounce") — подсказка «сначала шокер».
---  • У всех: над сбитым вором BAM! и кружатся звёздочки, пока лежит; вор в наручниках на коленях кричит (пузырь
---    из атрибута Plea), из него вылетают монетки; полиция забирает (атрибут PoliceAt) — сине-красная вспышка и свисток.
---  • У того, кто заковал ("Arrest", value — номер в серии): штамп ARRESTED! и DOUBLE / TRIPLE ARREST!.
+--  • У всех: над сбитым вором BAM! и кружатся звёздочки, пока лежит; вор в наручниках на коленях показывает реплику.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -23,16 +20,12 @@ local Theme = require(UI:WaitForChild("Theme"))
 local CameraShake = require(script.Parent:WaitForChild("CameraShake"))
 
 local Catch = Config.Catch
-local Sounds = Config.Sounds
 local ThiefAttr = GameState.ThiefAttr
 local Anim = GameState.ThiefAnim
 local localPlayer = Players.LocalPlayer
 
 local YELLOW = Color3.fromHex("FFD23F")
-local RED = Color3.fromHex("E03A3A")
-local BLUE = Color3.fromHex("3A7BFF")
 local DARK = Color3.fromHex("1B1B24")
-local GOLD = Color3.fromHex("F2C230")
 
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "CatchFx"
@@ -45,44 +38,6 @@ end
 local function headOf(model: Model): BasePart?
 	local head = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart")
 	return if head and head:IsA("BasePart") then head else nil
-end
-
-local function playAt(id: string, at: Vector3, volume: number, speed: number?)
-	if id == "" then
-		return
-	end
-	local holder = Instance.new("Part")
-	holder.Name = "CatchSound"
-	holder.Size = Vector3.new(0.2, 0.2, 0.2)
-	holder.Transparency = 1
-	holder.Anchored = true
-	holder.CanCollide = false
-	holder.CanQuery = false
-	holder.CanTouch = false
-	holder.CFrame = CFrame.new(at)
-	holder.Parent = fxFolder
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = volume
-	sound.PlaybackSpeed = speed or 1
-	sound.RollOffMaxDistance = 90
-	Theme.bindEffects(sound)
-	sound.Parent = holder
-	sound:Play()
-	Debris:AddItem(holder, 4)
-end
-
-local function playLocal(id: string, volume: number)
-	if id == "" then
-		return
-	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = volume
-	Theme.bindEffects(sound)
-	sound.Parent = SoundService
-	sound:Play()
-	Debris:AddItem(sound, 4)
 end
 
 -- Комикс-надпись над головой: выпрыгивает, чуть качается и тает.
@@ -166,106 +121,7 @@ local function showHint(text: string)
 	end)
 end
 
----------------------------------------------------------------- штамп ARRESTED! и серия
-
-local stampGui = Theme.screenGui("ArrestStamp", 7)
-local stamp = Instance.new("Frame")
-stamp.Name = "Stamp"
-stamp.AnchorPoint = Vector2.new(0.5, 0.5)
-stamp.Position = UDim2.fromScale(0.5, 0.36)
-stamp.Size = UDim2.fromScale(0.34, 0.12)
-stamp.BackgroundTransparency = 1
-stamp.Rotation = -8
-stamp.Visible = false
-stamp.Parent = stampGui
-local stampAspect = Instance.new("UIAspectRatioConstraint")
-stampAspect.AspectRatio = 3.6
-stampAspect.Parent = stamp
-local stampStroke = Instance.new("UIStroke")
-stampStroke.Color = RED
-stampStroke.Thickness = 6
-stampStroke.Parent = stamp
-local stampCorner = Instance.new("UICorner")
-stampCorner.CornerRadius = UDim.new(0, 12)
-stampCorner.Parent = stamp
-local stampLabel = Instance.new("TextLabel")
-stampLabel.BackgroundTransparency = 1
-stampLabel.Size = UDim2.new(1, -16, 1, -12)
-stampLabel.Position = UDim2.fromOffset(8, 6)
-stampLabel.Font = Enum.Font.FredokaOne
-stampLabel.TextScaled = true
-stampLabel.Text = "ARRESTED!"
-stampLabel.TextColor3 = RED
-stampLabel.Parent = stamp
-local stampScale = Instance.new("UIScale")
-stampScale.Parent = stamp
-local comboLabel = Instance.new("TextLabel")
-comboLabel.Name = "Combo"
-comboLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-comboLabel.Position = UDim2.fromScale(0.5, 0.48)
-comboLabel.Size = UDim2.fromScale(0.5, 0.07)
-comboLabel.BackgroundTransparency = 1
-comboLabel.Font = Enum.Font.FredokaOne
-comboLabel.TextScaled = true
-comboLabel.TextColor3 = YELLOW
-comboLabel.TextStrokeColor3 = DARK
-comboLabel.TextStrokeTransparency = 0
-comboLabel.Visible = false
-comboLabel.Parent = stampGui
-local comboScale = Instance.new("UIScale")
-comboScale.Parent = comboLabel
-local stampToken = 0
-
-local function comboTitle(count: number): string
-	local titles = Catch.Combo.Titles
-	if count <= #titles then
-		return titles[count]
-	end
-	return ("%d ARRESTS IN A ROW!"):format(count)
-end
-
-local function showStamp(count: number)
-	stampToken += 1
-	local token = stampToken
-	stamp.Visible = true
-	stampLabel.TextTransparency = 0
-	stampStroke.Transparency = 0
-	stampScale.Scale = 2.3
-	stamp.Rotation = -8 + math.random(-4, 4)
-	TweenService:Create(stampScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	local title = if count >= 2 then comboTitle(count) else ""
-	if title ~= "" then
-		local multipliers = Catch.Combo.Multipliers
-		local multiplier = multipliers[math.min(count, #multipliers)] or 1
-		comboLabel.Text = ("%s  x%s"):format(title, tostring(multiplier))
-		comboLabel.TextTransparency = 0
-		comboLabel.TextStrokeTransparency = 0
-		comboLabel.Visible = true
-		comboScale.Scale = 0.3
-		TweenService:Create(comboScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		playLocal(Sounds.ComboArrest, Sounds.ComboArrestVolume)
-	else
-		comboLabel.Visible = false
-	end
-	local hold = Catch.StampSeconds * 0.6
-	task.delay(hold, function()
-		if stampToken ~= token then
-			return
-		end
-		local fade = TweenInfo.new(Catch.StampSeconds - hold)
-		TweenService:Create(stampLabel, fade, { TextTransparency = 1 }):Play()
-		TweenService:Create(stampStroke, fade, { Transparency = 1 }):Play()
-		TweenService:Create(comboLabel, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		task.delay(Catch.StampSeconds - hold, function()
-			if stampToken == token then
-				stamp.Visible = false
-				comboLabel.Visible = false
-			end
-		end)
-	end)
-end
-
-Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target, value)
+Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target)
 	if kind == "Hit" then
 		localPlayer:SetAttribute(GameState.PlayerAttr.HitStopUntil, now() + Catch.HitStopSeconds)
 		fovOffset = Catch.HitFovKick
@@ -274,12 +130,11 @@ Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target, 
 		local isBoss = typeof(target) == "Instance" and target:GetAttribute(GameState.ThiefAttr.Kind) == "Mastermind"
 		showHint(if isBoss then "MASTERMIND! PUSH FROM BEHIND OR USE THE TASER" else "TOO STRONG! PUSH FROM BEHIND OR USE THE TASER")
 		CameraShake.shake(Catch.HitShake * 0.7, 0.2)
-	elseif kind == "Arrest" then
-		showStamp(if typeof(value) == "number" then value else 1)
+
 	end
 end)
 
----------------------------------------------------------------- у всех: BAM!, звёздочки, пузырь, монетки, полиция
+---------------------------------------------------------------- у всех: BAM!, звёздочки, пузырь
 
 local function starsOver(model: Model): BillboardGui?
 	local head = headOf(model)
@@ -356,98 +211,7 @@ local function pleaBubble(model: Model, text: string): BillboardGui?
 	return billboard
 end
 
-type Coin = { part: BasePart, start: Vector3, velocity: Vector3, spin: number, born: number }
-local coins: { Coin } = {}
-
-local function coinBurst(model: Model)
-	local head = headOf(model)
-	if not head then
-		return
-	end
-	local count = Catch.CoinCount
-	if localPlayer:GetAttribute(GameState.PlayerAttr.SettingLowGraphics) == true then
-		count = math.max(2, math.floor(count / 2))
-	end
-	for i = 1, count do
-		local part = Instance.new("Part")
-		part.Name = "Coin"
-		part.Shape = Enum.PartType.Cylinder
-		part.Size = Vector3.new(0.12, 0.7, 0.7)
-		part.Color = GOLD
-		part.Material = Enum.Material.Neon
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.CFrame = CFrame.new(head.Position)
-		part.Parent = fxFolder
-		local angle = (i / count) * math.pi * 2 + math.random() * 0.6
-		local velocity = Vector3.new(math.cos(angle) * 6, 11 + math.random() * 4, math.sin(angle) * 6)
-		table.insert(coins, { part = part, start = head.Position, velocity = velocity, spin = 8 + math.random() * 8, born = os.clock() })
-	end
-end
-
-RunService.Heartbeat:Connect(function()
-	local clock = os.clock()
-	for index = #coins, 1, -1 do
-		local coin = coins[index]
-		local t = clock - coin.born
-		if t >= Catch.CoinSeconds then
-			coin.part:Destroy()
-			table.remove(coins, index)
-		else
-			local position = coin.start + coin.velocity * t + Vector3.new(0, -24, 0) * (t * t / 2)
-			coin.part.CFrame = CFrame.new(position) * CFrame.Angles(0, t * coin.spin, math.pi / 2)
-			coin.part.Transparency = math.clamp((t / Catch.CoinSeconds - 0.6) / 0.4, 0, 1)
-		end
-	end
-end)
-
-local function policeFlash(model: Model)
-	local root = model:FindFirstChild("HumanoidRootPart") or headOf(model)
-	if not (root and root:IsA("BasePart")) then
-		return
-	end
-	local at = root.Position
-	local flash = Instance.new("Part")
-	flash.Name = "PoliceFlash"
-	flash.Shape = Enum.PartType.Ball
-	flash.Size = Vector3.new(2, 2, 2)
-	flash.CFrame = CFrame.new(at)
-	flash.Material = Enum.Material.Neon
-	flash.Color = RED
-	flash.Transparency = 0.25
-	flash.Anchored = true
-	flash.CanCollide = false
-	flash.CanQuery = false
-	flash.CanTouch = false
-	flash.CastShadow = false
-	flash.Parent = fxFolder
-	local light = Instance.new("PointLight")
-	light.Range = 18
-	light.Brightness = 4
-	light.Color = RED
-	light.Parent = flash
-	playAt(Sounds.PoliceWhistle, at, Sounds.PoliceWhistleVolume, Sounds.PoliceWhistleSpeed)
-	local seconds = Catch.PoliceFlashSeconds
-	TweenService:Create(flash, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(7, 7, 7),
-		Transparency = 1,
-	}):Play()
-	task.spawn(function()
-		local started = os.clock()
-		while os.clock() - started < seconds and flash.Parent do
-			local blue = math.floor((os.clock() - started) / 0.1) % 2 == 1
-			flash.Color = if blue then BLUE else RED
-			light.Color = flash.Color
-			task.wait()
-		end
-		flash:Destroy()
-	end)
-end
-
-type Watch = { conns: { RBXScriptConnection }, stars: BillboardGui?, plea: BillboardGui?, lastAnim: any, police: boolean }
+type Watch = { conns: { RBXScriptConnection }, stars: BillboardGui?, plea: BillboardGui?, lastAnim: any }
 local watches: { [Model]: Watch } = {}
 
 local function clearStars(watch: Watch)
@@ -476,7 +240,7 @@ local function watchThief(model: Instance)
 	if not model:IsA("Model") or watches[model] or model:GetAttribute(ThiefAttr.FakeAlarm) == true then
 		return
 	end
-	local watch: Watch = { conns = {}, stars = nil, plea = nil, lastAnim = model:GetAttribute(GameState.NpcAttr.AnimState), police = false }
+	local watch: Watch = { conns = {}, stars = nil, plea = nil, lastAnim = model:GetAttribute(GameState.NpcAttr.AnimState) }
 	watches[model] = watch
 	local function fresh(): boolean
 		-- Состояние только что началось (не старое, увиденное при входе в игру)
@@ -498,9 +262,7 @@ local function watchThief(model: Instance)
 		else
 			clearStars(watch)
 		end
-		if anim == Anim.Arrest and fresh() then
-			coinBurst(model)
-		end
+
 	end
 	local function onPlea()
 		local text = model:GetAttribute(ThiefAttr.Plea)
@@ -508,16 +270,8 @@ local function watchThief(model: Instance)
 			watch.plea = pleaBubble(model, text)
 		end
 	end
-	local function onPolice()
-		local at = model:GetAttribute(ThiefAttr.PoliceAt)
-		if typeof(at) == "number" and not watch.police and now() - at < 1 then
-			watch.police = true
-			policeFlash(model)
-		end
-	end
 	table.insert(watch.conns, model:GetAttributeChangedSignal(GameState.NpcAttr.AnimState):Connect(onAnim))
 	table.insert(watch.conns, model:GetAttributeChangedSignal(ThiefAttr.Plea):Connect(onPlea))
-	table.insert(watch.conns, model:GetAttributeChangedSignal(ThiefAttr.PoliceAt):Connect(onPolice))
 	if watch.lastAnim == Anim.Tackled then
 		watch.stars = starsOver(model)
 	end

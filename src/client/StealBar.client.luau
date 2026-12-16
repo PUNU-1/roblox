@@ -82,7 +82,7 @@ local connection = RunService.Heartbeat:Connect(function()
 	local left = if typeof(endsAt) == "number" and endsAt > 0 then endsAt - Workspace:GetServerTimeNow() else 0
 	billboard.Enabled = left > 0
 	if left > 0 then
-		fill.Size = UDim2.fromScale(math.clamp(1 - left / Config.Thief.StealSeconds, 0, 1), 1)
+		fill.Size = UDim2.fromScale(math.clamp(1 - left / math.max(.01,tonumber(painting:GetAttribute("StealDuration")) or Config.Thief.StealSeconds), 0, 1), 1)
 	end
 end)
 

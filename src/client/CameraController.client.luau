@@ -209,7 +209,8 @@ local panel = Theme.new("Frame", {
 	BackgroundColor3 = Colors.Navy,
 	ZIndex = 2,
 	Parent = gui,
-}, { Theme.corner(24), Theme.stroke(Colors.Dark, 4), Theme.padding(14) })
+})
+Theme.passPanel(panel, Colors.Turquoise, 14)
 
 local buttonsFrame = Theme.new("Frame", {
 	Size = UDim2.fromScale(0.28, 1),

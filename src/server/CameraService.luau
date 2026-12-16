@@ -392,6 +392,18 @@ local function repairOne(camera: Camera, player: Player)
 	ProgressService.cameraRepaired(player) -- задание «почини камеру» (этап 6, блок H1)
 end
 
+function CameraService.autoRepair(player: Player): boolean
+ for _, point in points do
+  if isOwned(point) and point:GetAttribute(Attr.Broken) == true then
+   point:SetAttribute(Attr.Broken, false)
+   refreshRepair()
+   ProgressService.cameraRepaired(player)
+   return true
+  end
+ end
+ return false
+end
+
 function CameraService.repairAll()
 	for _, point in points do
 		point:SetAttribute(Attr.Broken, false)
@@ -429,6 +441,21 @@ function CameraService.restore(names: { string })
 		end
 	end
 	refreshAll()
+end
+
+function CameraService.saveDeposits(data: { [string]: number })
+ for _, camera in cameras do
+  if not isOwned(camera.point) and camera.paid > 0 then data["Camera/" .. camera.point.Name] = camera.paid end
+ end
+end
+
+function CameraService.restoreDeposits(data: { [string]: number })
+ for _, camera in cameras do
+  if not isOwned(camera.point) then
+   camera.paid = math.clamp(math.floor(tonumber(data["Camera/" .. camera.point.Name]) or 0), 0, Cameras.Price - 1)
+  end
+ end
+ refreshAll()
 end
 
 function CameraService.reset()

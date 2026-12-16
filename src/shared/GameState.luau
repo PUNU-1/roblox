@@ -29,6 +29,13 @@ GameState.Role = {
 	Assault = "Assault",
 	Detective = "Detective",
 	Keeper = "Keeper",
+ Guide = "Guide",
+ Engineer = "Engineer",
+ Scientist = "Scientist",
+ Curator = "Curator",
+ Phantom = "Phantom",
+ Timekeeper = "Timekeeper",
+
 }
 
 -- Описание класса из Config.Classes (Title, Ability, числа). nil — такого класса нет.
@@ -120,6 +127,7 @@ GameState.PadAttr = {
 }
 
 GameState.PadState = {
+	Creating = "Creating",
 	Open = "Open", -- ждёт игроков, идёт отсчёт
 	Launching = "Launching", -- команда телепортируется
 	Blocked = "Blocked", -- телепорт не работает (Studio) или не удался: надпись, потом снова Open

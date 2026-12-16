@@ -59,7 +59,7 @@ local window: PixelWindow.Window
 
 window = PixelWindow.new({
 	name = "Stats",
-	title = "TEAM STATS",
+	title = "SHIFT REPORT   /   TEAM",
 	width = Settings.WindowWidth,
 	height = Settings.WindowHeight,
 	displayOrder = 4,
@@ -205,7 +205,7 @@ local function cellLabel(parent: Frame, col: ColumnDef, size: number, color: Col
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 5,
 		Parent = parent,
-	}, size, 1)
+	}, math.max(13,size), 1)
 end
 
 local function ensureRow(index: number): RowView
@@ -383,11 +383,11 @@ refresh = function()
 		local isSelf = player == localPlayer
 		local prestige = math.clamp(attrNum(player, PlayerAttr.Prestige), 0, Config.Prestige.Max)
 		local prestigeColor = if prestige > 0 then Progress.prestigeColor(prestige) else Colors.Gray
-		PixelIcon.recolor(view.box, 2, if isSelf then Colors.Gold elseif prestige > 0 then prestigeColor else Colors.Gray)
-		PixelIcon.recolor(view.box, 3, if isSelf then Colors.NavyLight else Colors.Navy)
+		PixelIcon.recolor(view.box, 2, if isSelf then Colors.Turquoise elseif prestige > 0 then prestigeColor else Colors.NavyLight)
+		PixelIcon.recolor(view.box, 3, if isSelf then Colors.NavyLight elseif index % 2 == 0 then Colors.Navy else Colors.Dark)
 
 		view.nameLabel.Text = if isSelf then player.DisplayName .. " (YOU)" else player.DisplayName
-		view.nameLabel.TextColor3 = if isSelf then Colors.Gold else Colors.White
+		view.nameLabel.TextColor3 = if isSelf then Colors.Turquoise else Colors.Marble
 
 		local role = GameState.roleOf(player)
 		local info = GameState.classInfo(role)
@@ -471,7 +471,7 @@ local function updateButtonState()
 	statsButton.root.Visible = allowed
 	if allowed then
 		local onShift = localPlayer:GetAttribute(PlayerAttr.InRound) == true
-		local rightOffset = if onShift then 12 + statsButton.width() + Settings.ButtonGap else 12
+		local rightOffset = if onShift and GameState.phase() == Phase.Day then 12 + statsButton.width() + Settings.ButtonGap else 12
 		statsButton.root.Position = UDim2.new(1, -rightOffset, 0, 62)
 	elseif window.isOpen() then
 		window.close()

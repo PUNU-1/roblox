@@ -188,45 +188,6 @@ function Fx.wire(from: Vector3, to: Vector3, color: Color3?, hasHit: boolean?)
 	end
 end
 
--- Арест (этап 7, L3): звёздочки и вспышка над пойманным вором.
-function Fx.arrest(model: Model)
-	local head = model:FindFirstChild("Head")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	local centerPos: Vector3? = if head and head:IsA("BasePart")
-		then head.Position + Vector3.new(0, 1.0, 0)
-		elseif root and root:IsA("BasePart") then root.Position + Vector3.new(0, 2.5, 0)
-		else nil
-	if not centerPos then
-		return
-	end
-	local cfg = Effects.ArrestFx
-	local flash = quietPart("ArrestFlash", Vector3.new(0.5, 0.5, 0.5), CFrame.new(centerPos), cfg.FlashColor)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = flash
-	flash.Transparency = 0.15
-	if not isLowGraphics() then
-		local light = Instance.new("PointLight")
-		light.Color = cfg.FlashColor
-		light.Range = 9
-		light.Brightness = 2.5
-		light.Parent = flash
-		Debris:AddItem(light, cfg.FlashSeconds)
-	end
-	fade(flash, cfg.FlashSeconds, Vector3.new(cfg.FlashSize, cfg.FlashSize, cfg.FlashSize))
-	emitSparks(
-		centerPos,
-		cfg.StarColor,
-		Color3.new(1, 1, 1),
-		cfg.StarCount,
-		cfg.StarSpeed,
-		cfg.StarLifetime,
-		0.55,
-		180,
-		"rbxasset://textures/particles/sparkles_main.dds"
-	)
-end
-
 -- Награда за арест («+$5»): видит только тот, кто поймал вора.
 function Fx.arrestReward(model: Model, amount: number)
 	local head = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart")
@@ -313,7 +274,6 @@ end
 local watchingThieves = false
 type ThiefWatch = {
 	conns: { RBXScriptConnection },
-	arrested: boolean,
 	rewardShown: boolean,
 	lastSlowedUntil: number,
 }
@@ -339,7 +299,6 @@ local function watchThief(instance: Instance)
 	end
 	local entry: ThiefWatch = {
 		conns = {},
-		arrested = false,
 		rewardShown = false,
 		lastSlowedUntil = tonumber(instance:GetAttribute("SlowedUntil")) or 0,
 	}
@@ -378,10 +337,6 @@ local function watchThief(instance: Instance)
 		if instance:GetAttribute(GameState.NpcAttr.AnimState) ~= GameState.ThiefAnim.Arrest then
 			return
 		end
-		if not entry.arrested then
-			entry.arrested = true
-			Fx.arrest(instance)
-		end
 		local reward = instance:GetAttribute(GameState.ThiefAttr.ArrestReward)
 		if not entry.rewardShown and localPlayer and instance:GetAttribute(GameState.ThiefAttr.ArrestedBy) == localPlayer.UserId
 			and typeof(reward) == "number"
@@ -407,7 +362,6 @@ local function watchThief(instance: Instance)
 		if typeof(startedAt) == "number" and Workspace:GetServerTimeNow() - startedAt < 0.5 then
 			checkArrest()
 		else
-			entry.arrested = true
 			entry.rewardShown = true
 		end
 	end

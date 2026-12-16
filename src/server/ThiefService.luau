@@ -96,6 +96,7 @@ type Thief = {
 	pathTarget: Vector3?,
 	pathTime: number,
 	computing: boolean,
+	escapeAt: number,
 	stealStarted: number,
 	target: ExhibitService.Exhibit?, -- какой экспонат крадёт
 	fleeUntil: number,
@@ -171,7 +172,8 @@ end
 function ThiefService.guardPositions(): { Vector3 }
 	local list = {}
 	for _, player in RoleService.participants() do
-		local character = player.Character
+  if (tonumber(player:GetAttribute("VeilUntil")) or 0) > now() then continue end
+  local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		-- Лежащий без сил охранник воров не пугает и не сторожит (блок 4)
@@ -453,7 +455,8 @@ local function watched(thief: Thief): boolean
 	local ignore: { Instance } = { folder }
 	local eyes = {}
 	for _, player in RoleService.participants() do
-		local character = player.Character
+  if (tonumber(player:GetAttribute("VeilUntil")) or 0) > now() then continue end
+  local character = player.Character
 		if character then
 			table.insert(ignore, character)
 			local guardHead = character:FindFirstChild("Head")
@@ -622,7 +625,8 @@ end
 local function guardToPunch(thief: Thief): Player?
 	local best, bestDistance = nil, math.huge
 	for _, player in RoleService.participants() do
-		local character = player.Character
+  if (tonumber(player:GetAttribute("VeilUntil")) or 0) > now() then continue end
+  local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") and inFront(thief, player, thief.info.PunchRange) then
 			local distance = flatDistance(root.Position, thief.root.Position)
@@ -703,6 +707,10 @@ end
 -- Вор вынес экспонат из музея (через дверь или по верёвке на крышу). Мона Лиза — игра окончена,
 -- дешёвый экспонат пропадает, вор уходит. Возвращает true, если вора уже убрали.
 local function getAway(thief: Thief, carried: ExhibitService.Exhibit): boolean
+	if now() < thief.escapeAt then
+		stand(thief)
+		return false
+	end
 	Audio.siren()
 	if carried.isMain then
 		thief.state = "Escaped"
@@ -1017,7 +1025,8 @@ local function litBy(thief: Thief): Vector3?
 	end
 	local params: RaycastParams? = nil
 	for _, player in RoleService.participants() do
-		local character = player.Character
+  if (tonumber(player:GetAttribute("VeilUntil")) or 0) > now() then continue end
+  local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local head = character and character:FindFirstChild("Head")
 		if player:GetAttribute(GameState.PlayerAttr.FlashlightOn) == true and not RoleService.isDowned(player)
@@ -1291,7 +1300,7 @@ local function updateThief(thief: Thief)
 		if not target or target.stealer ~= model then
 			ExhibitService.cancelSteal(model)
 			thief.state = "Approach"
-		elseif now() - thief.stealStarted >= ThiefConfig.StealSeconds then
+		elseif now() - thief.stealStarted >= target.model:GetAttribute("StealDuration") then
 			if ExhibitService.take(target, model) then
 				startEscape(thief, target)
 			else
@@ -1319,7 +1328,10 @@ local function updateThief(thief: Thief)
 				moveTowards(thief, exit, speedFor(thief, ThiefConfig.CarrySpeed))
 			end
 		elseif exit and carried then
-			if flatDistance(position, exit) < ThiefConfig.EscapeReachDistance then
+			-- Keep the carrier inside the playable area during the response window.
+			if now()<thief.escapeAt and flatDistance(position,exit)<(if rope then 5 else 19) then
+				stand(thief)
+			elseif flatDistance(position, exit) < ThiefConfig.EscapeReachDistance then
 				if rope and special then
 					thief.state = "Ascend" -- лезет по верёвке на крышу с добычей
 					special.started = now()
@@ -1536,6 +1548,7 @@ function ThiefService.spawnSpecial(options: Options): Model?
 		pathTarget = nil,
 		pathTime = 0,
 		computing = false,
+		escapeAt = ExhibitService.escapeDeadline(),
 		stealStarted = 0,
 		target = nil,
 		fleeUntil = 0,
