@@ -60,9 +60,9 @@ local STYLES: { [string]: WallStyle } = {
 	Corridor = { wall = hex("26586B"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("593420"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Lobby = { wall = hex("F2E5C8"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
 	Sculptures = { wall = hex("A85E44"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("D8CEBA"), trim = hex("FBF8F1"), trimMaterial = Enum.Material.Marble },
-	Dinosaurs = { wall = hex("225644"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("7D522D"), trim = hex("A37648"), trimMaterial = Enum.Material.Wood },
-	Jewelry = { wall = hex("4C2678"), wallMaterial = Enum.Material.Fabric, wainscot = hex("331D14"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
-	Space = { wall = hex("182452"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("101838"), trim = hex("2CE6D8"), trimMaterial = Enum.Material.Neon },
+	Dinosaurs = { wall = hex("9E7B52"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("5B4532"), trim = hex("7A5838"), trimMaterial = Enum.Material.Wood },
+	Jewelry = { wall = hex("5E1629"), wallMaterial = Enum.Material.Fabric, wainscot = hex("2B1710"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
+	Space = { wall = hex("0E193A"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("091026"), trim = COLORS.Turquoise, trimMaterial = Enum.Material.Neon },
 	Staff = { wall = hex("4B5873"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("2C3445"), trim = hex("9AA6BC"), trimMaterial = Enum.Material.Metal },
 	Armory = { wall = hex("3B4659"), wallMaterial = Enum.Material.Concrete, wainscot = hex("283040"), trim = hex("E63946"), trimMaterial = Enum.Material.Metal },
 	Guard = { wall = hex("243B6B"), wallMaterial = Enum.Material.SmoothPlastic, wainscot = hex("663B1E"), trim = COLORS.Gold, trimMaterial = Enum.Material.Metal },
@@ -1877,15 +1877,61 @@ local function buildWing(k: number, doorsFolder: Folder)
 		local spot=at(s*(halfWidth-2.3),0,reach-5)
 		if k~=0 or s<0 then plant(spot.X,spot.Z) end
 	end
-	local WING_SIGN_INFO: { [number]: { title: string, sub: string, card: string } } = {
-		[0] = { title = "SOUTH WING", sub = "ENTRANCE • STAFF", card = "S" },
-		[1] = { title = "WEST WING", sub = "SCULPTURES • DINOSAURS", card = "W" },
-		[2] = { title = "NORTH WING", sub = "LOUNGE • ARCHIVE", card = "N" },
-		[3] = { title = "EAST WING", sub = "JEWELRY • SPACE", card = "E" },
+	local WING_SIGN_INFO: { [number]: { title: string, sub: string, card: string, entrySub: string } } = {
+		[0] = { title = "SOUTH WING", sub = "ENTRANCE • STAFF", card = "S", entrySub = "MAIN GALLERY • MONA LISA" },
+		[1] = { title = "WEST WING", sub = "< SCULPTURES  |  DINOSAURS >", card = "W", entrySub = "< DINOSAURS  |  MONA LISA  |  SCULPTURES >" },
+		[2] = { title = "NORTH WING", sub = "LOUNGE • ARCHIVE", card = "N", entrySub = "MAIN GALLERY • MONA LISA" },
+		[3] = { title = "EAST WING", sub = "< JEWELRY  |  SPACE >", card = "E", entrySub = "< SPACE  |  MONA LISA  |  JEWELRY >" },
 	}
 	local info = WING_SIGN_INFO[k]
 	compassWallSign(at(0, 12.6, 60), dir(0, -1), 10.5, 2.0, info.title, info.sub, info.card)
-	compassWallSign(at(0, 12, split + 1), dir(0, 1), 10.5, 1.9, "CENTER HALL", "MAIN GALLERY • MONA LISA", "C")
+	compassWallSign(at(0, 12.4, split + 1), dir(0, 1), 11.2, 1.9, "CENTER HALL", info.entrySub, "C")
+
+	-- Transom wayfinding signs above the West/East corridor-to-hall doorways
+	if k == 1 then
+		compassWallSign(at(halfWidth - 0.16, 10.8, 76), dir(-1, 0), 9.4, 1.8, "SCULPTURES HALL", "CLASSICAL STATUARY • VASES", "S")
+		compassWallSign(at(-halfWidth + 0.16, 10.8, 76), dir(1, 0), 9.4, 1.8, "DINOSAURS HALL", "FOSSILS • PREHISTORIC GIANTS", "D")
+	elseif k == 3 then
+		compassWallSign(at(halfWidth - 0.16, 10.8, 76), dir(-1, 0), 9.4, 1.8, "JEWELRY HALL", "ROYAL GEMS • VAULT", "J")
+		compassWallSign(at(-halfWidth + 0.16, 10.8, 76), dir(1, 0), 9.4, 1.8, "SPACE HALL", "ROCKETS • COSMOS", "R")
+	end
+
+	-- Wall pilasters, brass wall sconces (pure Neon decor, 0 extra lights) and ceiling coffers
+	local SCONCE_GLOW = hex("FFF0C2")
+	local PILASTER_COLOR = hex("D8CEBA")
+	local beamZs = if k % 2 == 0 then { 69, 77, 94, 103 } else { 66, 87, 100, 110, 126, 134 }
+	for _, z in beamZs do
+		local isLobby = z > split
+		local h = if isLobby then LOBBY_H else CORRIDOR_H
+		local beam = decorPart("WingBeam", Vector3.new(halfWidth * 2 - 0.4, 0.55, 0.8), T * CFrame.new(0, h - 0.28, z), COLORS.DarkWood, Enum.Material.Wood)
+		beam.CanQuery = false
+		local trim = decorPart("WingBeamTrim", Vector3.new(halfWidth * 2 - 0.5, 0.12, 0.9), T * CFrame.new(0, h - 0.58, z), COLORS.Gold, Enum.Material.Metal)
+		trim.CanQuery = false
+		for _, s in { -1, 1 } do
+			local clearMap = not (isLobby and s < 0 and math.abs(z - (reach - 18)) < 8)
+			local clearStaff = not (k == 0 and s > 0 and z > 98)
+			local clearNorthRooms = not (k == 2 and z >= 83 and z <= 97)
+			local clearGalleryLink = not (k % 2 == 1 and z >= 68 and z <= 84)
+			if clearMap and clearStaff and clearNorthRooms and clearGalleryLink then
+				local wx = s * (halfWidth - 0.16)
+				local pil = decorPart("WingPilaster", Vector3.new(0.32, h - 0.6, 0.9), T * CFrame.new(wx, (h - 0.6) / 2, z), PILASTER_COLOR, Enum.Material.Marble)
+				pil.CanQuery = false
+				local cap = decorPart("WingCapital", Vector3.new(0.46, 0.36, 1.1), T * CFrame.new(wx, h - 0.72, z), COLORS.Gold, Enum.Material.Metal)
+				cap.CanQuery = false
+				local plate = decorPart("SconcePlate", Vector3.new(0.14, 0.82, 0.46), T * CFrame.new(s * (halfWidth - 0.36), 8.2, z), COLORS.Gold, Enum.Material.Metal)
+				plate.CanQuery = false
+				local bulb = decorPart("SconceGlow", Vector3.new(0.24, 0.54, 0.34), T * CFrame.new(s * (halfWidth - 0.52), 8.45, z), SCONCE_GLOW, Enum.Material.Neon)
+				bulb.CanQuery = false
+			end
+		end
+	end
+	if k == 2 then
+		-- Mirror reception symmetry on North Lobby with framed wall panels (non-blocking)
+		local pPanel = decorPart("LobbyPanelFrame", Vector3.new(0.16, 4.4, 7.6), T * CFrame.new(-halfWidth + 0.12, 7.4, 91), COLORS.Gold, Enum.Material.Metal)
+		pPanel.CanQuery = false
+		local pInner = decorPart("LobbyPanelInner", Vector3.new(0.2, 3.8, 7.0), T * CFrame.new(-halfWidth + 0.16, 7.4, 91), COLORS.Red, Enum.Material.Fabric)
+		pInner.CanQuery = false
+	end
 	-- Дверь входа: две стеклянные створки, разъезжаются в стену, когда рядом кто-то есть (DoorService)
 	local door = Instance.new("Model")
 	door.Name = side .. "Door"
@@ -2008,9 +2054,9 @@ end
 -- Вид залов: стены, пол, потолок. Украшения — MapDecor.
 local HALL_LOOK: { [string]: { floor: Color3, material: Enum.Material, ceiling: Color3?, skylight: Rect? } } = {
 	Sculptures = { floor = COLORS.WhiteMarble, material = Enum.Material.Marble, skylight = rect(-70, -34, 62, 92) },
-	Dinosaurs = { floor = hex("95A06B"), material = Enum.Material.Sand, ceiling = hex("466858") },
-	Jewelry = { floor = hex("392448"), material = Enum.Material.Marble, ceiling = hex("312244") },
-	Space = { floor = hex("232A40"), material = Enum.Material.SmoothPlastic, ceiling = hex("0B1024") },
+	Dinosaurs = { floor = hex("C8B289"), material = Enum.Material.Sandstone, ceiling = hex("4F4030") },
+	Jewelry = { floor = hex("341C24"), material = Enum.Material.Marble, ceiling = hex("26111B") },
+	Space = { floor = hex("131D38"), material = Enum.Material.SmoothPlastic, ceiling = hex("070B1A") },
 }
 
 local function buildHall(k: number, hallDoors: Folder, kit: MapDecor.Kit)
@@ -2040,7 +2086,7 @@ local function buildHall(k: number, hallDoors: Folder, kit: MapDecor.Kit)
 	panel:SetAttribute("FirstHall",if sx<0 then "Dinosaurs" else "Jewelry")
 	panel:SetAttribute("SecondHall",if sx<0 then "Sculptures" else "Space")
 	wallSign(Vector3.new(sx*59.9,13.8,sz*19),Vector3.new(-sx,0,0),13,1.5,string.upper((Config.Halls :: any)[hall].Title),COLORS.Gold)
-	local accent=({Sculptures=hex("BA7049"),Dinosaurs=hex("317254"),Jewelry=hex("854CAB"),Space=hex("336197")})[hall]
+	local accent=({Sculptures=hex("BA7049"),Dinosaurs=hex("B88B4A"),Jewelry=hex("6B1B30"),Space=hex("23508A")})[hall]
 	-- A low freestanding exhibition wall divides the entry from the collection.
 	local partition=CFrame.new(sx*102,0,sz*33)
 	solidPart("GalleryPartition",Vector3.new(16,6,.8),partition*CFrame.new(0,3,0),accent,Enum.Material.Marble):SetAttribute("MapObstacle",true)
@@ -2066,7 +2112,7 @@ end
 local function buildPedestalStubs(): { [string]: { ModelLibrary.StubPart } }
 	local brassDark = hex("C9922A")
 	local goldBright = hex("FFE066")
-	local royalVelvet = hex("5E2A7A")
+	local royalVelvet = hex("5E1629")
 	local spaceDark = hex("2B2F3A")
 	local spaceMetal = hex("3A4250")
 	local bone = hex("F5EBD4")
