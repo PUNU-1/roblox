@@ -6,15 +6,12 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local GameState = require(Shared:WaitForChild("GameState"))
 local MapSchema = require(Shared:WaitForChild("MapSchema"))
-local UI = script.Parent:WaitForChild("UI")
-local Theme = require(UI:WaitForChild("Theme"))
 
 local Phase = GameState.Phase
 local Attr = GameState.Attr
@@ -415,6 +412,9 @@ task.spawn(function()
 end)
 
 -- Storm event: occasional skylight & window lightning flash + distant thunder rumble
+local SoundService = game:GetService("SoundService")
+local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+
 local function playThunder()
 	if Config.Sounds.Smoke == "" then
 		return
