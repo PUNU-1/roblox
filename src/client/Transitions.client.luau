@@ -37,6 +37,34 @@ local destroyed = false
 local gui: ScreenGui = Theme.screenGui("Transitions", 15, true) -- на весь экран и на телефоне
 gui.IgnoreGuiInset = true
 
+-- Seamless handoff from Hub's MuseumTeleportScreen across Roblox place load
+task.spawn(function()
+	local ok, arrivingGui = pcall(function()
+		return TeleportService:GetArrivingTeleportGui()
+	end)
+	if ok and arrivingGui and arrivingGui:IsA("ScreenGui") then
+		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 5)
+		if playerGui then
+			arrivingGui.DisplayOrder = 100
+			arrivingGui.Parent = playerGui
+			task.wait(0.35)
+			for _, desc in arrivingGui:GetDescendants() do
+				if desc:IsA("Frame") then
+					TweenService:Create(desc, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+				elseif desc:IsA("TextLabel") then
+					TweenService:Create(desc, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 1 }):Play()
+				elseif desc:IsA("UIStroke") then
+					TweenService:Create(desc, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 1 }):Play()
+				end
+			end
+			task.wait(0.6)
+		end
+		if arrivingGui.Parent then
+			arrivingGui:Destroy()
+		end
+	end
+end)
+
 local colorEffect = Instance.new("ColorCorrectionEffect")
 colorEffect.Name = "TransitionColor"
 colorEffect.Brightness = 0
