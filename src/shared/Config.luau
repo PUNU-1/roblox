@@ -1359,6 +1359,58 @@ local Config = {
 			IsBoss = true,
 			Color = Color3.fromHex("1E182A"),
 		},
+		Phantom = { -- Mini-Boss (Night 5, 15, ...): fast, sleek spectral thief
+			Title = "THE PHANTOM",
+			FromNight = 5,
+			Weight = 0,
+			SpeedMul = 1.15,
+			EscapeSpeedMul = 1.22,
+			Door = true,
+			NoTackle = true,
+			Color = Color3.fromHex("1B1F3A"),
+		},
+	},
+
+	MiniBoss = {
+		Night = 5,
+		EveryNights = 10,
+		PlanTitle = "The Phantom",
+		Banner = "MINI-BOSS: THE PHANTOM ENTERS!",
+		Helpers = 1,
+		HelperDelay = 2.5,
+		RewardDiamonds = 1,
+		RewardCash = 100,
+	},
+
+	NightTwists = {
+		FromNight = 3,
+		CardSeconds = 4.2,
+		List = {
+			ThickFog = {
+				Title = "THICK FOG",
+				Rule = "Heavy mist blankets the museum — use flashlights & cameras!",
+				FogDensity = 0.56,
+				FogHaze = 2.4,
+			},
+			DoubleBounty = {
+				Title = "DOUBLE BOUNTY",
+				Rule = "Thieves move 12% faster — every arrest pays 2x cash!",
+				SpeedMul = 1.12,
+				CashMul = 2,
+			},
+			SilentShadows = {
+				Title = "SILENT SHADOWS",
+				Rule = "Muffled footsteps & more Shadows — watch the cameras!",
+				FootstepVolumeMul = 0.08,
+				ShadowWeightMul = 2.2,
+			},
+			LaserOvercharge = {
+				Title = "LASER OVERCHARGE",
+				Rule = "Laser grids recharge 2x faster & slow thieves longer!",
+				CooldownMul = 0.5,
+				SlowMul = 1.5,
+			},
+		},
 	},
 
 	Boss = { -- босс-ночь (этап 9, S11, решение 114): каждая 10-я ночь
@@ -1750,6 +1802,17 @@ local Config = {
 			PanelColor = Color3.fromHex("3A3F4B"),
 			LampOffColor = Color3.fromHex("4A1C1E"), -- сигнализация не куплена
 			LampOnColor = Color3.fromHex("FF3B3B"), -- куплена
+		},
+		Decoy = {
+			Title = "Paint-Bomb Decoy",
+			Price = 180,
+			TriggerRadius = 9,
+			SlowSeconds = 5,
+			SlowMultiplier = 0.35,
+			HighlightSeconds = 8,
+			Cooldown = 35,
+			Position = Vector3.new(-14, 0, 14),
+			PaintColor = Color3.fromRGB(255, 65, 195),
 		},
 	},
 

@@ -151,8 +151,15 @@ end
 
 ---------------------------------------------------------------- 2. Шаги по мрамору (Running)
 
+local runningOrigVol: { [Sound]: number } = {}
+
 local function applyRunningSound(sound: Sound)
 	Theme.bindEffects(sound)
+	if runningOrigVol[sound] == nil then
+		runningOrigVol[sound] = sound.Volume
+	end
+	local silent = GameState.phase() == Phase.Night and GameState.get(Attr.NightTwist) == "SilentShadows"
+	sound.Volume = if silent then runningOrigVol[sound] * Config.NightTwists.List.SilentShadows.FootstepVolumeMul else runningOrigVol[sound]
 	if Sounds.FootstepMarble ~= "" then
 		sound.SoundId = Sounds.FootstepMarble
 		task.defer(function()
@@ -162,6 +169,21 @@ local function applyRunningSound(sound: Sound)
 		end)
 	end
 end
+
+local function refreshAllRunningVolumes()
+	local silent = GameState.phase() == Phase.Night and GameState.get(Attr.NightTwist) == "SilentShadows"
+	local mul = if silent then Config.NightTwists.List.SilentShadows.FootstepVolumeMul else 1
+	for sound, orig in runningOrigVol do
+		if sound.Parent then
+			sound.Volume = orig * mul
+		else
+			runningOrigVol[sound] = nil
+		end
+	end
+end
+
+track(GameState.folder():GetAttributeChangedSignal(Attr.NightTwist):Connect(refreshAllRunningVolumes))
+track(GameState.folder():GetAttributeChangedSignal(Attr.Phase):Connect(refreshAllRunningVolumes))
 
 local function watchRoot(player: Player, root: BasePart, list: { RBXScriptConnection })
 	local existing = root:FindFirstChild("Running")

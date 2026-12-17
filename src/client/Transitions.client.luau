@@ -682,7 +682,67 @@ end
 local lastPhase = GameState.phase()
 local lastStolen = GameState.get(Attr.PaintingStolen) == true
 
+-- Last-second escape chase alert when a thief with an exhibit nears an exit (Attr.Danger)
+local dangerWarnHolder, dangerWarnLabel, _, dangerWarnScale = makeBanner(
+	"DangerChaseWarning",
+	UDim2.new(0.5, 0, 0, if touchOnly then 104 else 118),
+	UDim2.new(0.75, 0, 0, 42),
+	if touchOnly then 18 else 26,
+	Colors.Red
+)
+dangerWarnLabel.Text = "STOP THE THIEF! ALMOST AT THE EXIT!"
+local dangerConn: RBXScriptConnection? = nil
+
+local function stopDangerAlert()
+	if dangerConn then
+		dangerConn:Disconnect()
+		dangerConn = nil
+	end
+	dangerWarnHolder.Visible = false
+	if borderConn == nil then
+		for _, frame in stolenEdges do
+			frame.BackgroundTransparency = 1
+		end
+	end
+end
+
+local function refreshDangerAlert()
+	local active = GameState.phase() == Phase.Night
+		and GameState.get(Attr.Danger) == true
+		and localPlayer:GetAttribute(PlayerAttr.InRound) == true
+	if not active then
+		stopDangerAlert()
+		return
+	end
+	if dangerConn then
+		return
+	end
+	dangerWarnHolder.Visible = true
+	local startedAt = os.clock()
+	dangerConn = RunService.RenderStepped:Connect(function()
+		if destroyed or GameState.phase() ~= Phase.Night or GameState.get(Attr.Danger) ~= true then
+			stopDangerAlert()
+			return
+		end
+		local t = os.clock() - startedAt
+		local pulse = 0.5 - 0.5 * math.cos(t * 7.5)
+		dangerWarnScale.Scale = 0.96 + 0.08 * pulse
+		dangerWarnLabel.TextTransparency = 0.05 + 0.35 * (1 - pulse)
+		if borderConn == nil then
+			local low = localPlayer:GetAttribute(PlayerAttr.SettingLowGraphics) == true
+			local alpha = if low then 0.72 else (0.78 - pulse * 0.34)
+			for _, frame in stolenEdges do
+				frame.BackgroundTransparency = alpha
+			end
+		end
+	end)
+end
+
+track(GameState.folder():GetAttributeChangedSignal(Attr.Danger):Connect(refreshDangerAlert))
+track(localPlayer:GetAttributeChangedSignal(PlayerAttr.InRound):Connect(refreshDangerAlert))
+
 track(GameState.folder():GetAttributeChangedSignal(Attr.Phase):Connect(function()
+	refreshDangerAlert()
 	local phase = GameState.phase()
 	if phase == lastPhase then
 		return
@@ -768,6 +828,7 @@ local function cleanup()
 	table.clear(connections)
 	stopShake()
 	stopBorderPulse()
+	stopDangerAlert()
 	stopStolenSlowMo(true)
 	for slot in activeTweens do
 		cancelTween(slot)

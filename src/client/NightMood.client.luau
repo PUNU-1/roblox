@@ -441,6 +441,55 @@ end)
 local SoundService = game:GetService("SoundService")
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
+-- Emergency red lamp pulse during last-second thief escape chase (Attr.Danger)
+local origNightLampColors: { [Light]: Color3 } = {}
+local dangerPulseActive = false
+
+local function restoreDangerLamps()
+	if not dangerPulseActive then
+		return
+	end
+	dangerPulseActive = false
+	for light, origColor in origNightLampColors do
+		if light.Parent then
+			light.Color = origColor
+		end
+	end
+	table.clear(origNightLampColors)
+end
+
+task.spawn(function()
+	local redAlert = Color3.fromRGB(255, 52, 52)
+	local step = false
+	while running do
+		task.wait(0.32)
+		if not running then
+			break
+		end
+		if isNight() and not isBlackout() and not isLowGraphics() and GameState.get(Attr.Danger) == true then
+			dangerPulseActive = true
+			step = not step
+			for _, lamp in lamps do
+				if not lamp.isDayLight and not lamp.busy then
+					for _, light in lamp.lights do
+						if light.Parent then
+							local baseColor = origNightLampColors[light]
+							if not baseColor then
+								local saved = light.Color
+								origNightLampColors[light] = saved
+								baseColor = saved
+							end
+							light.Color = if step then redAlert else baseColor
+						end
+					end
+				end
+			end
+		else
+			restoreDangerLamps()
+		end
+	end
+end)
+
 local function playThunder()
 	if Config.Sounds.Smoke == "" then
 		return

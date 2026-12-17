@@ -23,6 +23,7 @@ local ProgressService = require(Server:WaitForChild("ProgressService"))
 
 local Laser = Config.Traps.LaserGrid
 local Alarm = Config.Traps.Alarm
+local Decoy = Config.Traps.Decoy
 
 local TrapService = {}
 
@@ -42,6 +43,12 @@ local alarmOwned = false
 local alarmPrompt: ProximityPrompt? = nil
 local alarmPanel: BasePart? = nil
 local alarmLamp: BasePart? = nil
+local decoyPaid = 0
+local decoyOwned = false
+local decoyReadyAt = 0
+local decoyModel: Model? = nil
+local decoyRing: BasePart? = nil
+local decoyTokens: { [Model]: number } = {}
 local dayActive = false
 local checkConnection: RBXScriptConnection? = nil
 local highlightTokens: { [Model]: number } = {}
@@ -217,21 +224,26 @@ local function flashThenRecharge(grid: Grid)
 	end)
 end
 
-local function slowAndHighlight(thief: Model)
-	thief:SetAttribute("SlowedUntil", now() + Laser.SlowSeconds)
+local function slowAndHighlight(thief: Model, duration: number?, color: Color3?)
+	local slowSeconds = duration or Laser.SlowSeconds
+	local tint = color or Config.Effects.SlowHighlightColor
+	thief:SetAttribute("SlowedUntil", now() + slowSeconds)
 	local highlight = thief:FindFirstChild("LaserHighlight")
 	if not (highlight and highlight:IsA("Highlight")) then
 		local created = Instance.new("Highlight")
 		created.Name = "LaserHighlight"
 		created.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- видно сквозь стены
-		created.FillColor = Config.Effects.SlowHighlightColor
-		created.OutlineColor = Config.Effects.SlowHighlightColor
+		created.FillColor = tint
+		created.OutlineColor = tint
 		created.FillTransparency = 0.5
 		created.Parent = thief
+	else
+		highlight.FillColor = tint
+		highlight.OutlineColor = tint
 	end
 	local token = (highlightTokens[thief] or 0) + 1
 	highlightTokens[thief] = token
-	task.delay(Laser.SlowSeconds, function()
+	task.delay(slowSeconds, function()
 		if highlightTokens[thief] == token then
 			highlightTokens[thief] = nil
 			local existing = thief:FindFirstChild("LaserHighlight")
@@ -249,12 +261,93 @@ local INACTIVE_STATES = {
 	[GameState.ThiefAnim.Arrest] = true,
 }
 
+local function spawnPaintBurst(position: Vector3)
+	local fxPart = Instance.new("Part")
+	fxPart.Name = "PaintBombBurst"
+	fxPart.Size = Vector3.new(0.5, 0.5, 0.5)
+	fxPart.CFrame = CFrame.new(position)
+	fxPart.Anchored = true
+	fxPart.CanCollide = false
+	fxPart.CanTouch = false
+	fxPart.CanQuery = false
+	fxPart.Transparency = 1
+	fxPart.Parent = securityFolder
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(Decoy.PaintColor, Color3.fromRGB(255, 225, 65))
+	emitter.LightEmission = 0.6
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.2),
+		NumberSequenceKeypoint.new(0.6, 2.4),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Lifetime = NumberRange.new(0.7, 1.3)
+	emitter.Speed = NumberRange.new(10, 22)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 3
+	emitter.Rate = 0
+	emitter.Parent = fxPart
+	emitter:Emit(36)
+	task.delay(1.6, function()
+		if fxPart.Parent then
+			fxPart:Destroy()
+		end
+	end)
+end
+
+local function checkDecoy(thievesFolder: Instance, time: number)
+	if not (decoyOwned and decoyModel and time >= decoyReadyAt) then
+		return
+	end
+	if decoyRing and decoyRing.Color ~= Decoy.PaintColor then
+		decoyRing.Color = Decoy.PaintColor
+	end
+	local triggered = false
+	for _, thief in thievesFolder:GetChildren() do
+		local root = thief:FindFirstChild("HumanoidRootPart")
+		local animState = thief:GetAttribute(GameState.NpcAttr.AnimState)
+		if
+			thief:IsA("Model")
+			and root
+			and root:IsA("BasePart")
+			and not root.Anchored
+			and thief:GetAttribute(GameState.ThiefAttr.Surrendered) ~= true
+			and not INACTIVE_STATES[animState]
+		then
+			local offset = root.Position - Decoy.Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude < Decoy.TriggerRadius then
+				thief:SetAttribute("SlowMultiplier", Decoy.SlowMultiplier)
+				slowAndHighlight(thief, Decoy.HighlightSeconds, Decoy.PaintColor)
+				local tok = (decoyTokens[thief] or 0) + 1
+				decoyTokens[thief] = tok
+				task.delay(Decoy.SlowSeconds, function()
+					if decoyTokens[thief] == tok and thief.Parent then
+						thief:SetAttribute("SlowMultiplier", nil)
+					end
+				end)
+				spawnPaintBurst(root.Position + Vector3.new(0, 1.5, 0))
+				triggered = true
+			end
+		end
+	end
+	if triggered then
+		decoyReadyAt = time + Decoy.Cooldown
+		if decoyRing then
+			decoyRing.Color = Color3.fromHex("3A3F4B")
+		end
+		Audio.alarmBeep()
+		bannerRemote:FireAllClients("PAINT-BOMB DECOY HIT A THIEF!", "info")
+	end
+end
+
 local function checkGrids()
 	local thievesFolder = Workspace:FindFirstChild(MapSchema.Thieves)
 	if not thievesFolder then
 		return
 	end
 	local time = now()
+	local overcharged = GameState.get(GameState.Attr.NightTwist) == "LaserOvercharge"
+	local slowSeconds = if overcharged then Laser.SlowSeconds * Config.NightTwists.List.LaserOvercharge.SlowMul else Laser.SlowSeconds
+	local recharge = if overcharged then Laser.RechargeSeconds * Config.NightTwists.List.LaserOvercharge.CooldownMul else Laser.RechargeSeconds
 	for _, grid in grids do
 		if grid.model and time >= grid.readyAt then
 			setBeams(grid, true)
@@ -273,19 +366,20 @@ local function checkGrids()
 				then
 					local offset = root.Position - grid.center
 					if Vector3.new(offset.X, 0, offset.Z).Magnitude < radius then
-						slowAndHighlight(thief)
+						slowAndHighlight(thief, slowSeconds)
 						tripped = true
 					end
 				end
 			end
 			if tripped then
-				grid.readyAt = time + Laser.RechargeSeconds
+				grid.readyAt = time + recharge
 				flashThenRecharge(grid)
 				Audio.alarm()
 				bannerRemote:FireAllClients(("LASER ALARM: %s!"):format(string.upper(grid.exhibit.title)), "danger")
 			end
 		end
 	end
+	checkDecoy(thievesFolder, time)
 end
 
 local function refreshGridPrompt(grid: Grid)
@@ -531,6 +625,48 @@ local function alarmPreview(): Model
 	return model
 end
 
+local function buildDecoyModel(parent: Instance, origin: CFrame): (Model, BasePart)
+	local model = Instance.new("Model")
+	model.Name = "DecoyTrap"
+	local base = trimPart(model, "Base", Vector3.new(2.6, 2.8, 2.6), origin * CFrame.new(0, 1.4, 0), Color3.fromHex("462B1A"), Enum.Material.Wood)
+	base.CanCollide = true
+	trimPart(model, "Plinth", Vector3.new(2.9, 0.3, 2.9), origin * CFrame.new(0, 0.15, 0), Color3.fromHex("D4A93A"), Enum.Material.Metal)
+	trimPart(model, "Rim", Vector3.new(2.9, 0.2, 2.9), origin * CFrame.new(0, 2.9, 0), Color3.fromHex("D4A93A"), Enum.Material.Metal)
+	local ring = trimPart(model, "ArmedRing", Vector3.new(0.14, 3.6, 3.6), origin * CFrame.new(0, 0.08, 0) * CFrame.Angles(0, 0, math.pi / 2), Decoy.PaintColor, Enum.Material.Neon, Enum.PartType.Cylinder)
+	trimPart(model, "ChaliceStem", Vector3.new(0.32, 0.9, 0.32), origin * CFrame.new(0, 3.45, 0), Color3.fromHex("FFD23F"), Enum.Material.Metal, Enum.PartType.Cylinder)
+	trimPart(model, "ChaliceCup", Vector3.new(0.85, 0.95, 0.85), origin * CFrame.new(0, 4.15, 0), Color3.fromHex("FFD23F"), Enum.Material.Metal, Enum.PartType.Ball)
+	trimPart(model, "PaintCore", Vector3.new(0.42, 0.42, 0.42), origin * CFrame.new(0, 4.35, 0), Decoy.PaintColor, Enum.Material.Neon, Enum.PartType.Ball)
+	model.Parent = parent
+	return model, ring
+end
+
+local function decoyPreview(): Model
+	local model, _ = buildDecoyModel(Instance.new("Folder"), CFrame.identity)
+	model.Name = "DecoyPreview"
+	return model
+end
+
+local function contributeDecoy(player: Player): number
+	local anchor = alarmPanel
+	if decoyOwned or not anchor or not dayActive then
+		return 0
+	end
+	local amount = takeContribution(player, anchor, decoyPaid, Decoy.Price, true)
+	if amount > 0 then
+		decoyPaid += amount
+		if decoyPaid >= Decoy.Price then
+			ProgressService.teamBought(Purchase.backers(anchor), "Trap")
+			decoyOwned = true
+			decoyReadyAt = 0
+			local built, ring = buildDecoyModel(securityFolder, CFrame.new(Decoy.Position))
+			decoyModel = built
+			decoyRing = ring
+			bannerRemote:FireAllClients("PAINT-BOMB DECOY PLACED IN CENTER HALL!", "info")
+		end
+	end
+	return amount
+end
+
 local function gridOf(exhibitId: string): Grid?
 	for exhibit, grid in grids do
 		if exhibit.id == exhibitId then
@@ -559,6 +695,25 @@ local function registerInShop()
 			end
 			local amount = contributeAlarm(player, true)
 			return ShopService.sharedResult("Mona Lisa Alarm", amount, alarmPaid, Alarm.Price)
+		end,
+	})
+	ShopService.register({
+		category = "Security",
+		id = "Decoy",
+		title = Decoy.Title,
+		info = ("Fake relic • paint-bombs thieves (%ds slow + wall glow)"):format(Decoy.SlowSeconds),
+		order = 2,
+		price = Decoy.Price,
+		preview = decoyPreview(),
+		state = function(): ShopService.State
+			return { paid = decoyPaid, owned = decoyOwned }
+		end,
+		buy = function(player: Player): (string, string)
+			if decoyOwned then
+				return ShopService.fail("The Paint-Bomb Decoy is already installed")
+			end
+			local amount = contributeDecoy(player)
+			return ShopService.sharedResult(Decoy.Title, amount, decoyPaid, Decoy.Price)
 		end,
 	})
 	for index, entry in ExhibitService.catalog() do
@@ -613,6 +768,10 @@ function TrapService.beginDay()
 			setBeams(grid, true)
 		end
 		refreshGridPrompt(grid)
+	end
+	decoyReadyAt = 0
+	if decoyRing then
+		decoyRing.Color = Decoy.PaintColor
 	end
 	refreshAlarmPrompt()
 end
@@ -703,8 +862,17 @@ function TrapService.clear()
 		removeGrid(exhibit)
 	end
 	table.clear(highlightTokens)
+	table.clear(decoyTokens)
 	alarmPaid = 0
 	alarmOwned = false
+	decoyPaid = 0
+	decoyOwned = false
+	decoyReadyAt = 0
+	if decoyModel then
+		decoyModel:Destroy()
+		decoyModel = nil
+		decoyRing = nil
+	end
 	refreshAlarmPrompt()
 end
 

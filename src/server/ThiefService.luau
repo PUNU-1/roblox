@@ -430,9 +430,13 @@ local function speedFor(thief: Thief, base: number): number
 	if thief.options.golden then
 		speed *= Config.Events.List.GoldenThief.SpeedMultiplier
 	end
+	if GameState.get(GameState.Attr.NightTwist) == "DoubleBounty" then
+		speed *= Config.NightTwists.List.DoubleBounty.SpeedMul
+	end
 	local slowedUntil = thief.model:GetAttribute("SlowedUntil")
 	if typeof(slowedUntil) == "number" and slowedUntil > now() then
-		return speed * ThiefConfig.SlowMultiplier
+		local slowMult = tonumber(thief.model:GetAttribute("SlowMultiplier")) or ThiefConfig.SlowMultiplier
+		return speed * slowMult
 	end
 	return speed
 end

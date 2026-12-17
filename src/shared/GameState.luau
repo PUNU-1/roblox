@@ -402,6 +402,7 @@ GameState.Attr = {
 	WeeklyEvent = "WeeklyEvent",
 	DayReadyCount = "DayReadyCount", -- number, сколько охранников нажали READY днём
 	DayReadyTotal = "DayReadyTotal", -- number, сколько всего охранников в забеге
+	NightTwist = "NightTwist", -- string, активный модификатор ночи ("ThickFog" | "DoubleBounty" | "SilentShadows" | "LaserOvercharge" | "")
 }
 
 -- Атрибуты Player

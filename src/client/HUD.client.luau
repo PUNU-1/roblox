@@ -339,6 +339,105 @@ local function pollCurrentArea()
 	end
 end
 
+-- Night Twist reveal card & compact active rule pill
+local twistCard = Theme.new("Frame", {
+	Name = "NightTwistCard",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, if TOUCH_TOP then 120 else 142),
+	Size = UDim2.fromOffset(if TOUCH_TOP then 290 else 360, if TOUCH_TOP then 82 else 94),
+	BackgroundColor3 = Colors.Navy,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 12,
+	Parent = gui,
+}, { Theme.corner(12), Theme.stroke(Colors.Gold, 2.5) })
+local twistCardScale = Theme.new("UIScale", { Scale = 0.85, Parent = twistCard })
+local twistKicker = Theme.label({
+	Position = UDim2.fromOffset(12, 8),
+	Size = UDim2.new(1, -24, 0, 18),
+	Font = Theme.BodyFont,
+	Text = "NIGHT TWIST",
+	TextColor3 = Colors.Gold,
+	MaxTextSize = 14,
+	ZIndex = 13,
+	Parent = twistCard,
+})
+local twistCardTitle = Theme.label({
+	Position = UDim2.fromOffset(12, 26),
+	Size = UDim2.new(1, -24, 0, 28),
+	Text = "",
+	TextColor3 = Colors.White,
+	MaxTextSize = 24,
+	ZIndex = 13,
+	Parent = twistCard,
+})
+local twistCardRule = Theme.label({
+	Position = UDim2.fromOffset(12, 54),
+	Size = UDim2.new(1, -24, 0, 32),
+	Font = Theme.BodyFont,
+	Text = "",
+	TextColor3 = Colors.Marble,
+	TextWrapped = true,
+	MaxTextSize = 14,
+	ZIndex = 13,
+	Parent = twistCard,
+})
+
+local twistPill = Theme.new("Frame", {
+	Name = "NightTwistPill",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, 14, 0, if TOUCH_TOP then 60 else 96),
+	Size = UDim2.fromOffset(if TOUCH_TOP then 140 else 176, 26),
+	BackgroundColor3 = Colors.Dark,
+	BackgroundTransparency = 0.25,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 2,
+	Parent = gui,
+}, { Theme.corner(8), Theme.stroke(Colors.Turquoise, 1.5) })
+local twistPillLabel = Theme.label({
+	Size = UDim2.fromScale(1, 1),
+	Font = Theme.BodyFont,
+	Text = "",
+	TextColor3 = Colors.Turquoise,
+	MaxTextSize = 13,
+	ZIndex = 3,
+	Parent = twistPill,
+})
+
+local twistCardToken = 0
+local function updateNightTwist()
+	local id = GameState.get(Attr.NightTwist)
+	local active = GameState.phase() == Phase.Night and typeof(id) == "string" and id ~= ""
+	local entry = if active then (Config.NightTwists.List :: { [string]: any })[id] else nil
+	twistPill.Visible = active and entry ~= nil and not TOUCH_TOP
+	if entry then
+		twistPillLabel.Text = "TWIST: " .. tostring(entry.Title)
+		twistCardToken += 1
+		local myTok = twistCardToken
+		twistCardTitle.Text = tostring(entry.Title)
+		twistCardRule.Text = tostring(entry.Rule)
+		twistKicker.Visible = true
+		twistCardScale.Scale = 0.8
+		twistCard.Visible = true
+		TweenService:Create(twistCardScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(Config.NightTwists.CardSeconds, function()
+			if twistCardToken == myTok then
+				twistCard.Visible = false
+			end
+		end)
+	else
+		twistCard.Visible = false
+	end
+end
+GameState.folder():GetAttributeChangedSignal(Attr.NightTwist):Connect(updateNightTwist)
+GameState.folder():GetAttributeChangedSignal(Attr.Phase):Connect(function()
+	if GameState.phase() ~= Phase.Night then
+		twistCard.Visible = false
+		twistPill.Visible = false
+	end
+end)
+
 -- Монетки у счётчика денег при росте Money (этап 7, L3)
 local function spawnMoneyCoins()
 	local host = if TOUCH_TOP then topBar else moneyFrame
@@ -651,6 +750,45 @@ local resultsFooter = Theme.label({
 
 local resultsGameOver = false
 
+-- S / A / B / C Night Rank Stamp inside resultsPanel (top-right, left of CloseResults X)
+local rankStamp = Theme.new("Frame", {
+	Name = "RankStamp",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -60, 0, 4),
+	Size = UDim2.fromOffset(92, 66),
+	BackgroundColor3 = Colors.Dark,
+	BackgroundTransparency = 0.15,
+	BorderSizePixel = 0,
+	Rotation = -7,
+	Visible = false,
+	ZIndex = 7,
+	Parent = resultsPanel,
+}, { Theme.corner(10), Theme.stroke(Colors.Gold, 2.5) })
+local rankStampScale = Theme.new("UIScale", { Scale = 1, Parent = rankStamp })
+local rankStampStroke = rankStamp:FindFirstChildOfClass("UIStroke")
+local rankLetter = Theme.label({
+	Name = "Letter",
+	Position = UDim2.fromOffset(0, 2),
+	Size = UDim2.new(1, 0, 0.66, 0),
+	Text = "S",
+	TextColor3 = Colors.Gold,
+	MaxTextSize = 38,
+	ZIndex = 8,
+	Parent = rankStamp,
+})
+Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 3, Parent = rankLetter })
+local rankSub = Theme.label({
+	Name = "Sub",
+	Position = UDim2.fromScale(0, 0.66),
+	Size = UDim2.fromScale(1, 0.34),
+	Font = Theme.BodyFont,
+	Text = "RANK",
+	TextColor3 = Colors.Marble,
+	MaxTextSize = 13,
+	ZIndex = 8,
+	Parent = rankStamp,
+})
+
 -- Этап 11: итог ночи закрывается крестиком (на GAME OVER крестика нет — там PLAY AGAIN / LOBBY)
 local closeResults = PixelButton.text({
 	name = "CloseResults",
@@ -819,6 +957,25 @@ local function showResults(results: { [string]: any })
 	winIcon.Visible = survived
 	lossIcon.Visible = not survived
 	resultsTitle.TextColor3 = if survived then Colors.Gold else Colors.Red
+	local grade = if typeof(results.grade) == "string" then results.grade else ""
+	if not resultsGameOver and (grade == "S" or grade == "A" or grade == "B" or grade == "C") then
+		local rankColor = if grade == "S"
+			then Colors.Gold
+			elseif grade == "A" then Colors.Turquoise
+			elseif grade == "B" then Color3.fromHex("5AA9E6")
+			else Colors.Gray
+		rankLetter.Text = grade
+		rankLetter.TextColor3 = rankColor
+		rankSub.Text = if grade == "S" then "S-RANK +$50" else "RANK"
+		if rankStampStroke then
+			rankStampStroke.Color = rankColor
+		end
+		rankStamp.Visible = true
+		rankStampScale.Scale = 1.85
+		TweenService:Create(rankStampScale, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	else
+		rankStamp.Visible = false
+	end
 	local diff = if typeof(results.difficulty) == "string" and Difficulty.isValid(results.difficulty)
 		then results.difficulty
 		else Config.DifficultyLevels.Default

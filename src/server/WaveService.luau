@@ -79,6 +79,7 @@ local usedPlans: { string } = {} -- названия планов этой но�
 local lastPlan: string? = nil
 local raidWave: number? = nil -- какая волна этой ночи — налёт (блок 4)
 local bossWave: number? = nil -- какая волна этой ночи — босс Mastermind (этап 9, S11)
+local miniBossWave: number? = nil -- Night 5, 15... mini-boss The Phantom
 local weeklyEvent = "" -- активное событие недели (этап 9, S10)
 
 local bannerRemote = Remotes.get(Remotes.Names.Banner)
@@ -138,6 +139,9 @@ local function pickKind(ctx: Ctx, doorOnly: boolean?): string
 				weight *= Config.WeeklyEvents.BruteWeightMultiplier
 			elseif weeklyEvent == "BlackoutWeek" and kind == "Cutter" then
 				weight *= Config.WeeklyEvents.BlackoutCutterWeightMultiplier
+			end
+			if GameState.get(GameState.Attr.NightTwist) == "SilentShadows" and kind == "Shadow" then
+				weight *= Config.NightTwists.List.SilentShadows.ShadowWeightMul
 			end
 			table.insert(pool, { kind = kind, weight = weight })
 			total += weight
@@ -527,6 +531,28 @@ local function startBossWave(index: number)
 	end
 end
 
+local function startMiniBossWave(index: number)
+	local miniCfg = Config.MiniBoss
+	if not table.find(usedPlans, miniCfg.PlanTitle) then
+		table.insert(usedPlans, miniCfg.PlanTitle)
+	end
+	bannerRemote:FireAllClients(miniCfg.Banner, "danger")
+	local entrance = Api.entrance()
+	enqueue({
+		kind = "Phantom",
+		target = "Expensive",
+		plan = miniCfg.PlanTitle,
+	}, 0, true)
+	local ctx = newCtx(index, miniCfg.Helpers, Basic :: any)
+	for helperIndex = 1, miniCfg.Helpers do
+		enqueue({
+			kind = pickKind(ctx, true),
+			entrance = entrance,
+			plan = miniCfg.PlanTitle,
+		}, helperIndex * miniCfg.HelperDelay, true)
+	end
+end
+
 -- Волна: ночь 1 и дебют нового вида — без плана; иначе 1 план (большая волна — 2–3 плана, воры делятся).
 local function startWave(index: number, wave: Wave, forceKind: string?)
 	if nightNumber == 5 and index == 2 then
@@ -542,6 +568,10 @@ local function startWave(index: number, wave: Wave, forceKind: string?)
  end
  if index == bossWave then
 		startBossWave(index)
+		return
+	end
+	if index == miniBossWave then
+		startMiniBossWave(index)
 		return
 	end
 	if index == raidWave then
@@ -723,6 +753,12 @@ function WaveService.beginNight(players: number, night: number, nightLength: num
 				bannerRemote:FireAllClients(bossCfg.BannerText, "danger")
 			end
 		end)
+	end
+	miniBossWave = nil
+	local miniCfg = Config.MiniBoss
+	local isMiniBoss = nightNumber >= miniCfg.Night and (nightNumber - miniCfg.Night) % miniCfg.EveryNights == 0 and bossWave == nil
+	if isMiniBoss and #waves > 0 then
+		miniBossWave = if #waves >= 3 then 3 elseif #waves >= 2 and nightNumber ~= 5 then 2 else 1
 	end
 	announce(fresh)
 	thread = task.spawn(loop, waves, fresh)

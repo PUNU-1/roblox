@@ -56,6 +56,7 @@ export type Results = {
  played: { [string]: number }?,
  personalBest: { [string]: number }?, -- GAME OVER: userId (строкой) -> личный рекорд до этого забега (этап 6, блок H2)
 	difficulty: string?, -- уровень сложности забега (этап 7, M1)
+	grade: string?, -- S / A / B / C rank for night performance
 }
 
 -- Новый забег: всё с нуля, деньги тоже.
@@ -145,6 +146,9 @@ function ScoreService.addCatch(player: Player, kind: any, golden: boolean?, mult
 	runArrestsByUser[player.UserId] = (runArrestsByUser[player.UserId] or 0) + 1
 	local goldenCfg = Config.Events.List.GoldenThief
 	local moneyMult = if golden then goldenCfg.MoneyMultiplier else 1
+	if GameState.get(GameState.Attr.NightTwist) == "DoubleBounty" then
+		moneyMult *= Config.NightTwists.List.DoubleBounty.CashMul
+	end
 	local reward = Difficulty.scaleReward(Config.Money.PerArrest * moneyMult * (multiplier or 1), GameState.get(GameState.Attr.Difficulty))
 	arrestMoneyByUser[player.UserId] = (arrestMoneyByUser[player.UserId] or 0) + reward
 	player:SetAttribute(GameState.PlayerAttr.Money, (tonumber(player:GetAttribute(GameState.PlayerAttr.Money)) or 0) + reward)
@@ -173,6 +177,21 @@ function ScoreService.addBossReward(participants: { Player })
 			end
 			ProgressService.bossCaught(player)
 		end
+	end
+end
+
+function ScoreService.addMiniBossReward(participants: { Player })
+	local diamonds = Config.MiniBoss.RewardDiamonds
+	for _, player in participants do
+		if player.Parent and player:GetAttribute(GameState.PlayerAttr.InRound) == true then
+			if diamonds > 0 then
+				ProfileStore.addDiamonds(player, diamonds, Config.Analytics.Sources.BossMastermind)
+				bossDiamondsByUser[player.UserId] = (bossDiamondsByUser[player.UserId] or 0) + diamonds
+			end
+		end
+	end
+	if Config.MiniBoss.RewardCash > 0 then
+		ScoreService.addIncome(Config.MiniBoss.RewardCash, true)
 	end
 end
 
@@ -244,6 +263,21 @@ function ScoreService.finish(survived: boolean, raided: boolean?, perfect: boole
 		runDiamonds[key] = diamondsRun[userId]
 	end
 
+	local grade = "C"
+	if not survived then
+		grade = "F"
+	else
+		local ratio = if spawnedTotal > 0 then caughtTotal / spawnedTotal else 1
+		if perfect == true and ratio >= 0.85 then
+			grade = "S"
+			ScoreService.addIncome(50, true)
+		elseif perfect == true or ratio >= 0.7 then
+			grade = "A"
+		elseif ratio >= 0.4 then
+			grade = "B"
+		end
+	end
+
 	return {
 		survived = survived,
 		caught = caughtTotal,
@@ -260,6 +294,7 @@ function ScoreService.finish(survived: boolean, raided: boolean?, perfect: boole
 		diamondsSaved = not ProfileStore.isOffline(),
 		friendsBonus = friendsBonus,
 		difficulty = diffName,
+		grade = grade,
 	}
 end
 

@@ -149,6 +149,9 @@ local function completeArrest(player: Player, model: Model, robber: boolean): bo
 	if not robber and kind == "Mastermind" then
 		ScoreService.addBossReward(RoleService.participants())
 		bannerRemote:FireAllClients(("MASTERMIND CAUGHT! +%d DIAMONDS"):format(Config.Boss.RewardDiamonds), "info")
+	elseif not robber and kind == "Phantom" then
+		ScoreService.addMiniBossReward(RoleService.participants())
+		bannerRemote:FireAllClients(("THE PHANTOM CAUGHT! +%d DIAMOND  +$%d"):format(Config.MiniBoss.RewardDiamonds, Config.MiniBoss.RewardCash), "info")
 	end
 	model:SetAttribute(ThiefAttr.ArrestReward, reward)
 	model:SetAttribute(ThiefAttr.Plea, Catch.Pleas[random:NextInteger(1, #Catch.Pleas)])

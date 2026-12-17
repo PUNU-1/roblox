@@ -149,6 +149,34 @@ GameState.set(Attr.NightEvent, "")
 GameState.set(Attr.NightEventEndsAt, 0)
 GameState.set(Attr.NightEventHall, "")
 GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
+GameState.set(Attr.NightTwist, "")
+
+local lastNightTwist: string? = nil
+local twistRng = Random.new()
+
+local function pickNightTwist(night: number): string
+	if night < Config.NightTwists.FromNight then
+		return ""
+	end
+	if night % Config.Boss.EveryNights == 0 then
+		return ""
+	end
+	if night >= Config.MiniBoss.Night and (night - Config.MiniBoss.Night) % Config.MiniBoss.EveryNights == 0 then
+		return ""
+	end
+	local keys: { string } = {}
+	for id in Config.NightTwists.List :: { [string]: any } do
+		if id ~= lastNightTwist then
+			table.insert(keys, id)
+		end
+	end
+	if #keys == 0 then
+		return ""
+	end
+	local chosen = keys[twistRng:NextInteger(1, #keys)]
+	lastNightTwist = chosen
+	return chosen
+end
 
 local function isDangerNearExit(): boolean
 	local limitSq = Config.Sounds.DangerDistance * Config.Sounds.DangerDistance
@@ -445,6 +473,17 @@ local function runNight(night: number): (boolean, boolean)
 	ShopService.setDayActive(false)
 	setLighting(Config.Lighting.Night)
 	MapBuilder.setDayLights(map, false) -- ночью только дежурные лампы и фонарики
+	local nightTwist = pickNightTwist(night)
+	GameState.set(Attr.NightTwist, nightTwist)
+	if nightTwist == "ThickFog" then
+		local fog = Config.NightTwists.List.ThickFog
+		playLightingTween(museumAtmosphere, TweenInfo.new(2.2, Enum.EasingStyle.Sine), {
+			Density = fog.FogDensity,
+			Haze = fog.FogHaze,
+		})
+	else
+		museumAtmosphere.Haze = 0.6
+	end
 	local length = nightSeconds(night)
 	GameState.set(Attr.NightStartedAt, now())
 	setPhase(Phase.Night, length)
@@ -533,6 +572,8 @@ local function runNight(night: number): (boolean, boolean)
 	end
 
 	GameState.set(Attr.Danger, false)
+	GameState.set(Attr.NightTwist, "")
+	museumAtmosphere.Haze = 0.6
 
 	loss:Disconnect()
 	Contracts.dawn(survived and not aborted)
@@ -665,6 +706,8 @@ local function finishRun()
 	MapBuilder.setDayLights(map, false)
 	GameState.set(Attr.NightNumber, 0)
 	GameState.set(Attr.Danger, false)
+	GameState.set(Attr.NightTwist, "")
+	museumAtmosphere.Haze = 0.6
 end
 
 ---------------------------------------------------------------- сохранение забега (этап 11, U4, решение 135)
@@ -808,6 +851,8 @@ while true do
 	end
 	local participants = RoleService.startRound(team)
 	GameState.set(Attr.WeeklyEvent, GameState.weeklyEventId(os.time()))
+	GameState.set(Attr.NightTwist, "")
+	lastNightTwist = nil
 	table.clear(played)
  ScoreService.beginRun(participants)
 	VoteService.setRunActive(true)

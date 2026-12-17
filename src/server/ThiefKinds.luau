@@ -791,6 +791,54 @@ local function mastermind(): Model?
 	return model
 end
 
+-- 9. Mini-Boss The Phantom (Night 5, 15...): sleek indigo trenchcoat, silver half-mask with neon cyan eyes, wide fedora & cape.
+local function phantom(): Model?
+	local coat = Color3.fromHex("1B1F3A")
+	local pants = Color3.fromHex("141624")
+	local silver = Color3.fromHex("E4E9F2")
+	local cyan = Color3.fromHex("41E2C2")
+	local model = ThiefKinds.rig({
+		head = SKIN,
+		torso = coat,
+		arms = coat,
+		legs = pants,
+		scale = 1.05,
+		width = 1.0,
+		bodyType = 0.85,
+		proportion = 0.88,
+		headScale = 0.90,
+		faceStyle = "none",
+	})
+	if not model then
+		return nil
+	end
+	local h = sizeOf(model, "Head")
+	local maskAndHat: { StubPart } = {
+		part("HalfMask", Vector3.new(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), CFrame.new(0, 0, 0), silver, M.SmoothPlastic),
+		part("MaskShadow", Vector3.new(h.X * 0.8, h.Y * 0.24, 0.05), CFrame.new(0, h.Y * 0.05, -h.Z * 0.55), DARK, M.Fabric),
+		part("EyeL", Vector3.new(h.X * 0.18, h.Y * 0.06, 0.04), CFrame.new(-h.X * 0.18, h.Y * 0.06, -h.Z * 0.58) * CFrame.Angles(0, 0, -0.16), cyan, M.Neon),
+		part("EyeR", Vector3.new(h.X * 0.18, h.Y * 0.06, 0.04), CFrame.new(h.X * 0.18, h.Y * 0.06, -h.Z * 0.58) * CFrame.Angles(0, 0, 0.16), cyan, M.Neon),
+		cyl("HatBrim", Vector3.new(0.08, h.X * 1.72, h.Z * 1.72), CFrame.new(0, h.Y * 0.44, 0) * ALONG_Y, DARK, M.Fabric),
+		cyl("HatCrown", Vector3.new(h.Y * 0.62, h.X * 1.12, h.Z * 1.12), CFrame.new(0, h.Y * 0.74, 0) * ALONG_Y, DARK, M.Fabric),
+		cyl("HatBand", Vector3.new(0.14, h.X * 1.15, h.Z * 1.15), CFrame.new(0, h.Y * 0.54, 0) * ALONG_Y, cyan, M.Fabric),
+	}
+	ThiefKinds.attach(model, "Head", "thief_phantom_hat_01", maskAndHat, CFrame.identity)
+
+	local t = sizeOf(model, "UpperTorso")
+	local capeAngle = CFrame.Angles(-0.14, 0, 0)
+	ThiefKinds.attach(model, "UpperTorso", "thief_phantom_coat_01", {
+		part("CollarBack", Vector3.new(t.X * 0.9, t.Y * 0.4, 0.1), CFrame.new(0, t.Y * 0.58, t.Z * 0.44) * CFrame.Angles(-0.2, 0, 0), coat, M.Fabric),
+		part("LapelL", Vector3.new(t.X * 0.18, t.Y * 0.6, 0.07), CFrame.new(-t.X * 0.2, t.Y * 0.12, -t.Z * 0.52) * CFrame.Angles(0, 0, -0.2), silver, M.Fabric),
+		part("LapelR", Vector3.new(t.X * 0.18, t.Y * 0.6, 0.07), CFrame.new(t.X * 0.2, t.Y * 0.12, -t.Z * 0.52) * CFrame.Angles(0, 0, 0.2), silver, M.Fabric),
+		part("Cape", Vector3.new(t.X * 1.38, t.Y * 2.1, 0.08), CFrame.new(0, -t.Y * 0.5, t.Z * 0.64) * capeAngle, pants, M.Fabric),
+		part("CapeTrim", Vector3.new(t.X * 1.38, 0.14, 0.09), CFrame.new(0, -t.Y * 1.48, t.Z * 0.78) * capeAngle, cyan, M.Fabric),
+	}, CFrame.identity)
+
+	gloves(model, "thief_phantom_glove_01", DARK, M.Leather, silver)
+	boots(model, "thief_phantom_boot_01", DARK, cyan)
+	return model
+end
+
 local BUILDERS: { [string]: () -> Model? } = {
 	Pickpocket = pickpocket,
 	Breaker = breaker,
@@ -800,6 +848,7 @@ local BUILDERS: { [string]: () -> Model? } = {
 	Glazier = glazier,
 	Cutter = cutter,
 	Mastermind = mastermind,
+	Phantom = phantom,
 }
 
 -- Модель вора этого вида (ещё не в мире). disguise — чьей копией будет Фальшивый охранник;
