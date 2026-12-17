@@ -1625,9 +1625,14 @@ local Config = {
 		Fov = 60, -- поле зрения камеры в катсцене
 		BarScale = 0.11, -- чёрные полосы сверху и снизу (доля высоты экрана)
 		BlendBack = 0.9, -- последний кадр: камера возвращается к своему охраннику за столько секунд
+		CooldownSeconds = 18, -- anti-spam cooldown between optional mid-round cutscenes
 		SpawnWait = 0.35, -- новый грабитель или босс: подождать, пока модель соберётся
 		RaidSeconds = 2.4, -- налёт: камера у первого грабителя, надпись RAID!
 		BossSeconds = 2.8, -- босс: камера перед Mastermind
+		BlackoutSeconds = 2.0,
+		SkylightSeconds = 2.4,
+		VictorySeconds = 3.0,
+		DefeatSeconds = 3.2,
 		Arrival = { -- начало смены (переделано 01.12): фургон едет вдоль фасада к южному входу (дверь на z = 110)
 			Delay = 0.6, -- после переноса в музей
 			DoorZ = 110,
