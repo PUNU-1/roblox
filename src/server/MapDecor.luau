@@ -1536,6 +1536,13 @@ function MapDecor.centerEdges(kit: Kit, r: Rect)
 	}
 	for _, avenue in avenues do
 		for index, along in GRID.rowSpots do
+			if avenue.dir.Z < 0 then
+				-- North avenue yields to the Mona Lisa Honor Stage; keep a clean pair flanking the rear gallery
+				if along ~= 33 then
+					continue
+				end
+				along = 36
+			end
 			for _, side in { -1, 1 } do
 				local position = avenue.dir * along + avenue.across * side * GRID.rowOffset
 				local facing = -avenue.across * side -- лицом к дорожке

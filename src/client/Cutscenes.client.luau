@@ -1035,8 +1035,11 @@ end
 ---------------------------------------------------------------- 2. Closing Time + CCTV Montage (Night 1 only; Night 2+ is banner)
 
 local function night1Scene(): Scene
-	local moonBeam = block(fxFolder, Vector3.new(12, 26, 12), CFrame.new(0, 13, 0), Color3.fromRGB(130, 175, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
-	moonBeam.CFrame = CFrame.new(0, 13, 0) * CFrame.Angles(0, 0, math.rad(90))
+	local spotPart = findMapObject(MapSchema.Markers, MapSchema.PaintingSpot)
+	local monaPos = if spotPart then spotPart.Position else Vector3.new(0, 5.1, -21.84)
+	local compassPos = Vector3.new(0, 13, 6)
+	local moonBeam = block(fxFolder, Vector3.new(12, 26, 12), CFrame.new(compassPos), Color3.fromRGB(130, 175, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+	moonBeam.CFrame = CFrame.new(compassPos) * CFrame.Angles(0, 0, math.rad(90))
 	moonBeam.Size = Vector3.new(26, 16, 16)
 	moonBeam.Transparency = 0.88
 
@@ -1046,10 +1049,10 @@ local function night1Scene(): Scene
 
 	return {
 		shots = {
-			-- Closing time inside Center Hall: moonlight beam illuminates compass & Mona Lisa
+			-- Closing time inside Center Hall: moonlight beam illuminates compass & Mona Lisa Honor Stage
 			{
-				from = CFrame.lookAt(Vector3.new(28, 21, 36), Vector3.new(0, 4, 8)),
-				to = CFrame.lookAt(Vector3.new(18, 13, 30), Vector3.new(0, 6, 2)),
+				from = CFrame.lookAt(Vector3.new(28, 21, 32), monaPos + Vector3.new(0, 1, 14)),
+				to = CFrame.lookAt(Vector3.new(16, 13, 14), monaPos + Vector3.new(0, 2, 0)),
 				seconds = 1.25,
 				fovFrom = 64,
 				fovTo = 56,
@@ -1057,14 +1060,14 @@ local function night1Scene(): Scene
 				tintAlpha = 0.86,
 				start = function()
 					playSfx(Sounds.GateClose, 0.45, 0.9)
-					showTitle("MUSEUM LOCKDOWN", Color3.fromRGB(165, 200, 255), "00:00 AM  //  AFTER HOURS")
+					showTitle("MUSEUM LOCKDOWN", Color3.fromRGB(165, 200, 255), "MIDNIGHT • DOORS LOCKED")
 				end,
 			},
 			-- CCTV Shot 1: Center Hall overhead angle
 			{
 				cut = true,
-				from = CFrame.lookAt(Vector3.new(-32, 17, 46), Vector3.new(4, 4, 4)),
-				to = CFrame.lookAt(Vector3.new(-28, 17, 46), Vector3.new(-4, 4, 4)),
+				from = CFrame.lookAt(Vector3.new(-32, 17, 36), monaPos + Vector3.new(4, 0, 12)),
+				to = CFrame.lookAt(Vector3.new(-28, 17, 36), monaPos + Vector3.new(-4, 0, 12)),
 				seconds = 0.75,
 				fovFrom = 68,
 				fovTo = 68,
@@ -1087,17 +1090,17 @@ local function night1Scene(): Scene
 					playSfx(Sounds.CameraSwitch, 0.55, 1.05)
 				end,
 			},
-			-- CCTV Shot 3: Static glitch + NIGHT 1 card
+			-- CCTV Shot 3: Static glitch + NIGHT 1 card framing the Honor Stage
 			{
 				cut = true,
-				from = CFrame.lookAt(Vector3.new(0, 12, 54), Vector3.new(0, 8, -20)),
-				to = CFrame.lookAt(Vector3.new(0, 12, 52), Vector3.new(0, 8, -20)),
+				from = CFrame.lookAt(monaPos + Vector3.new(0, 7, 36), monaPos + Vector3.new(0, 2, 0)),
+				to = CFrame.lookAt(monaPos + Vector3.new(0, 7, 30), monaPos + Vector3.new(0, 2, 0)),
 				seconds = 0.7,
 				shake = 0.35,
-				cctv = { cam = "CAM 09", label = "PERIMETER", glitch = true },
+				cctv = { cam = "CAM 09", label = "HONOR STAGE", glitch = true },
 				start = function()
 					playSfx(Sounds.Sparks, 0.4, 1.15)
-					showTitle("NIGHT 1", Color3.fromRGB(165, 200, 255), "PROTECT THE MONA LISA UNTIL 06:00")
+					showTitle("NIGHT 1", Color3.fromRGB(165, 200, 255), "PROTECT THE MONA LISA UNTIL 6:00 AM")
 				end,
 			},
 			{

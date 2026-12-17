@@ -1336,8 +1336,8 @@ end
 local MONA_LISA_STUB: { ModelLibrary.StubPart } = buildMonaLisaStub()
 
 local function buildMonaLisaPainting(map: Folder, exhibits: Folder, markers: Folder)
-	-- Origin — центр нижнего края рамы, перед смотрит на юг (+Z)
-	local position = Vector3.new(0, 4, 1.16)
+	-- Origin — центр нижнего края рамы, перед смотрит на юг (+Z), на подиуме Honor Stage
+	local position = Vector3.new(0, 5.1, -21.84)
 	local pivot = CFrame.lookAt(position, position + Vector3.new(0, 0, 1))
 
 	local painting = ModelLibrary.place(MapSchema.Models.MonaLisa, pivot, MONA_LISA_STUB, exhibits)
@@ -1366,7 +1366,7 @@ local function buildMonaLisaPainting(map: Folder, exhibits: Folder, markers: Fol
 	newMarker(markers, MapSchema.PaintingSpot, pivot)
 
 	local lightSettings = Config.Lighting.PaintingLight
-	local lamp = newMarker(map, MapSchema.PaintingLight, CFrame.new(0, 9, 5))
+	local lamp = newMarker(map, MapSchema.PaintingLight, CFrame.new(0, 10.5, -17.5))
 	local light = Instance.new("PointLight")
 	light.Range = lightSettings.Range
 	light.Brightness = lightSettings.Brightness
@@ -1432,14 +1432,17 @@ local PARTITION_STUB: { ModelLibrary.StubPart } = buildPartitionStub()
 
 local function buildPartitions()
 	local own = not ModelLibrary.has(MapSchema.Models.Partition)
-	local spots: { Vector3 } = {}
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			for _, row in PARTITION.rows do
-				table.insert(spots, Vector3.new(sx * PARTITION.x, 0, sz * row))
-			end
-		end
-	end
+	-- Staggered gallery walls across quadrants to avoid rigid AI-like mirror symmetry while keeping wide aisles
+	local spots: { Vector3 } = {
+		Vector3.new(-36, 0, -22),
+		Vector3.new(-28, 0, -36),
+		Vector3.new(30, 0, -22),
+		Vector3.new(38, 0, -36),
+		Vector3.new(-38, 0, 22),
+		Vector3.new(-26, 0, 36),
+		Vector3.new(34, 0, 24),
+		Vector3.new(36, 0, 40),
+	}
 	for _, position in spots do
 		-- Вдоль оси X, лицом к середине центра (к дорожке запад — восток)
 		local cframe = CFrame.lookAt(position, position - Vector3.new(0, 0, math.sign(position.Z)))
@@ -1512,8 +1515,8 @@ local function buildCenterFloorInlay()
 	ringStrips("FloorBorder", 2.8, 0.9, 0.02, 0.04, darkMarble, Enum.Material.Marble)
 	ringStrips("FloorBorderTrim", 4.1, 0.22, 0.026, 0.036, brassBright, Enum.Material.Metal)
 
-	-- Латунный компас в открытой мраморной площади перед Моной Лизой (0, 0, 16)
-	local cx, cz = 0, 16
+	-- Латунный компас в сердце центральной ротонды (0, 0, 6)
+	local cx, cz = 0, 6
 	local function disc(name: string, y: number, diam: number, color: Color3, mat: Enum.Material)
 		local p = inlay(name, Vector3.new(0.025, diam, diam), CFrame.new(cx, y, cz) * CFrame.Angles(0, 0, math.pi / 2), color, mat)
 		p.Shape = Enum.PartType.Cylinder
@@ -1669,30 +1672,54 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 	}, "Center")
 	buildCenterFloorInlay()
 
-	-- Стена в самом центре из тёмно-красного бархата, на ней Мона Лиза (лицом на юг)
-	local displayWall = solidPart("DisplayWall", Vector3.new(24, 12, 2), CFrame.new(0, 6, 0), COLORS.Velvet, Enum.Material.Fabric)
+	-- North Honor Stage (Z = -23): 2-step elevated marble & walnut dais so Mona Lisa commands the hall
+	local STAGE_Z = -23
+	local DAIS_H = 1.1
+	local step1 = solidPart("HonorDaisStep1", Vector3.new(26, 0.55, 11.5), CFrame.new(0, 0.275, -18.25), COLORS.DarkWood, Enum.Material.Wood)
+	step1:SetAttribute("MapObstacle", true)
+	local step2 = solidPart("HonorDaisStep2", Vector3.new(22, 0.55, 9.5), CFrame.new(0, 0.825, -19.25), COLORS.WhiteMarble, Enum.Material.Marble)
+	step2:SetAttribute("MapObstacle", true)
+	decorPart("HonorDaisTrim1", Vector3.new(26.2, 0.08, 11.7), CFrame.new(0, 0.54, -18.25), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	decorPart("HonorDaisTrim2", Vector3.new(22.2, 0.08, 9.7), CFrame.new(0, 1.09, -19.25), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	decorPart("HonorDaisCarpet", Vector3.new(6.8, 0.05, 8.6), CFrame.new(0, 1.12, -18.6), COLORS.Velvet, Enum.Material.Fabric).CanQuery = false
+	decorPart("HonorDaisCarpetEdge", Vector3.new(7.2, 0.04, 8.8), CFrame.new(0, 1.11, -18.6), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+
+	local displayWall = solidPart("DisplayWall", Vector3.new(22, 12, 2), CFrame.new(0, 6 + DAIS_H, STAGE_Z), COLORS.Velvet, Enum.Material.Fabric)
 	displayWall:SetAttribute("MapObstacle", true)
-	decorPart("DisplayWallTop", Vector3.new(24.6, 0.6, 2.6), CFrame.new(0, 12.3, 0), COLORS.Gold, Enum.Material.Metal)
-	decorPart("DisplayWallBase", Vector3.new(24.4, 1, 2.4), CFrame.new(0, 0.5, 0), COLORS.DarkWood, Enum.Material.Wood)
-	for _, x in { -12.15, 12.15 } do
-		decorPart("DisplayWallEdge", Vector3.new(0.4, 12, 2.4), CFrame.new(x, 6, 0), COLORS.Gold, Enum.Material.Metal)
+	decorPart("DisplayWallTop", Vector3.new(22.6, 0.6, 2.6), CFrame.new(0, 12.3 + DAIS_H, STAGE_Z), COLORS.Gold, Enum.Material.Metal)
+	decorPart("DisplayWallBase", Vector3.new(22.4, 1, 2.4), CFrame.new(0, 0.5 + DAIS_H, STAGE_Z), COLORS.DarkWood, Enum.Material.Wood)
+	for _, x in { -11.15, 11.15 } do
+		decorPart("DisplayWallEdge", Vector3.new(0.4, 12, 2.4), CFrame.new(x, 6 + DAIS_H, STAGE_Z), COLORS.Gold, Enum.Material.Metal)
 	end
-	decorPart("MonaLisaBackdrop", Vector3.new(8.2, 9.2, 0.16), CFrame.new(0, 7, 1.08), COLORS.VelvetDark, Enum.Material.Fabric).CanQuery = false
+	decorPart("MonaLisaBackdrop", Vector3.new(8.2, 9.2, 0.16), CFrame.new(0, 7 + DAIS_H, STAGE_Z + 1.08), COLORS.VelvetDark, Enum.Material.Fabric).CanQuery = false
 	for _, sx in { -1, 1 } do
-		decorPart("MonaLisaNicheTrim", Vector3.new(0.24, 9.4, 0.24), CFrame.new(sx * 4.2, 7, 1.1), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		decorPart("MonaLisaNicheTrim", Vector3.new(0.24, 9.4, 0.24), CFrame.new(sx * 4.2, 7 + DAIS_H, STAGE_Z + 1.1), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+		-- Floor brass uplights flanking the masterpiece
+		local uplight = decorPart("HonorUplight", Vector3.new(0.7, 0.25, 0.7), CFrame.new(sx * 4.5, DAIS_H + 0.12, STAGE_Z + 5.8) * CFrame.Angles(math.rad(28), 0, 0), COLORS.Gold, Enum.Material.Metal)
+		uplight.CanQuery = false
+		local lens = decorPart("HonorUplightLens", Vector3.new(0.5, 0.08, 0.5), CFrame.new(sx * 4.5, DAIS_H + 0.24, STAGE_Z + 5.74) * CFrame.Angles(math.rad(28), 0, 0), hex("FFE7B8"), Enum.Material.Neon)
+		lens.CanQuery = false
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Top
+		spot.Range = 18
+		spot.Brightness = 1.6
+		spot.Angle = 55
+		spot.Color = hex("FFE5B4")
+		spot.Shadows = false
+		spot.Parent = lens
 	end
-	decorPart("MonaLisaNicheTop", Vector3.new(8.64, 0.28, 0.28), CFrame.new(0, 11.7, 1.12), COLORS.Gold, Enum.Material.Metal).CanQuery = false
-	local plaque = decorPart("MonaLisaPlaque", Vector3.new(2.8, 0.8, 0.1), CFrame.lookAt(Vector3.new(0, 3.1, 1.2), Vector3.new(0, 3.1, 2)), COLORS.Gold, Enum.Material.Metal)
+	decorPart("MonaLisaNicheTop", Vector3.new(8.64, 0.28, 0.28), CFrame.new(0, 11.7 + DAIS_H, STAGE_Z + 1.12), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	local plaque = decorPart("MonaLisaPlaque", Vector3.new(2.8, 0.8, 0.1), CFrame.lookAt(Vector3.new(0, 3.1 + DAIS_H, STAGE_Z + 1.2), Vector3.new(0, 3.1 + DAIS_H, STAGE_Z + 2)), COLORS.Gold, Enum.Material.Metal)
 	textOn(plaque, Enum.NormalId.Front, "MONA LISA\nLeonardo da Vinci", hex("2A1A12"), 1)
-	-- Картина на обратной стороне стены
-	wallPainting(Vector3.new(0, 6.5, -0.5), Vector3.new(0, 0, -1), 10, 6)
+	-- Картина на обратной стороне стены (смотрит на северный балкон)
+	wallPainting(Vector3.new(0, 6.5 + DAIS_H, STAGE_Z - 0.5), Vector3.new(0, 0, -1), 10, 6)
 	-- Колонны по бокам и бархатный навес над стеной: «храм» для Моны Лизы
-	for _, x in { -14.2, 14.2 } do
-		column(x, 0, 13, COLORS.WhiteMarble, Enum.Material.Marble)
+	for _, x in { -13.2, 13.2 } do
+		column(x, 0, 14, COLORS.WhiteMarble, Enum.Material.Marble)
 	end
-	decorPart("DisplayCanopy", Vector3.new(31.6, 1.2, 3.4), CFrame.new(0, 13.6, 0), COLORS.VelvetDark, Enum.Material.Fabric)
-	for _, y in { 13.05, 14.25 } do
-		decorPart("DisplayCanopyTrim", Vector3.new(32, 0.25, 3.8), CFrame.new(0, y, 0), COLORS.Gold, Enum.Material.Metal)
+	decorPart("DisplayCanopy", Vector3.new(29.6, 1.2, 3.4), CFrame.new(0, 14.6, STAGE_Z), COLORS.VelvetDark, Enum.Material.Fabric)
+	for _, y in { 14.05, 15.25 } do
+		decorPart("DisplayCanopyTrim", Vector3.new(30, 0.25, 3.8), CFrame.new(0, y, STAGE_Z), COLORS.Gold, Enum.Material.Metal)
 	end
 
 	buildMonaLisaPainting(map, exhibits, markers)
@@ -1784,19 +1811,54 @@ local function buildCenter(map: Folder, exhibits: Folder, markers: Folder)
 	placeModel(MapSchema.Models.Chair, CFrame.new(-2.5, BALCONY_Y, N + 5.8), chair, false)
 	console:SetAttribute("MapObstacle", true)
 
-	-- Канатное ограждение перед Моной Лизой, с проходом посередине
+	-- Канатное ограждение на подиуме перед Моной Лизой, с широким проходом посередине
 	local barrier = MapDecor.barrierStub(1.8)
-	placeModel(MapSchema.Models.Barrier, CFrame.new(-5, 0, 7.5), barrier)
-	placeModel(MapSchema.Models.Barrier, CFrame.new(5, 0, 7.5), barrier)
-	-- Слева от картины — банкетка лицом к ней (справа, зеркально, — касса SHOP, Config.Shop.CounterPosition)
-	local benchAt = Vector3.new(-12, 0, 9)
-	placeModel(MapSchema.Models.Bench, CFrame.lookAt(benchAt, benchAt - Vector3.new(0, 0, 1)), BENCH_STUB)
-	-- Ковровые дорожки крестом от 4 дверей к Моне Лизе (южная дорожка не перекрывает компас на z = 16)
+	placeModel(MapSchema.Models.Barrier, CFrame.new(-4.8, DAIS_H, -15.2), barrier)
+	placeModel(MapSchema.Models.Barrier, CFrame.new(4.8, DAIS_H, -15.2), barrier)
+
+	-- Асимметричная банкетка под углом слева от подиума и зона отдыха/информации в южном фойе
+	local benchAt = Vector3.new(-15, 0, -9)
+	placeModel(MapSchema.Models.Bench, CFrame.lookAt(benchAt, Vector3.new(-2, 0, -21)), BENCH_STUB)
+
+	-- West Foyer Lounge & Museum Directory Kiosk (breaks sterile symmetry)
+	local loungeBench = Vector3.new(-25, 0, 49)
+	placeModel(MapSchema.Models.Bench, CFrame.lookAt(loungeBench, Vector3.new(-10, 0, 42)), BENCH_STUB)
+	local kioskCF = CFrame.new(-18.5, 0, 48) * CFrame.Angles(0, math.rad(-22), 0)
+	decorPart("KioskBase", Vector3.new(2.2, 0.35, 1.4), kioskCF * CFrame.new(0, 0.175, 0), COLORS.DarkWood, Enum.Material.Wood).CanQuery = false
+	decorPart("KioskPost", Vector3.new(0.7, 3.6, 0.7), kioskCF * CFrame.new(0, 2.0, 0), COLORS.Gold, Enum.Material.Metal).CanQuery = false
+	local kioskBoard = decorPart("KioskBoard", Vector3.new(3.2, 2.1, 0.18), kioskCF * CFrame.new(0, 4.1, 0) * CFrame.Angles(math.rad(-18), 0, 0), COLORS.Navy, Enum.Material.SmoothPlastic)
+	kioskBoard.CanQuery = false
+	textOn(kioskBoard, Enum.NormalId.Back, "MUSEUM GUIDE\nNORTH: MONA LISA\n4 WINGS • NO FLASH", COLORS.Gold, 0.1)
+	-- Leaflet side table next to lounge bench
+	decorPart("LeafletTable", Vector3.new(2.0, 2.0, 1.4), CFrame.new(-21.5, 1.0, 51) * CFrame.Angles(0, math.rad(12), 0), COLORS.DarkWood, Enum.Material.Wood).CanQuery = false
+	for idx, col in { hex("E63946"), hex("F5C542"), hex("41E2C2") } do
+		decorPart("BrochureStack", Vector3.new(0.45, 0.14, 0.6), CFrame.new(-22 + idx * 0.55, 2.08, 51) * CFrame.Angles(0, math.rad(idx * 9), 0), col).CanQuery = false
+	end
+
+	-- Lived-in Wet Floor caution sign near South-East staff doorway
+	local wetCF = CFrame.new(13, 0, 51) * CFrame.Angles(0, math.rad(18), 0)
+	local wetA = decorPart("WetFloorSignA", Vector3.new(1.2, 2.1, 0.08), wetCF * CFrame.new(0, 1.02, -0.35) * CFrame.Angles(math.rad(16), 0, 0), hex("F4C430"), Enum.Material.Plastic)
+	wetA.CanQuery = false
+	textOn(wetA, Enum.NormalId.Front, "CAUTION\nWET FLOOR", hex("1A1D24"), 0)
+	decorPart("WetFloorSignB", Vector3.new(1.2, 2.1, 0.08), wetCF * CFrame.new(0, 1.02, 0.35) * CFrame.Angles(math.rad(-16), 0, 0), hex("F4C430"), Enum.Material.Plastic).CanQuery = false
+
+	-- Gallery etiquette brass plaques flanking South entry
+	for _, spec in {
+		{ x = -7.6, text = "NO FLASH\nPHOTOGRAPHY" },
+		{ x = 7.6, text = "HOURS\n09:00 - 00:00" },
+	} do
+		local eq = decorPart("EtiquettePlaque", Vector3.new(2.2, 1.1, 0.1), CFrame.lookAt(Vector3.new(spec.x, 5.4, 59.3), Vector3.new(spec.x, 5.4, 50)), COLORS.Gold, Enum.Material.Metal)
+		eq.CanQuery = false
+		textOn(eq, Enum.NormalId.Front, spec.text, hex("2A1A12"), 0.2)
+	end
+
+	-- Ковровые дорожки крестом от 4 дверей к центральной ротонде и вверх к подиуму Моны Лизы
 	local carpets = {
-		{ axis = "Z", from = 22.4, to = CENTER.maxZ },
-		{ axis = "Z", from = CENTER.minZ, to = -2.2 },
-		{ axis = "X", from = 16.4, to = CENTER.maxX },
-		{ axis = "X", from = CENTER.minX, to = -16.4 },
+		{ axis = "Z", from = 12.2, to = CENTER.maxZ },
+		{ axis = "Z", from = -12.5, to = -0.2 },
+		{ axis = "Z", from = CENTER.minZ, to = -24.2 },
+		{ axis = "X", from = 6.2, to = CENTER.maxX },
+		{ axis = "X", from = CENTER.minX, to = -6.2 },
 	}
 	for _, piece in carpets do
 		local length = piece.to - piece.from
@@ -2355,6 +2417,11 @@ local function buildStaffArea(doorsFolder: Folder)
 		local frame = guiFrame(gui, UDim2.fromScale((1 - ring[1]) / 2, (1 - ring[1]) / 2), UDim2.fromScale(ring[1], ring[1]), hex(ring[2]), index)
 		corner(frame, UDim.new(0.5, 0))
 	end
+	-- Janitor cart tucked cleanly against Staff Corridor wall
+	decorPart("JanitorCartBase", Vector3.new(2.0, 0.35, 3.2), CFrame.new(20.6, 0.4, 96), hex("3A4558"), Enum.Material.Plastic).CanQuery = false
+	decorPart("JanitorBucket", Vector3.new(1.2, 1.3, 1.2), CFrame.new(20.6, 1.2, 95.3), hex("F2C230"), Enum.Material.Plastic).CanQuery = false
+	decorPart("JanitorMopStick", Vector3.new(0.12, 3.8, 0.12), CFrame.new(20.5, 2.2, 96.9) * CFrame.Angles(math.rad(-10), 0, 0), COLORS.Wood, Enum.Material.Wood).CanQuery = false
+	decorPart("JanitorTowel", Vector3.new(0.7, 0.18, 0.9), CFrame.new(20.6, 0.65, 96.8), hex("E6EEF8"), Enum.Material.Fabric).CanQuery = false
 end
 
 ---------------------------------------------------------------- снаружи: стены, фасады, площадь
@@ -2729,6 +2796,23 @@ local function buildLobby(map: Folder, markers: Folder)
 		newLamp(propsFolder, Vector3.new(r.maxX - half - 0.2, 10, z), alongZ, Config.Lighting.LobbyLamp)
 	end
 	newLamp(propsFolder, Vector3.new(-38, 10, r.maxZ - half - 0.2), alongX, Config.Lighting.LobbyLamp)
+
+	-- Lived-in Guard Room details: coffee station & shift roster corkboard
+	decorPart("CoffeeTable", Vector3.new(2.2, 2.6, 4.4), CFrame.new(-56.5, 1.3, 74), COLORS.DarkWood, Enum.Material.Wood).CanQuery = false
+	decorPart("CoffeeMaker", Vector3.new(1.0, 1.3, 1.1), CFrame.new(-56.6, 3.25, 73.2), hex("1E222B"), Enum.Material.Metal).CanQuery = false
+	local coffeeLed = decorPart("CoffeeLed", Vector3.new(0.1, 0.12, 0.12), CFrame.new(-56.08, 3.45, 73.2), COLORS.Red, Enum.Material.Neon)
+	coffeeLed.CanQuery = false
+	local cupStack = decorPart("CoffeeCups", Vector3.new(0.5, 0.7, 0.5), CFrame.new(-56.5, 2.95, 74.8), COLORS.WhiteMarble)
+	cupStack.Shape = Enum.PartType.Cylinder
+	cupStack.CanQuery = false
+
+	decorPart("CorkFrame", Vector3.new(0.18, 3.4, 5.2), CFrame.new(-16.8, 5.8, 78), COLORS.DarkWood, Enum.Material.Wood).CanQuery = false
+	local cork = decorPart("CorkBoard", Vector3.new(0.12, 3.0, 4.8), CFrame.new(-16.88, 5.8, 78), hex("B88B58"), Enum.Material.Fabric)
+	cork.CanQuery = false
+	textOn(cork, Enum.NormalId.Left, "NIGHT SHIFT NOTES\nCHECK CAMERAS & LOCKS", hex("2E2012"), 0.2)
+	for idx, note in { { y = 5.0, z = 76.6, c = "FFF199" }, { y = 6.2, z = 79.2, c = "9AE6FF" }, { y = 5.1, z = 79.5, c = "FFB5B5" } } do
+		decorPart("StickyNote" .. idx, Vector3.new(0.06, 0.75, 0.75), CFrame.new(-16.95, note.y, note.z) * CFrame.Angles(math.rad((idx - 2) * 8), 0, 0), hex(note.c)).CanQuery = false
+	end
 end
 
 ---------------------------------------------------------------- стенд MUSEUM MAP во входных холлах
@@ -2909,8 +2993,8 @@ function MapBuilder.build(): Instance
 		museumMapBoard(CFrame.lookAt(point,point+T:VectorToWorldSpace(Vector3.xAxis)),point)
 	end
 
-	-- Охрана появляется перед Моной Лизой лицом к югу — к перегородкам и южной двери (этап 5, блок B)
-	newMarker(markers, MapSchema.PatrolSpawn, CFrame.lookAt(Vector3.new(0, 3, 14), Vector3.new(0, 3, 40)))
+	-- Охрана появляется в центре ротонды лицом на север — прямо к подиуму Моны Лизы
+	newMarker(markers, MapSchema.PatrolSpawn, CFrame.lookAt(Vector3.new(0, 3, 16), Vector3.new(0, 3, -21)))
 
 	MapBuilder.setDayLights(map, false)
 	return map

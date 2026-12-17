@@ -417,8 +417,8 @@ local Config = {
 		PopupSeconds = 2.5, -- надпись «Bought: Golden Vase»
 		PreviewSpin = 0.45, -- 3D-картинки товаров крутятся (радиан в секунду)
 		-- Касса SHOP у Моны Лизы (MapBuilder): где стоит и куда смотрит (по полу центра)
-		CounterPosition = Vector3.new(12, 0, 9), -- справа от картины, зеркально банкетке слева (этап 8, блок N)
-		CounterFacing = Vector3.new(12, 0, 20), -- смотрит на юг, к южному входу
+		CounterPosition = Vector3.new(15, 0, 14), -- под углом у центральной ротонды
+		CounterFacing = Vector3.new(8, 0, 21), -- смотрит в центр площади и к южному входу
 		CounterPromptDistance = 9,
 		CounterHoldSeconds = 0.25,
 	},
