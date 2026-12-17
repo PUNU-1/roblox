@@ -182,6 +182,64 @@ local function setPhase(phase: string, duration: number?)
 	GameState.set(Attr.PhaseEndsAt, if duration then now() + duration else 0)
 end
 
+local dayStartedAt = 0
+local daySkipTriggered = false
+local dayReadyCooldown: { [Player]: number } = {}
+
+local function syncDayReady(): (number, number)
+	local participants = RoleService.participants()
+	local ready = 0
+	for _, participant in participants do
+		if participant:GetAttribute(GameState.PlayerAttr.DayReady) == true then
+			ready += 1
+		end
+	end
+	GameState.set(Attr.DayReadyCount, ready)
+	GameState.set(Attr.DayReadyTotal, #participants)
+	return ready, #participants
+end
+
+local function resetDayReady()
+	daySkipTriggered = false
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute(GameState.PlayerAttr.DayReady, false)
+	end
+	GameState.set(Attr.DayReadyCount, 0)
+	GameState.set(Attr.DayReadyTotal, 0)
+end
+
+Remotes.get(Remotes.Names.DayReady).OnServerEvent:Connect(function(player)
+	if GameState.phase() ~= Phase.Day or daySkipTriggered then
+		return
+	end
+	if not table.find(RoleService.participants(), player) then
+		return
+	end
+	local t = now()
+	local last = dayReadyCooldown[player]
+	if last and t - last < Config.Phases.DaySkipCooldown then
+		return
+	end
+	dayReadyCooldown[player] = t
+	if t - dayStartedAt < Config.Phases.DaySkipMinElapsed or GameState.secondsLeft() <= 3 then
+		return
+	end
+	local current = player:GetAttribute(GameState.PlayerAttr.DayReady) == true
+	player:SetAttribute(GameState.PlayerAttr.DayReady, not current)
+	local ready, total = syncDayReady()
+	if total > 0 and ready >= total then
+		daySkipTriggered = true
+		TouristService.closeMuseum()
+		TouristService.fadeAll()
+		bannerRemote:FireAllClients("ALL READY! NIGHT FALLS...", "info")
+		GameState.set(Attr.PhaseEndsAt, now() + 1.5)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	dayReadyCooldown[player] = nil
+end)
+
 local function tick()
 	task.wait(Config.Phases.TickSeconds)
 end
@@ -299,7 +357,10 @@ local function runDay(night: number, startBanner: string?, startBannerKind: stri
 	MapBuilder.setDayLights(map, true) -- днём горят люстры
 	GameState.set(Attr.NightNumber, night)
 	local length = daySeconds(night)
+	resetDayReady()
+	dayStartedAt = now()
 	setPhase(Phase.Day, length)
+	syncDayReady()
 	RoleService.setConsoleEnabled(true)
 	TrapService.beginDay()
 	ScoreService.beginDay()
@@ -349,21 +410,24 @@ local function runDay(night: number, startBanner: string?, startBannerKind: stri
 	while GameState.secondsLeft() > 0 do
 		Contracts.offer()
 		if not anyoneLeft() then
+			resetDayReady()
 			return false
 		end
+		syncDayReady()
 		-- За 10 секунд до ночи музей закрывается: туристы идут к выходу, а не пропадают с наступлением ночи
-		if not closing and GameState.secondsLeft() <= Config.Tourists.LeaveBeforeNightSeconds then
+		if not daySkipTriggered and not closing and GameState.secondsLeft() <= Config.Tourists.LeaveBeforeNightSeconds then
 			closing = true
 			TouristService.closeMuseum()
 			bannerRemote:FireAllClients("THE MUSEUM IS CLOSING", "info")
 		end
 		-- За секунду до ночи все, кто не успел выйти, плавно тают (этап 5, блок E): к ночи туристов нет
-		if not touristsGone and GameState.secondsLeft() <= Config.Tourists.FadeBeforeNightSeconds then
+		if not daySkipTriggered and not touristsGone and GameState.secondsLeft() <= Config.Tourists.FadeBeforeNightSeconds then
 			touristsGone = true
 			TouristService.fadeAll()
 		end
 		tick()
 	end
+	resetDayReady()
 	return true
 end
 

@@ -64,6 +64,7 @@ local NAMES: { [string]: string } = {
 	-- блок R: поимка (всё проверяет CatchService)
 	Catch = "Catch", -- (action: string, target: Model) "Tackle" — подкат к вору, "Cuff" — одно нажатие наручников
 	LockGate = "LockGate", -- (gate: string) опустить решётку из вида камер (GateService проверяет фазу, камеры, лимит)
+	DayReady = "DayReady", -- () готов к ночи / пропустить ожидание днём
 
 	-- сервер -> клиенты
 	PhraseShown = "PhraseShown", -- (userId: number, index: number)

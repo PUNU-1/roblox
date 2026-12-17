@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local GameState = require(Shared:WaitForChild("GameState"))
+local MapSchema = require(Shared:WaitForChild("MapSchema"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ClassCards = require(script.Parent:WaitForChild("UI"):WaitForChild("ClassCards"))
@@ -246,6 +247,97 @@ local diffBadgeLabel = Theme.pixelLabel({
 	ZIndex = 3,
 	Parent = diffBadge,
 }, 10)
+
+-- Day Ready / Skip Day button (centered below TopBar during Day phase)
+local dayReadyRemote = Remotes.get(Remotes.Names.DayReady)
+local dayReadyBtn = PixelButton.text({
+	name = "DayReadyButton",
+	text = "SKIP DAY (0/1)",
+	color = Colors.Gold,
+	textSize = if TOUCH_TOP then 12 else 14,
+	cell = 2,
+	anchor = Vector2.new(0.5, 0),
+	position = UDim2.new(0.5, 0, 0, if TOUCH_TOP then 50 else 64),
+	size = UDim2.fromOffset(if TOUCH_TOP then 156 else 184, if TOUCH_TOP then 32 else 38),
+	zIndex = 3,
+	parent = gui,
+	onActivated = function()
+		dayReadyRemote:FireServer()
+	end,
+})
+dayReadyBtn.root.Visible = false
+
+-- Current Hall / Location Indicator badge (reads floor MapSchema.AreaAttribute under player)
+local areaBadge = Theme.new("Frame", {
+	Name = "AreaBadge",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, if TOUCH_TOP then 50 else 64),
+	Size = UDim2.fromOffset(if TOUCH_TOP then 170 else 210, if TOUCH_TOP then 24 else 28),
+	BackgroundColor3 = Colors.Dark,
+	BackgroundTransparency = 0.25,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 2,
+	Parent = gui,
+}, { Theme.corner(8), Theme.stroke(Colors.Gold, 1.5) })
+local areaBadgeStroke = areaBadge:FindFirstChildOfClass("UIStroke")
+local areaBadgeLabel = Theme.label({
+	Name = "AreaText",
+	Size = UDim2.fromScale(1, 1),
+	Font = Theme.BodyFont,
+	Text = "CENTER HALL",
+	TextColor3 = Colors.Marble,
+	MaxTextSize = if TOUCH_TOP then 12 else 14,
+	ZIndex = 3,
+	Parent = areaBadge,
+})
+Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = areaBadgeLabel })
+
+local AREA_COLORS: { [string]: Color3 } = {
+	["SCULPTURES"] = Color3.fromRGB(230, 150, 110),
+	["DINOSAURS"] = Color3.fromRGB(240, 185, 95),
+	["JEWELRY"] = Color3.fromRGB(190, 130, 255),
+	["SPACE"] = Color3.fromRGB(80, 225, 220),
+	["STAFF"] = Color3.fromRGB(160, 175, 200),
+	["ARMORY"] = Color3.fromRGB(255, 110, 100),
+}
+local function areaAccent(name: string): Color3
+	for key, color in AREA_COLORS do
+		if string.find(name, key, 1, true) ~= nil then
+			return color
+		end
+	end
+	return Colors.Gold
+end
+
+local cachedGeoFolder: Instance? = nil
+local areaParams = RaycastParams.new()
+areaParams.FilterType = Enum.RaycastFilterType.Include
+local areaCheckAt = 0
+local currentAreaName = ""
+
+local function pollCurrentArea()
+	local char = localPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	if not cachedGeoFolder or not cachedGeoFolder.Parent then
+		local mapInst = Workspace:FindFirstChild(MapSchema.Root)
+		cachedGeoFolder = if mapInst then mapInst:FindFirstChild(MapSchema.Geometry) else nil
+		areaParams.FilterDescendantsInstances = if cachedGeoFolder then { cachedGeoFolder } else {}
+	end
+	if not cachedGeoFolder then
+		return
+	end
+	local hit = Workspace:Raycast(root.Position, Vector3.new(0, -14, 0), areaParams)
+	if hit and hit.Instance then
+		local area = hit.Instance:GetAttribute(MapSchema.AreaAttribute)
+		if typeof(area) == "string" and area ~= "" then
+			currentAreaName = string.upper(area)
+		end
+	end
+end
 
 -- Монетки у счётчика денег при росте Money (этап 7, L3)
 local function spawnMoneyCoins()
@@ -926,6 +1018,43 @@ RunService.Heartbeat:Connect(function(dt)
 	if showDiff then
 		diffBadgeLabel.Text = Difficulty.title(diff)
 		PixelIcon.recolor(diffBox, 2, if diff == "Hard" then Colors.Red else Colors.Green)
+	end
+
+	-- Day Ready / Skip Day button
+	local inRound = localPlayer:GetAttribute(PlayerAttr.InRound) == true
+	local viewingCams = localPlayer:GetAttribute(PlayerAttr.ViewingCameras) == true
+	local shopOpen = localPlayer:GetAttribute(PlayerAttr.ShopOpen) == true
+	local showReady = phase == Phase.Day and inRound and not viewingCams and not shopOpen and GameState.secondsLeft() > 3
+	dayReadyBtn.root.Visible = showReady
+	if showReady then
+		local readyCount = tonumber(GameState.get(Attr.DayReadyCount)) or 0
+		local readyTotal = math.max(1, tonumber(GameState.get(Attr.DayReadyTotal)) or 1)
+		local iAmReady = localPlayer:GetAttribute(PlayerAttr.DayReady) == true
+		dayReadyBtn.setText(if iAmReady then ("READY (%d/%d)"):format(readyCount, readyTotal) else ("SKIP DAY (%d/%d)"):format(readyCount, readyTotal))
+		dayReadyBtn.setColor(if iAmReady then Colors.Green else Colors.Gold)
+	end
+
+	-- Current Hall / Location Indicator
+	local showArea = (phase == Phase.Day or phase == Phase.Night) and inRound and not viewingCams
+	if showArea then
+		local nowClock = os.clock()
+		if nowClock - areaCheckAt >= 0.35 then
+			areaCheckAt = nowClock
+			pollCurrentArea()
+		end
+	end
+	areaBadge.Visible = showArea and currentAreaName ~= ""
+	if areaBadge.Visible then
+		local accent = areaAccent(currentAreaName)
+		areaBadgeLabel.Text = currentAreaName
+		areaBadgeLabel.TextColor3 = accent
+		if areaBadgeStroke then
+			areaBadgeStroke.Color = accent
+		end
+		local y = if showReady
+			then (if TOUCH_TOP then 86 else 108)
+			else (if TOUCH_TOP then 50 else 64)
+		areaBadge.Position = UDim2.new(0.5, 0, 0, y)
 	end
 
 	if phase == Phase.Results then

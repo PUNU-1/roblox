@@ -400,6 +400,8 @@ GameState.Attr = {
 	NightEventHall = "NightEventHall",
 	-- этап 9, S10: событие недели ("BruteWeek" | "GoldenWeek" | "BlackoutWeek" | "DoubleXpWeek")
 	WeeklyEvent = "WeeklyEvent",
+	DayReadyCount = "DayReadyCount", -- number, сколько охранников нажали READY днём
+	DayReadyTotal = "DayReadyTotal", -- number, сколько всего охранников в забеге
 }
 
 -- Атрибуты Player
@@ -499,6 +501,7 @@ GameState.PlayerAttr = {
 	TackleLocalAt = "TackleLocalAt", -- number, ТОЛЬКО НА КЛИЕНТЕ: свой подкат (руки и вид — Weapons.client, Guards.client)
 	CatchClaimLocal = "CatchClaimLocal", -- boolean?, ТОЛЬКО НА КЛИЕНТЕ: ЛКМ сейчас толкает или арестует (Catch.client), а не стреляет (Weapons.client)
 	HitStopUntil = "HitStopUntil", -- number, ТОЛЬКО НА КЛИЕНТЕ: стоп-кадр после попавшего подката (NpcAnimator, блок R4)
+	DayReady = "DayReady", -- boolean, игрок нажал READY / SKIP DAY днём
 }
 
 -- Профиль игрока (этап 4, блок 1): загружен ли он из DataStore.
