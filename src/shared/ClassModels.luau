@@ -47,19 +47,20 @@ end
 ---------------------------------------------------------------- собака
 
 local D = {
-	Tan = hex("DF984B"), -- тёплая яркая рыжая шерсть
-	TanLight = hex("F4C688"),
-	Cream = hex("FFF0D4"), -- светлое брюхо, лапы, морда
-	Saddle = hex("422C1F"), -- контрастная «попона» на спине
-	Nose = hex("1A1414"),
+	Tan = hex("DF9446"), -- тёплая рыжая шерсть овчарки
+	TanLight = hex("F3C382"),
+	Cream = hex("FDECD0"), -- светлое брюхо, лапы, горло
+	Saddle = hex("3A261B"), -- тёмная «попона» и маска овчарки
+	Mask = hex("281A13"), -- тёмная маска морды и ушей
+	Nose = hex("161214"),
 	White = hex("FFFFFF"),
 	Pupil = hex("161822"),
-	Pink = hex("FF8CA0"),
-	Collar = hex("E63946"),
+	Pink = hex("F78DA1"),
+	Collar = hex("D63846"),
 	Gold = hex("F5C542"),
-	Vest = hex("243B6B"), -- жилет K-9 в цвет формы охраны
-	VestDark = hex("172647"),
-	Yellow = hex("FFD036"),
+	Vest = hex("164087"), -- шлейка K-9 в цвет формы кинолога (DogHandler)
+	VestDark = hex("10274F"),
+	Yellow = hex("FFB832"),
 }
 ClassModels.DogColors = D
 
@@ -67,42 +68,49 @@ ClassModels.DogColors = D
 local function leg(bone: string, side: number, front: boolean): { Spec }
 	local x = side * (if front then 0.38 else 0.42)
 	if front then
-		local z = -0.92
+		local z = -0.9
 		return {
-			{ name = bone .. "_Upper", size = Vector3.new(0.4, 0.8, 0.46), offset = at(x, 1.1, z), color = D.Tan, sphere = true },
-			{ name = bone .. "_Lower", size = Vector3.new(0.3, 0.72, 0.32), offset = at(x, 0.5, z - 0.02), color = D.TanLight, sphere = true },
-			{ name = bone .. "_Paw", size = Vector3.new(0.38, 0.26, 0.5), offset = at(x, 0.13, z - 0.1), color = D.Cream, sphere = true },
+			{ name = bone .. "_Upper", size = Vector3.new(0.42, 0.84, 0.48), offset = at(x, 1.12, z), color = D.Tan, sphere = true },
+			{ name = bone .. "_Lower", size = Vector3.new(0.32, 0.72, 0.34), offset = at(x, 0.5, z - 0.03), color = D.TanLight, sphere = true },
+			{ name = bone .. "_Paw", size = Vector3.new(0.38, 0.24, 0.48), offset = at(x, 0.12, z - 0.11), color = D.Cream, sphere = true },
 			{ name = bone .. "_Toes", size = Vector3.new(0.32, 0.16, 0.22), offset = at(x, 0.08, z - 0.28), color = D.TanLight, sphere = true },
 		}
 	end
-	local z = 0.95
+	local z = 0.94
 	return {
-		{ name = bone .. "_Thigh", size = Vector3.new(0.48, 0.92, 0.72), offset = at(x, 1.2, z), color = D.Tan, sphere = true },
-		{ name = bone .. "_Lower", size = Vector3.new(0.3, 0.76, 0.34), offset = at(x, 0.52, z + 0.12) * CFrame.Angles(0.16, 0, 0), color = D.TanLight, sphere = true },
-		{ name = bone .. "_Paw", size = Vector3.new(0.38, 0.26, 0.5), offset = at(x, 0.13, z + 0.04), color = D.Cream, sphere = true },
-		{ name = bone .. "_Toes", size = Vector3.new(0.32, 0.16, 0.22), offset = at(x, 0.08, z - 0.14), color = D.TanLight, sphere = true },
+		{ name = bone .. "_Thigh", size = Vector3.new(0.5, 0.96, 0.76), offset = at(x, 1.22, z), color = D.Tan, sphere = true },
+		{ name = bone .. "_Lower", size = Vector3.new(0.32, 0.78, 0.36), offset = at(x, 0.52, z + 0.14) * CFrame.Angles(0.2, 0, 0), color = D.TanLight, sphere = true },
+		{ name = bone .. "_Paw", size = Vector3.new(0.38, 0.24, 0.48), offset = at(x, 0.12, z + 0.05), color = D.Cream, sphere = true },
+		{ name = bone .. "_Toes", size = Vector3.new(0.32, 0.16, 0.22), offset = at(x, 0.08, z - 0.13), color = D.TanLight, sphere = true },
 	}
 end
 
--- Ухо: треугольник (клин, повёрнутый боком) с пушистым основанием.
+-- Ухо овчарки: широкое, стоячее, заострённое (две половины-клина сходятся высокой гранью по центру уха).
 local function ear(side: number): { Spec }
 	local s = if side < 0 then "L" else "R"
-	local turn = CFrame.Angles(0, 0, -side * 0.25) * CFrame.Angles(0, -side * math.pi / 2, 0)
+	local cx, cy, cz = side * 0.33, 3.08, -1.56
+	local tilt = CFrame.Angles(0.14, side * 0.14, -side * 0.22)
+	local baseCF = at(cx, cy, cz) * tilt
 	return {
-		{ name = "Head_EarBase" .. s, size = Vector3.new(0.24, 0.24, 0.28), offset = at(side * 0.24, 2.82, -1.5), color = D.Saddle, sphere = true },
-		{ name = "Head_Ear" .. s, size = Vector3.new(0.12, 0.64, 0.39), offset = at(side * 0.24, 3.06, -1.52) * turn, color = D.Tan, wedge = true },
-		{ name = "Head_EarIn" .. s, size = Vector3.new(0.06, 0.43, 0.24), offset = at(side * 0.22, 3.0, -1.59) * turn, color = D.Pink, wedge = true },
+		{ name = "Head_EarBase" .. s, size = Vector3.new(0.28, 0.24, 0.26), offset = at(side * 0.29, 2.84, -1.54), color = D.Mask, sphere = true },
+		{ name = "Head_EarOuter" .. s, size = Vector3.new(0.16, 0.66, 0.22), offset = baseCF * at(-0.11, 0, 0.01) * CFrame.Angles(0, math.pi / 2, 0), color = D.Mask, wedge = true },
+		{ name = "Head_Ear" .. s, size = Vector3.new(0.16, 0.66, 0.22), offset = baseCF * at(0.11, 0, 0.01) * CFrame.Angles(0, -math.pi / 2, 0), color = D.Mask, wedge = true },
+		{ name = "Head_EarRimL" .. s, size = Vector3.new(0.12, 0.62, 0.2), offset = baseCF * at(-0.1, 0, -0.02) * CFrame.Angles(0, math.pi / 2, 0), color = D.Tan, wedge = true },
+		{ name = "Head_EarRimR" .. s, size = Vector3.new(0.12, 0.62, 0.2), offset = baseCF * at(0.1, 0, -0.02) * CFrame.Angles(0, -math.pi / 2, 0), color = D.Tan, wedge = true },
+		{ name = "Head_EarInL" .. s, size = Vector3.new(0.06, 0.44, 0.14), offset = baseCF * at(-0.07, -0.05, -0.06) * CFrame.Angles(0, math.pi / 2, 0), color = D.Pink, wedge = true },
+		{ name = "Head_EarInR" .. s, size = Vector3.new(0.06, 0.44, 0.14), offset = baseCF * at(0.07, -0.05, -0.06) * CFrame.Angles(0, -math.pi / 2, 0), color = D.Pink, wedge = true },
 	}
 end
 
 local function eye(side: number): { Spec }
 	local s = if side < 0 then "L" else "R"
-	local x = side * 0.21
+	local x = side * 0.22
 	return {
-		{ name = "Head_Eye" .. s, size = Vector3.new(0.2, 0.24, 0.12), offset = at(x, 2.7, -1.99), color = D.White, sphere = true },
-		{ name = "Head_Pupil" .. s, size = Vector3.new(0.12, 0.15, 0.08), offset = at(x, 2.69, -2.04), color = D.Pupil, sphere = true },
-		{ name = "Head_Shine" .. s, size = Vector3.new(0.05, 0.05, 0.05), offset = at(x + 0.03, 2.73, -2.08), color = D.White, shape = BALL, neon = true },
-		{ name = "Head_Brow" .. s, size = Vector3.new(0.14, 0.075, 0.075), offset = at(x, 2.86, -1.93), color = D.Cream, sphere = true },
+		{ name = "Head_EyeSocket" .. s, size = Vector3.new(0.24, 0.25, 0.14), offset = at(x, 2.66, -1.96), color = D.Mask, sphere = true },
+		{ name = "Head_Eye" .. s, size = Vector3.new(0.18, 0.21, 0.11), offset = at(x, 2.66, -2.01), color = D.White, sphere = true },
+		{ name = "Head_Pupil" .. s, size = Vector3.new(0.11, 0.14, 0.08), offset = at(x, 2.65, -2.045), color = D.Pupil, sphere = true },
+		{ name = "Head_Shine" .. s, size = Vector3.new(0.045, 0.045, 0.045), offset = at(x + 0.03, 2.69, -2.075), color = D.White, shape = BALL, neon = true },
+		{ name = "Head_Brow" .. s, size = Vector3.new(0.15, 0.075, 0.09), offset = at(x, 2.81, -1.97), color = D.TanLight, sphere = true },
 	}
 end
 
@@ -118,47 +126,51 @@ end
 
 local DOG: { Spec } = joinSpecs({
 	{
-		-- туловище: овал, глубокая грудь, бёдра, тёмная «попона» на спине, светлое брюхо и грудка
-		{ name = "Body_Torso", size = Vector3.new(1.15, 1.05, 2.3), offset = at(0, 1.58, 0.05), color = D.Tan, sphere = true },
-		{ name = "Body_Chest", size = Vector3.new(1.12, 1.2, 1.05), offset = at(0, 1.52, -0.82), color = D.TanLight, sphere = true },
-		{ name = "Body_ChestRuff", size = Vector3.new(0.76, 0.72, 0.52), offset = at(0, 1.66, -1.24), color = D.Cream, sphere = true },
-		{ name = "Body_Hips", size = Vector3.new(1.08, 1.02, 1.05), offset = at(0, 1.6, 0.85), color = D.Tan, sphere = true },
-		{ name = "Body_Saddle", size = Vector3.new(0.98, 0.5, 1.9), offset = at(0, 1.95, 0.3), color = D.Saddle, sphere = true },
-		{ name = "Body_Belly", size = Vector3.new(0.9, 0.55, 1.7), offset = at(0, 1.22, 0.05), color = D.Cream, sphere = true },
-		-- шея и красный ошейник с пряжкой, кольцом и плоским золотым жетоном
-		{ name = "Body_Neck", size = Vector3.new(0.72, 1.0, 0.72), offset = at(0, 2.0, -1.2) * CFrame.Angles(-0.45, 0, 0), color = D.Tan, sphere = true },
-		{ name = "Body_Collar", size = Vector3.new(0.16, 0.87, 0.87), offset = at(0, 2.05, -1.22) * CFrame.Angles(-0.45, 0, 0) * ALONG_Y, color = D.Collar, shape = CYL },
-		{ name = "Body_CollarBuckle", size = Vector3.new(0.14, 0.19, 0.16), offset = at(0.4, 2.08, -1.2) * CFrame.Angles(-0.45, 0, 0), color = hex("D6DCE4"), material = M.Metal },
-		{ name = "Body_CollarRing", size = Vector3.new(0.05, 0.14, 0.14), offset = at(0, 1.92, -1.6), color = hex("D6DCE4"), material = M.Metal, shape = CYL },
-		{ name = "Body_Tag", size = Vector3.new(0.05, 0.24, 0.24), offset = at(0, 1.8, -1.62) * ALONG_Z, color = D.Gold, material = M.Metal, shape = CYL },
-		{ name = "Body_TagCore", size = Vector3.new(0.06, 0.13, 0.13), offset = at(0, 1.8, -1.625) * ALONG_Z, color = D.Vest, shape = CYL },
-		-- жилет K-9: тёмно-синяя шлейка с нагрудным ремнём, пряжками, жёлтыми полосами, нашивками и маячком
-		{ name = "Body_Vest", size = Vector3.new(1.24, 1.16, 1.26), offset = at(0, 1.6, -0.3), color = D.Vest, material = M.Fabric, sphere = true },
-		{ name = "Body_VestChestStrap", size = Vector3.new(0.44, 0.14, 0.88), offset = at(0, 1.54, -0.96) * CFrame.Angles(-0.48, 0, 0), color = D.VestDark, material = M.Fabric },
-		{ name = "Body_VestStripeA", size = Vector3.new(1.14, 1.06, 0.11), offset = at(0, 1.6, 0), color = D.Yellow, sphere = true },
-		{ name = "Body_VestStripeB", size = Vector3.new(1.14, 1.06, 0.11), offset = at(0, 1.6, -0.6), color = D.Yellow, sphere = true },
-		{ name = "Body_VestBuckleL", size = Vector3.new(0.06, 0.18, 0.22), offset = at(-0.62, 1.44, -0.3), color = hex("D6DCE4"), material = M.Metal },
-		{ name = "Body_VestBuckleR", size = Vector3.new(0.06, 0.18, 0.22), offset = at(0.62, 1.44, -0.3), color = hex("D6DCE4"), material = M.Metal },
-		{ name = "Body_PatchL", size = Vector3.new(0.05, 0.42, 0.5), offset = at(-0.6, 1.66, -0.3), color = D.VestDark, material = M.Fabric },
-		{ name = "Body_PatchR", size = Vector3.new(0.05, 0.42, 0.5), offset = at(0.6, 1.66, -0.3), color = D.VestDark, material = M.Fabric },
-		{ name = "Body_Handle", size = Vector3.new(0.5, 0.1, 0.12), offset = at(0, 2.32, -0.3), color = D.VestDark },
-		{ name = "Body_HandlePostL", size = Vector3.new(0.08, 0.16, 0.08), offset = at(-0.21, 2.23, -0.3), color = D.VestDark },
-		{ name = "Body_HandlePostR", size = Vector3.new(0.08, 0.16, 0.08), offset = at(0.21, 2.23, -0.3), color = D.VestDark },
-		{ name = "Body_VestBeacon", size = Vector3.new(0.12, 0.08, 0.12), offset = at(0, 2.2, 0.14), color = hex("3BC6C1"), shape = BALL, neon = true },
+		-- туловище овчарки: глубокая грудь, подтянутый живот, мускулистые бёдра, тёмная «попона»
+		{ name = "Body_Torso", size = Vector3.new(1.06, 0.96, 2.26), offset = at(0, 1.56, 0.06), color = D.Tan, sphere = true },
+		{ name = "Body_Chest", size = Vector3.new(1.1, 1.16, 1.06), offset = at(0, 1.52, -0.82), color = D.Tan, sphere = true },
+		{ name = "Body_ChestRuff", size = Vector3.new(0.76, 0.72, 0.56), offset = at(0, 1.62, -1.24), color = D.TanLight, sphere = true },
+		{ name = "Body_Hips", size = Vector3.new(1.04, 0.98, 1.04), offset = at(0, 1.58, 0.86), color = D.Tan, sphere = true },
+		{ name = "Body_Saddle", size = Vector3.new(0.94, 0.44, 1.78), offset = at(0, 1.9, 0.34), color = D.Saddle, sphere = true },
+		{ name = "Body_Belly", size = Vector3.new(0.84, 0.48, 1.6), offset = at(0, 1.18, 0.08), color = D.Cream, sphere = true },
+		-- шея и красный ошейник с пряжкой, кольцом и золотым жетоном
+		{ name = "Body_Neck", size = Vector3.new(0.76, 1.04, 0.76), offset = at(0, 2.02, -1.22) * CFrame.Angles(-0.46, 0, 0), color = D.Tan, sphere = true },
+		{ name = "Body_Collar", size = Vector3.new(0.14, 0.86, 0.86), offset = at(0, 2.1, -1.26) * CFrame.Angles(-0.46, 0, 0) * ALONG_Y, color = D.Collar, shape = CYL },
+		{ name = "Body_CollarBuckle", size = Vector3.new(0.12, 0.16, 0.14), offset = at(0.4, 2.13, -1.24) * CFrame.Angles(-0.46, 0, 0), color = hex("D6DCE4"), material = M.Metal },
+		{ name = "Body_CollarRing", size = Vector3.new(0.05, 0.13, 0.13), offset = at(0, 1.97, -1.64), color = hex("D6DCE4"), material = M.Metal, shape = CYL },
+		{ name = "Body_Tag", size = Vector3.new(0.05, 0.22, 0.22), offset = at(0, 1.85, -1.66) * ALONG_Z, color = D.Gold, material = M.Metal, shape = CYL },
+		{ name = "Body_TagCore", size = Vector3.new(0.06, 0.12, 0.12), offset = at(0, 1.85, -1.665) * ALONG_Z, color = D.Vest, shape = CYL },
+		-- облегающая тактическая шлейка K-9 в цветах кинолога (DogHandler: синий, тёмно-синий, янтарно-золотой)
+		{ name = "Body_Vest", size = Vector3.new(1.16, 0.72, 1.12), offset = at(0, 1.72, -0.34), color = D.Vest, material = M.Fabric, sphere = true },
+		{ name = "Body_VestGirth", size = Vector3.new(1.14, 0.88, 0.14), offset = at(0, 1.56, -0.18), color = D.VestDark, material = M.Fabric, sphere = true },
+		{ name = "Body_VestChestStrap", size = Vector3.new(0.42, 0.12, 0.8), offset = at(0, 1.58, -1.02) * CFrame.Angles(-0.86, 0, 0), color = D.VestDark, material = M.Fabric },
+		{ name = "Body_VestChestTrim", size = Vector3.new(0.46, 0.05, 0.74), offset = at(0, 1.56, -1.04) * CFrame.Angles(-0.86, 0, 0), color = D.Yellow },
+		{ name = "Body_VestBadge", size = Vector3.new(0.22, 0.24, 0.08), offset = at(0, 1.62, -1.28) * CFrame.Angles(-0.58, 0, 0), color = D.Yellow, material = M.Metal },
+		{ name = "Body_VestStripeA", size = Vector3.new(1.15, 0.9, 0.06), offset = at(0, 1.56, -0.18), color = D.Yellow, sphere = true },
+		{ name = "Body_VestStripeB", size = Vector3.new(1.16, 0.74, 0.08), offset = at(0, 1.7, -0.66), color = D.Yellow, sphere = true },
+		{ name = "Body_VestBuckleL", size = Vector3.new(0.06, 0.16, 0.2), offset = at(-0.57, 1.46, -0.18), color = hex("D6DCE4"), material = M.Metal },
+		{ name = "Body_VestBuckleR", size = Vector3.new(0.06, 0.16, 0.2), offset = at(0.57, 1.46, -0.18), color = hex("D6DCE4"), material = M.Metal },
+		{ name = "Body_PatchL", size = Vector3.new(0.05, 0.34, 0.52), offset = at(-0.58, 1.74, -0.34), color = D.VestDark, material = M.Fabric },
+		{ name = "Body_PatchR", size = Vector3.new(0.05, 0.34, 0.52), offset = at(0.58, 1.74, -0.34), color = D.VestDark, material = M.Fabric },
+		{ name = "Body_Handle", size = Vector3.new(0.44, 0.09, 0.1), offset = at(0, 2.18, -0.34), color = D.VestDark },
+		{ name = "Body_HandlePostL", size = Vector3.new(0.07, 0.14, 0.08), offset = at(-0.18, 2.11, -0.34), color = D.VestDark },
+		{ name = "Body_HandlePostR", size = Vector3.new(0.07, 0.14, 0.08), offset = at(0.18, 2.11, -0.34), color = D.VestDark },
+		{ name = "Body_VestBeacon", size = Vector3.new(0.11, 0.07, 0.11), offset = at(0, 2.09, 0.08), color = hex("3BC6C1"), shape = BALL, neon = true },
 	},
 	leg("LegFL", -1, true),
 	leg("LegFR", 1, true),
 	leg("LegBL", -1, false),
 	leg("LegBR", 1, false),
 	{
-		-- голова: череп, маска-шапочка, переносица, щёчки, светлая морда, чёрный нос
-		{ name = "Head_Skull", size = Vector3.new(0.86, 0.8, 0.92), offset = at(0, 2.58, -1.6), color = D.Tan, sphere = true },
-		{ name = "Head_Cap", size = Vector3.new(0.74, 0.36, 0.68), offset = at(0, 2.84, -1.5), color = D.Saddle, sphere = true },
-		{ name = "Head_CheekL", size = Vector3.new(0.28, 0.32, 0.42), offset = at(-0.34, 2.46, -1.72), color = D.TanLight, sphere = true },
-		{ name = "Head_CheekR", size = Vector3.new(0.28, 0.32, 0.42), offset = at(0.34, 2.46, -1.72), color = D.TanLight, sphere = true },
-		{ name = "Head_MuzzleBridge", size = Vector3.new(0.34, 0.24, 0.46), offset = at(0, 2.58, -1.96) * CFrame.Angles(0.18, 0, 0), color = D.Saddle, sphere = true },
-		{ name = "Head_Snout", size = Vector3.new(0.52, 0.44, 0.78), offset = at(0, 2.44, -2.05), color = D.Cream, sphere = true },
-		{ name = "Head_Nose", size = Vector3.new(0.25, 0.18, 0.21), offset = at(0, 2.56, -2.42), color = D.Nose, sphere = true },
+		-- голова овчарки: пропорциональный череп, тёмная шапочка, выразительные щёки, тёмно-кремовая морда, чёрный нос
+		{ name = "Head_Skull", size = Vector3.new(0.92, 0.84, 0.94), offset = at(0, 2.54, -1.62), color = D.Tan, sphere = true },
+		{ name = "Head_Cap", size = Vector3.new(0.78, 0.38, 0.72), offset = at(0, 2.82, -1.54), color = D.Saddle, sphere = true },
+		{ name = "Head_CheekL", size = Vector3.new(0.32, 0.34, 0.44), offset = at(-0.36, 2.42, -1.72), color = D.TanLight, sphere = true },
+		{ name = "Head_CheekR", size = Vector3.new(0.32, 0.34, 0.44), offset = at(0.36, 2.42, -1.72), color = D.TanLight, sphere = true },
+		{ name = "Head_MuzzleBridge", size = Vector3.new(0.4, 0.28, 0.56), offset = at(0, 2.54, -2.02) * CFrame.Angles(0.16, 0, 0), color = D.Mask, sphere = true },
+		{ name = "Head_Snout", size = Vector3.new(0.5, 0.4, 0.72), offset = at(0, 2.41, -2.08), color = D.TanLight, sphere = true },
+		{ name = "Head_MuzzleMask", size = Vector3.new(0.44, 0.32, 0.42), offset = at(0, 2.45, -2.22), color = D.Saddle, sphere = true },
+		{ name = "Head_Nose", size = Vector3.new(0.24, 0.18, 0.2), offset = at(0, 2.51, -2.44), color = D.Nose, sphere = true },
 	},
 	eye(-1),
 	eye(1),
@@ -166,64 +178,18 @@ local DOG: { Spec } = joinSpecs({
 	ear(1),
 	{
 		-- нижняя челюсть с языком и клыками: открывается, когда собака лает
-		{ name = "Jaw_Lower", size = Vector3.new(0.44, 0.2, 0.62), offset = at(0, 2.26, -2.05), color = D.Cream, sphere = true },
-		{ name = "Jaw_Tongue", size = Vector3.new(0.24, 0.07, 0.42), offset = at(0, 2.33, -2.1), color = D.Pink, sphere = true },
-		{ name = "Jaw_ToothL", size = Vector3.new(0.06, 0.09, 0.06), offset = at(-0.14, 2.36, -2.26), color = D.White, wedge = true },
-		{ name = "Jaw_ToothR", size = Vector3.new(0.06, 0.09, 0.06), offset = at(0.14, 2.36, -2.26), color = D.White, wedge = true },
-		-- пушистый хвост из двух частей, кончик светлый
-		{ name = "Tail1_Base", size = Vector3.new(0.28, 0.28, 0.8), offset = at(0, 2.11, 1.66) * CFrame.Angles(-0.55, 0, 0), color = D.Tan, sphere = true },
-		{ name = "Tail1_Fluff", size = Vector3.new(0.32, 0.3, 0.5), offset = at(0, 2.26, 1.84) * CFrame.Angles(-0.65, 0, 0), color = D.Saddle, sphere = true },
-		{ name = "Tail2_Mid", size = Vector3.new(0.26, 0.26, 0.7), offset = at(0, 2.54, 2.16) * CFrame.Angles(-0.9, 0, 0), color = D.Saddle, sphere = true },
-		{ name = "Tail2_Tip", size = Vector3.new(0.21, 0.21, 0.36), offset = at(0, 2.82, 2.38) * CFrame.Angles(-0.9, 0, 0), color = D.TanLight, sphere = true },
+		{ name = "Jaw_Lower", size = Vector3.new(0.4, 0.18, 0.56), offset = at(0, 2.23, -2.08), color = D.TanLight, sphere = true },
+		{ name = "Jaw_Chin", size = Vector3.new(0.32, 0.14, 0.34), offset = at(0, 2.22, -2.22), color = D.Saddle, sphere = true },
+		{ name = "Jaw_Tongue", size = Vector3.new(0.22, 0.06, 0.38), offset = at(0, 2.3, -2.14), color = D.Pink, sphere = true },
+		{ name = "Jaw_ToothL", size = Vector3.new(0.05, 0.075, 0.05), offset = at(-0.1, 2.27, -2.23), color = D.White, wedge = true },
+		{ name = "Jaw_ToothR", size = Vector3.new(0.05, 0.075, 0.05), offset = at(0.1, 2.27, -2.23), color = D.White, wedge = true },
+		-- пушистый хвост овчарки из двух частей
+		{ name = "Tail1_Base", size = Vector3.new(0.3, 0.3, 0.78), offset = at(0, 2.06, 1.66) * CFrame.Angles(-0.55, 0, 0), color = D.Tan, sphere = true },
+		{ name = "Tail1_Fluff", size = Vector3.new(0.34, 0.32, 0.52), offset = at(0, 2.21, 1.84) * CFrame.Angles(-0.65, 0, 0), color = D.Saddle, sphere = true },
+		{ name = "Tail2_Mid", size = Vector3.new(0.28, 0.28, 0.72), offset = at(0, 2.5, 2.16) * CFrame.Angles(-0.9, 0, 0), color = D.Saddle, sphere = true },
+		{ name = "Tail2_Tip", size = Vector3.new(0.22, 0.22, 0.38), offset = at(0, 2.78, 2.38) * CFrame.Angles(-0.9, 0, 0), color = D.TanLight, sphere = true },
 	},
 })
-
--- Этап 11, U6 (решение 137): собака мультяшнее — голова крупнее (от шеи), глаза ещё крупнее, без громоздкого
--- жилета K-9 (он делал туловище бочкой); остаются красный ошейник с пряжкой и золотым жетоном.
-local HEAD_PIVOT = Vector3.new(0, 2.32, -1.42) -- верх шеи (кость Head)
-local HEAD_SCALE = 1.22
-local EYE_SCALE = 1.15 -- поверх HEAD_SCALE
-local VEST_PARTS: { [string]: boolean } = {
-	Body_Vest = true,
-	Body_VestChestStrap = true,
-	Body_VestStripeA = true,
-	Body_VestStripeB = true,
-	Body_VestBuckleL = true,
-	Body_VestBuckleR = true,
-	Body_PatchL = true,
-	Body_PatchR = true,
-	Body_Handle = true,
-	Body_HandlePostL = true,
-	Body_HandlePostR = true,
-	Body_VestBeacon = true,
-}
-
-local function headPoint(point: Vector3): Vector3
-	return HEAD_PIVOT + (point - HEAD_PIVOT) * HEAD_SCALE
-end
-
-local function cartoon(list: { Spec }): { Spec }
-	local out: { Spec } = {}
-	for _, spec in list do
-		local name = spec.name or ""
-		if not VEST_PARTS[name] then
-			local bone = string.match(name, "^(%w+)_")
-			if bone == "Head" or bone == "Jaw" then
-				local copy = table.clone(spec)
-				local position = spec.offset.Position
-				local eye = string.find(name, "Eye") ~= nil or string.find(name, "Pupil") ~= nil or string.find(name, "Shine") ~= nil
-				copy.offset = CFrame.new(headPoint(position)) * spec.offset.Rotation
-				copy.size = spec.size * (if eye then HEAD_SCALE * EYE_SCALE else HEAD_SCALE)
-				table.insert(out, copy)
-			else
-				table.insert(out, spec)
-			end
-		end
-	end
-	return out
-end
-
-DOG = cartoon(DOG)
 
 export type Bone = { name: string, parent: string?, pivot: Vector3 }
 
@@ -231,11 +197,11 @@ export type Bone = { name: string, parent: string?, pivot: Vector3 }
 ClassModels.DogBones = {
 	{ name = "Body", parent = nil, pivot = Vector3.new(0, 1.5, 0) },
 	{ name = "Head", parent = "Body", pivot = Vector3.new(0, 2.32, -1.42) }, -- верх шеи
-	{ name = "Jaw", parent = "Head", pivot = headPoint(Vector3.new(0, 2.36, -1.8)) }, -- шарнир челюсти (голова крупнее)
+	{ name = "Jaw", parent = "Head", pivot = Vector3.new(0, 2.3, -1.84) }, -- шарнир челюсти
 	{ name = "Tail1", parent = "Body", pivot = Vector3.new(0, 1.9, 1.32) }, -- корень хвоста
 	{ name = "Tail2", parent = "Tail1", pivot = Vector3.new(0, 2.29, 1.96) },
-	{ name = "LegFL", parent = "Body", pivot = Vector3.new(-0.38, 1.45, -0.92) }, -- плечи
-	{ name = "LegFR", parent = "Body", pivot = Vector3.new(0.38, 1.45, -0.92) },
+	{ name = "LegFL", parent = "Body", pivot = Vector3.new(-0.38, 1.45, -0.9) }, -- плечи
+	{ name = "LegFR", parent = "Body", pivot = Vector3.new(0.38, 1.45, -0.9) },
 	{ name = "LegBL", parent = "Body", pivot = Vector3.new(-0.42, 1.5, 0.92) }, -- бёдра
 	{ name = "LegBR", parent = "Body", pivot = Vector3.new(0.42, 1.5, 0.92) },
 } :: { Bone }
