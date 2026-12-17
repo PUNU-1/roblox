@@ -76,7 +76,7 @@ local function buildView(model: Model, index: number): PadView
 	Theme.passPanel(panel, Colors.Gold, 10)
 
 	local title = Theme.label({
-		Text = ("VAN   /   %02d"):format(index),
+		Text = ("VAN #%02d"):format(index),
 		TextColor3 = Colors.Gold,
 		Size = UDim2.fromScale(1, 0.2),
 		MaxTextSize = 60,

@@ -1520,7 +1520,7 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 	local inner = #options.layers - 1
 	local fill = options.layers[#options.layers]
 	if Realistic and fill then
-		-- Музей: заливка с мягким градиентом сверху вниз (объём), у кнопок (bevel) — сильнее, с бликом сверху
+		-- Tactile studio polish: rich top-to-bottom shading, crisp specular top rim, and chunky 3D sole
 		for _, part in root:GetChildren() do
 			if part:IsA("Frame") and part.Name == "Layer" .. #options.layers then
 				local gradient = Instance.new("UIGradient")
@@ -1528,11 +1528,15 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 				if options.bevel then
 					gradient.Color = ColorSequence.new({
 						ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-						ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 252, 245)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(231, 219, 206)),
+						ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 252, 246)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 202, 188)),
 					})
 				else
-					gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(237, 235, 230))
+					gradient.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+						ColorSequenceKeypoint.new(0.6, Color3.fromRGB(246, 244, 240)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(224, 222, 218)),
+					})
 				end
 				gradient.Parent = part
 			end
@@ -1545,9 +1549,9 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 			gloss.Name = "Gloss"
 			gloss.BorderSizePixel = 0
 			gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-			gloss.BackgroundTransparency = 0.8
+			gloss.BackgroundTransparency = 0.72
 			gloss.Position = UDim2.fromOffset((inner + 1) * cell, (inner + 0.5) * cell)
-			gloss.Size = UDim2.new(1, -2 * (inner + 1) * cell, 0.4, 0)
+			gloss.Size = UDim2.new(1, -2 * (inner + 1) * cell, 0.38, 0)
 			gloss.ZIndex = #options.layers + 2
 			local corner = Instance.new("UICorner")
 			corner.CornerRadius = UDim.new(0, math.max(3, 2 * cell))
@@ -1557,6 +1561,16 @@ function PixelIcon.box(parent: Instance, cell: number, options: BoxOptions): (Fr
 			fade.Transparency = NumberSequence.new(0, 1)
 			fade.Parent = gloss
 			gloss.Parent = root
+
+			local rim = Instance.new("Frame")
+			rim.Name = "TopRim"
+			rim.BorderSizePixel = 0
+			rim.BackgroundColor3 = Color3.new(1, 1, 1)
+			rim.BackgroundTransparency = 0.55
+			rim.Position = UDim2.fromOffset((inner + 2) * cell, inner * cell)
+			rim.Size = UDim2.new(1, -2 * (inner + 2) * cell, 0, math.max(1, cell // 2))
+			rim.ZIndex = #options.layers + 3
+			rim.Parent = root
 		end
 		root.Parent = parent
 		return root, (inner + 1) * cell

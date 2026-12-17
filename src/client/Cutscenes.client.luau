@@ -131,7 +131,7 @@ camLabel.Font = Enum.Font.Code
 camLabel.TextXAlignment = Enum.TextXAlignment.Right
 camLabel.TextColor3 = Color3.fromRGB(215, 255, 220)
 camLabel.TextSize = 20
-camLabel.Text = "CAM 01  //  CENTER HALL"
+camLabel.Text = "CAM 01  •  CENTER HALL"
 camLabel.Parent = cctvFrame
 
 local glitchFrame = Instance.new("Frame")
@@ -151,7 +151,7 @@ glitchText.Size = UDim2.fromScale(0.6, 0.14)
 glitchText.Font = Enum.Font.Code
 glitchText.TextScaled = true
 glitchText.TextColor3 = Color3.fromRGB(255, 75, 75)
-glitchText.Text = "SIGNAL LOST  //  ERR 09"
+glitchText.Text = "NO SIGNAL  •  CAM 09"
 glitchText.Parent = glitchFrame
 
 local function bar(top: boolean): Frame
@@ -545,7 +545,7 @@ local function play(scene: Scene, options: PlayOptions?): boolean
 		fromCf = resolve(shot.from) or camera.CFrame
 		if shot.cctv then
 			cctvFrame.Visible = true
-			camLabel.Text = ("%s  //  %s"):format(shot.cctv.cam, shot.cctv.label)
+			camLabel.Text = ("%s  •  %s"):format(shot.cctv.cam, shot.cctv.label)
 			glitchFrame.Visible = shot.cctv.glitch == true
 		else
 			cctvFrame.Visible = false
@@ -1010,7 +1010,7 @@ local function arrivalScene(): Scene
 			end
 			if t > 0.45 and not titled then
 				titled = true
-				showTitle("NIGHT GUARD: MUSEUM", Color3.fromRGB(255, 224, 120), "SHIFT 1  //  SOUTH ENTRANCE")
+				showTitle("NIGHT GUARD: MUSEUM", Color3.fromRGB(255, 224, 120), "NIGHT 1  •  SOUTH ENTRANCE")
 			end
 			if t > A.DriveSeconds and not untitled then
 				untitled = true
@@ -1534,7 +1534,7 @@ local function victoryScene(night: number): Scene
 				tintAlpha = 0.85,
 				start = function()
 					playSfx(Sounds.PoliceSiren, 0.3, 1)
-					showTitle(("SHIFT %d SURVIVED"):format(night), Color3.fromRGB(255, 224, 110), "06:00 AM  //  MUSEUM SECURED")
+					showTitle(("SHIFT %d SURVIVED"):format(night), Color3.fromRGB(255, 224, 110), "6:00 AM  •  MUSEUM SAFE")
 				end,
 			},
 		},
@@ -1599,7 +1599,7 @@ local function defeatScene(): Scene
 				tintAlpha = 0.72,
 				start = function()
 					playSfx(Sounds.Alarm, 0.5, 0.95)
-					showTitle("MONA LISA STOLEN", Color3.fromRGB(255, 85, 85), "SHIFT FAILED  //  THIEF ESCAPED")
+					showTitle("MONA LISA STOLEN", Color3.fromRGB(255, 85, 85), "THE THIEF GOT AWAY")
 				end,
 			},
 			{
@@ -1674,7 +1674,7 @@ folder:GetAttributeChangedSignal(GameState.Attr.Phase):Connect(function()
 				playLightBanner("NIGHT 1", "PROTECT THE MONA LISA UNTIL 06:00", Color3.fromRGB(165, 200, 255), Sounds.GateClose)
 			end
 		else
-			playLightBanner(("NIGHT %d"):format(night), "LOCKDOWN ENGAGED  //  WATCH THE ENTRANCES", Color3.fromRGB(165, 200, 255), Sounds.GateClose)
+			playLightBanner(("NIGHT %d"):format(night), "LOCKDOWN  •  WATCH THE ENTRANCES", Color3.fromRGB(165, 200, 255), Sounds.GateClose)
 		end
 	end)
 end)

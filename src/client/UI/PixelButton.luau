@@ -430,6 +430,11 @@ function PixelButton.text(props: TextProps): TextButtonObject
 		PixelIcon.recolor(box, 2, color)
 	end
 	local hovered = false
+	local function setPressedOffset(down: boolean)
+		local dy = if down then 2 else 0
+		box.Position = UDim2.fromOffset(0, dy)
+		label.Position = UDim2.fromOffset(inset, inset + dy)
+	end
 	root.MouseEnter:Connect(function()
 		hovered = true
 		if enabled then
@@ -439,15 +444,18 @@ function PixelButton.text(props: TextProps): TextButtonObject
 	root.MouseLeave:Connect(function()
 		hovered = false
 		paint(current)
+		setPressedOffset(false)
 		TweenService:Create(scale, QUICK, { Scale = 1 }):Play()
 	end)
 	root.InputBegan:Connect(function(input)
 		if isPress(input) and enabled then
-			TweenService:Create(scale, QUICK, { Scale = 0.94 }):Play()
+			setPressedOffset(true)
+			TweenService:Create(scale, QUICK, { Scale = 0.95 }):Play()
 		end
 	end)
 	root.InputEnded:Connect(function(input)
 		if isPress(input) then
+			setPressedOffset(false)
 			TweenService:Create(scale, BOUNCE, { Scale = 1 }):Play()
 		end
 	end)

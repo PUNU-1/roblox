@@ -116,14 +116,100 @@ local grain = Theme.new("Frame", {
 	Parent = gui,
 })
 
+-- Authentic CCTV monitor vignette & corner viewfinder brackets above the control panel
+local viewportHud = Theme.new("Frame", {
+	Name = "CctvViewport",
+	Size = UDim2.new(1, 0, 1 - PANEL_HEIGHT, 0),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+	Parent = gui,
+})
+
+local vignetteFrames: { Frame } = {}
+local function makeVignetteEdge(anchor: Vector2, pos: UDim2, size: UDim2, rot: number)
+	local f = Theme.new("Frame", {
+		AnchorPoint = anchor,
+		Position = pos,
+		Size = size,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+		Parent = viewportHud,
+	})
+	Theme.new("UIGradient", {
+		Rotation = rot,
+		Transparency = NumberSequence.new(0, 1),
+		Parent = f,
+	})
+	table.insert(vignetteFrames, f)
+end
+makeVignetteEdge(Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0), UDim2.new(1, 0, 0.14, 0), 90)
+makeVignetteEdge(Vector2.new(0.5, 1), UDim2.fromScale(0.5, 1), UDim2.new(1, 0, 0.14, 0), -90)
+makeVignetteEdge(Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5), UDim2.new(0.08, 0, 1, 0), 0)
+makeVignetteEdge(Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), UDim2.new(0.08, 0, 1, 0), 180)
+
+local bracketColor = Color3.fromRGB(115, 235, 175)
+local function makeViewBracket(anchorX: number, anchorY: number, posX: number, posY: number, offX: number, offY: number)
+	local holder = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(anchorX, anchorY),
+		Position = UDim2.new(posX, offX, posY, offY),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = viewportHud,
+	})
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(anchorX, anchorY),
+		Position = UDim2.fromScale(anchorX, anchorY),
+		Size = UDim2.fromOffset(26, 3),
+		BackgroundColor3 = bracketColor,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = holder,
+	})
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(anchorX, anchorY),
+		Position = UDim2.fromScale(anchorX, anchorY),
+		Size = UDim2.fromOffset(3, 26),
+		BackgroundColor3 = bracketColor,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = holder,
+	})
+end
+makeViewBracket(0, 0, 0, 0, 22, 22)
+makeViewBracket(1, 0, 1, 0, -22, 22)
+makeViewBracket(0, 1, 0, 1, 22, -14)
+makeViewBracket(1, 1, 1, 1, -22, -14)
+
+local feedBadge = Theme.label({
+	Name = "FeedBadge",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.fromOffset(32, 26),
+	Size = UDim2.fromOffset(210, 24),
+	Font = Enum.Font.Code,
+	Text = "LIVE FEED  •  ▮▮▮▮",
+	TextColor3 = bracketColor,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	MaxTextSize = 18,
+	ZIndex = 3,
+	Parent = viewportHud,
+})
+Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = feedBadge })
+
 -- Надписи камеры — внизу картинки, над панелью телефона: верх экрана занят верхней строкой,
 -- деньгами (справа) и лентой фраз (слева), и на узком экране надписи на них наезжали.
 local camLabel = Theme.label({
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 30, 1 - PANEL_HEIGHT, -44),
 	Size = UDim2.new(0.45, 0, 0, 34),
+	Font = Enum.Font.Code,
+	TextColor3 = Color3.fromRGB(215, 255, 225),
 	TextXAlignment = Enum.TextXAlignment.Left,
-	MaxTextSize = 30,
+	MaxTextSize = 28,
 	Parent = gui,
 })
 Theme.new("UIStroke", { Color = Colors.Dark, Thickness = 2, Parent = camLabel })
@@ -154,12 +240,14 @@ local recDot = Theme.new("Frame", {
 	BackgroundColor3 = Colors.Red,
 	Parent = recFrame,
 }, { Theme.corner(11) })
-Theme.label({ Position = UDim2.new(0, 30, 0, 0), Size = UDim2.new(1, -30, 1, 0), Text = "REC", TextXAlignment = Enum.TextXAlignment.Left, Parent = recFrame })
+Theme.label({ Position = UDim2.new(0, 30, 0, 0), Size = UDim2.new(1, -30, 1, 0), Font = Enum.Font.Code, Text = "REC", TextXAlignment = Enum.TextXAlignment.Left, Parent = recFrame })
 
 local clockLabel = Theme.label({
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -30, 1 - PANEL_HEIGHT, -10),
-	Size = UDim2.new(0, 200, 0, 34),
+	Size = UDim2.new(0, 220, 0, 34),
+	Font = Enum.Font.Code,
+	TextColor3 = Color3.fromRGB(215, 255, 225),
 	TextXAlignment = Enum.TextXAlignment.Right,
 	Parent = gui,
 })
@@ -546,7 +634,7 @@ local function showCamera(index: number)
 	camera.CFrame = point.CFrame
 	camera.FieldOfView = Config.Cameras.FieldOfView
 	local name = Config.Cameras.Names[index] or ""
-	camLabel.Text = ("CAM %d — %s"):format(index, name)
+	camLabel.Text = ("CAM %02d  •  %s"):format(index, string.upper(name))
 	for i, button in cameraButtons do
 		button.TextColor3 = if i == index then Colors.Navy else Colors.White
 	end
@@ -1070,10 +1158,15 @@ local function openView()
 		blink += dt
 		recDot.Visible = blink % 1 < 0.5
 		grain.BackgroundTransparency = 0.95 + math.random() * 0.04
+		local low = localPlayer:GetAttribute(PlayerAttr.SettingLowGraphics) == true
+		for _, edge in vignetteFrames do
+			edge.Visible = not low
+		end
 		if isNight() then
-			clockLabel.Text = Theme.nightClock(GameState.nightProgress())
+			local sec = math.floor(blink) % 60
+			clockLabel.Text = ("%s:%02d"):format(Theme.nightClock(GameState.nightProgress()), sec)
 		else
-			clockLabel.Text = "DAY " .. Theme.formatTime(GameState.secondsLeft())
+			clockLabel.Text = "DAY  " .. Theme.formatTime(GameState.secondsLeft())
 		end
 		updatePlayerDots()
 		refreshTimer += dt
