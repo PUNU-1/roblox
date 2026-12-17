@@ -1504,15 +1504,6 @@ end
 local function victoryScene(night: number): Scene
 	local doorZ = Cut.Arrival.DoorZ
 	local walkers = collectTeamWalkers()
-	local beaconL = block(fxFolder, Vector3.new(1.2, 0.45, 1.2), CFrame.new(-14, 4, doorZ + 12), Color3.fromRGB(255, 50, 50), Enum.Material.Neon)
-	local beaconR = block(fxFolder, Vector3.new(1.2, 0.45, 1.2), CFrame.new(14, 4, doorZ + 12), Color3.fromRGB(50, 125, 255), Enum.Material.Neon)
-	local lightL = Instance.new("PointLight")
-	lightL.Color, lightL.Range, lightL.Brightness = beaconL.Color, 18, 2.5
-	lightL.Parent = beaconL
-	local lightR = Instance.new("PointLight")
-	lightR.Color, lightR.Range, lightR.Brightness = beaconR.Color, 18, 2.5
-	lightR.Parent = beaconR
-
 	for i, w in walkers do
 		local x = (i - (#walkers + 1) / 2) * 3.0
 		local pos = Vector3.new(x, w.height, doorZ + 9)
@@ -1530,21 +1521,11 @@ local function victoryScene(night: number): Scene
 				tint = Color3.fromRGB(255, 210, 130),
 				tintAlpha = 0.85,
 				start = function()
-					playSfx(Sounds.PoliceSiren, 0.3, 1)
 					showTitle(("SHIFT %d SURVIVED"):format(night), Color3.fromRGB(255, 224, 110), "06:00 AM  //  MUSEUM SECURED")
 				end,
 			},
 		},
-		update = function(t: number)
-			local on = math.floor(t * 4) % 2 == 0
-			beaconL.Transparency = if on then 0 else 0.75
-			beaconR.Transparency = if on then 0.75 else 0
-			lightL.Enabled = on
-			lightR.Enabled = not on
-		end,
 		cleanup = function()
-			beaconL:Destroy()
-			beaconR:Destroy()
 			for _, w in walkers do
 				w.model:Destroy()
 			end

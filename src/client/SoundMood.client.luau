@@ -134,6 +134,14 @@ local function updateHallAmbience(dt: number)
 	if not (ambient and ambient.Parent) then
 		return
 	end
+	-- StormRain owns this recording while the storm is active.
+	if GameState.phase() == Phase.Night and GameState.get(Attr.NightEvent) == "Storm" then
+		if ambient.IsPlaying then
+			ambient:Stop()
+		end
+		ambient.Volume = 0
+		return
+	end
 	local spec = if currentZone then ZONE_AMBIENCE[currentZone] else nil
 	local targetVol = if spec then spec.volume else 0
 	local targetPitch = if spec then spec.pitch else 0.5
