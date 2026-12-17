@@ -179,8 +179,10 @@ RunService.Heartbeat:Connect(function(dt)
 	refreshHeadLights()
 end)
 
--- Свой фонарик каждый кадр идёт за камерой, чуть правее и ниже глаз — как в руке
-RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, function()
+-- Свой фонарик каждый кадр идёт за камерой, чуть правее и ниже глаз — как в руке + мягкое покачивание при ходьбе
+local bobPhase = 0
+local bobAmount = 0
+RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	local camera = Workspace.CurrentCamera
 	local on = onShift(localPlayer) and isFlashlightOn(localPlayer) and not viewingCameras()
 	ownLight.Enabled = on and camera ~= nil
@@ -191,5 +193,25 @@ RunService:BindToRenderStep("Flashlight", Enum.RenderPriority.Camera.Value + 1, 
 		holder.Parent = camera -- деталь внутри камеры видна только этому игроку
 	end
 	ownLight.Color = beamColor(localPlayer)
-	holder.CFrame = camera.CFrame * Settings.HandOffset
+
+	local speedRatio = 0
+	if localPlayer:GetAttribute(PlayerAttr.SettingLowGraphics) ~= true then
+		local char = localPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local v = root.AssemblyLinearVelocity
+			local flatSpeed = Vector2.new(v.X, v.Z).Magnitude
+			if flatSpeed > 2 then
+				speedRatio = math.clamp(flatSpeed / 16, 0, 1.15)
+			end
+		end
+	end
+	bobAmount += (speedRatio - bobAmount) * math.min(1, dt * 10)
+	bobPhase += dt * (4.5 + bobAmount * 4.5)
+	local bobOffset = CFrame.new(
+		math.cos(bobPhase) * 0.032 * bobAmount,
+		math.abs(math.sin(bobPhase)) * -0.028 * bobAmount,
+		0
+	)
+	holder.CFrame = camera.CFrame * Settings.HandOffset * bobOffset
 end)

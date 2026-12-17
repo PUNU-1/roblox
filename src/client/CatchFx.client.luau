@@ -126,6 +126,35 @@ Remotes.get(Remotes.Names.CatchFx).OnClientEvent:Connect(function(kind, target)
 		localPlayer:SetAttribute(GameState.PlayerAttr.HitStopUntil, now() + Catch.HitStopSeconds)
 		fovOffset = Catch.HitFovKick
 		CameraShake.shake(Catch.HitShake, 0.2)
+	elseif kind == "Arrest" then
+		fovOffset = math.max(fovOffset, 2.2)
+		CameraShake.shake(0.22, 0.14)
+		if typeof(target) == "Instance" and target:IsA("Model") and localPlayer:GetAttribute(GameState.PlayerAttr.SettingLowGraphics) ~= true then
+			local r = target:FindFirstChild("HumanoidRootPart")
+			if r and r:IsA("BasePart") then
+				local burst = Instance.new("Part")
+				burst.Name = "ArrestSparkles"
+				burst.Size = Vector3.new(0.4, 0.4, 0.4)
+				burst.CFrame = r.CFrame
+				burst.Anchored = true
+				burst.CanCollide = false
+				burst.CanQuery = false
+				burst.CanTouch = false
+				burst.Transparency = 1
+				local emitter = Instance.new("ParticleEmitter")
+				emitter.Color = ColorSequence.new(YELLOW)
+				emitter.LightEmission = 1
+				emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+				emitter.Lifetime = NumberRange.new(0.35, 0.6)
+				emitter.Speed = NumberRange.new(6, 12)
+				emitter.SpreadAngle = Vector2.new(180, 180)
+				emitter.Rate = 0
+				emitter.Parent = burst
+				burst.Parent = fxFolder
+				emitter:Emit(12)
+				Debris:AddItem(burst, 1.2)
+			end
+		end
 	elseif kind == "Bounce" then
 		local isBoss = typeof(target) == "Instance" and target:GetAttribute(GameState.ThiefAttr.Kind) == "Mastermind"
 		showHint(if isBoss then "MASTERMIND! PUSH FROM BEHIND OR USE THE TASER" else "TOO STRONG! PUSH FROM BEHIND OR USE THE TASER")
