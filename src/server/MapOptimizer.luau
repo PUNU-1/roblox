@@ -110,6 +110,11 @@ local KEEP_VISIBLE_NAMES: { [string]: boolean } = {
 	Bowl = true,
 	ChairSeat = true,
 	ChairBack = true,
+	SolarChart = true,
+	ChartFrame = true,
+	CompassPlate = true,
+	FossilSlab = true,
+	WingBeam = true,
 }
 
 -- Ключевые слова мелких деталей ремодели (винты, фаски, вентиляция, окантовки).
