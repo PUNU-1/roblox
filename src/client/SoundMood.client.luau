@@ -74,34 +74,78 @@ if geometry then
 end
 
 local currentReverb = SoundService.AmbientReverb
+local currentZone: string? = nil
 
-local function detectReverb(): Enum.ReverbType
+local ZONE_AMBIENCE: { [string]: { volume: number, pitch: number } } = {
+	Sculptures = { volume = 0.035, pitch = 0.62 },
+	Dinosaurs = { volume = 0.045, pitch = 0.42 },
+	Jewelry = { volume = 0.03, pitch = 0.78 },
+	Space = { volume = 0.04, pitch = 0.34 },
+	Main = { volume = 0.025, pitch = 0.5 },
+}
+
+local hallAmbient: Sound? = nil
+if Sounds.Rain ~= "" then
+	local ambient = Instance.new("Sound")
+	ambient.Name = "HallAmbient"
+	ambient.SoundId = Sounds.Rain
+	ambient.Looped = true
+	ambient.Volume = 0
+	ambient.PlaybackSpeed = 0.5
+	ambient.Parent = SoundService
+	Theme.bindEffects(ambient)
+	hallAmbient = ambient
+end
+
+local function detectZone(): (Enum.ReverbType, string?)
 	if #hallFloors == 0 then
-		return Enum.ReverbType.NoReverb
+		return Enum.ReverbType.NoReverb, nil
 	end
 	local character = localPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not (root and root:IsA("BasePart")) then
-		return Enum.ReverbType.NoReverb
+		return Enum.ReverbType.NoReverb, nil
 	end
 	local result = Workspace:Raycast(root.Position + Vector3.new(0, 3, 0), Vector3.new(0, -40, 0), floorParams)
 	local floor = result and result.Instance
 	if not floor then
-		return Enum.ReverbType.NoReverb
+		return Enum.ReverbType.NoReverb, nil
 	end
 	local hall = floor:GetAttribute("Hall")
 	local area = floor:GetAttribute(MapSchema.AreaAttribute)
 	if area == "CENTER HALL" or (typeof(hall) == "string" and hall ~= GameState.Hall.Main) then
-		return Enum.ReverbType.ConcertHall
+		local zone = if area == "CENTER HALL" then "Main" elseif ZONE_AMBIENCE[hall :: string] then hall :: string else nil
+		return Enum.ReverbType.ConcertHall, zone
 	end
-	return Enum.ReverbType.Hallway
+	return Enum.ReverbType.Hallway, nil
 end
 
 local function updateReverb()
-	local targetReverb = detectReverb()
+	local targetReverb, targetZone = detectZone()
+	currentZone = targetZone
 	if targetReverb ~= currentReverb then
 		currentReverb = targetReverb
 		SoundService.AmbientReverb = targetReverb
+	end
+end
+
+local function updateHallAmbience(dt: number)
+	local ambient = hallAmbient
+	if not (ambient and ambient.Parent) then
+		return
+	end
+	local spec = if currentZone then ZONE_AMBIENCE[currentZone] else nil
+	local targetVol = if spec then spec.volume else 0
+	local targetPitch = if spec then spec.pitch else 0.5
+	local alpha = math.clamp(dt * 2.5, 0, 1)
+	ambient.Volume += (targetVol - ambient.Volume) * alpha
+	ambient.PlaybackSpeed += (targetPitch - ambient.PlaybackSpeed) * alpha
+	if ambient.Volume > 0.002 then
+		if not ambient.IsPlaying then
+			ambient:Play()
+		end
+	elseif ambient.IsPlaying then
+		ambient:Stop()
 	end
 end
 
@@ -263,6 +307,7 @@ track(RunService.Heartbeat:Connect(function(dt: number)
 		updateReverb()
 	end
 	updateMusicCrossfade(dt)
+	updateHallAmbience(dt)
 end))
 
 updateReverb()
@@ -282,6 +327,10 @@ script.Destroying:Connect(function()
 	if tenseMusic then
 		tenseMusic:Destroy()
 		tenseMusic = nil
+	end
+	if hallAmbient then
+		hallAmbient:Destroy()
+		hallAmbient = nil
 	end
 	SoundService.AmbientReverb = Enum.ReverbType.NoReverb
 end)

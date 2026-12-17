@@ -72,18 +72,17 @@ type Slot = {
 
 local GOLD = Color3.fromHex("F5C542")
 local GOLD_BRIGHT = Color3.fromHex("FFE066")
-local MARBLE = Color3.fromHex("FBF8F1")
-local WOOD = Color3.fromHex("9E6230")
+local _MARBLE = Color3.fromHex("FBF8F1")
+local WOOD = Color3.fromHex("582D18")
 local BONE = Color3.fromHex("F5EBD4")
 local BONE_DARK = Color3.fromHex("D9C59A")
 local SOCKET = Color3.fromHex("36281C")
-local STAND = Color3.fromHex("243B6B")
 local NAVY = Color3.fromHex("243B6B")
 local RUBY = Color3.fromHex("FF2E55")
 local SAPPHIRE = Color3.fromHex("2E8BFF")
 local EMERALD = Color3.fromHex("2EE88A")
 local AMETHYST = Color3.fromHex("B55CFF")
-local VELVET = Color3.fromHex("7A182B")
+local VELVET = Color3.fromHex("5E1629")
 
 local function rad(degrees: number): number
 	return math.rad(degrees)
@@ -122,7 +121,6 @@ end
 local Metal = Enum.Material.Metal
 local Neon = Enum.Material.Neon
 local GLASS = Color3.fromHex("DFF6FF")
-local PAINT_DARK = Color3.fromHex("2B1B12")
 
 -- Стоячий цилиндр (у Roblox ось цилиндра — X, поэтому поворачиваем).
 local function vcyl(name: string, height: number, diameter: number, position: Vector3, color: Color3, material: Enum.Material?): ModelLibrary.StubPart
@@ -183,305 +181,330 @@ local function clockTicks(center: Vector3, radius: number): { ModelLibrary.StubP
 	return list
 end
 
--- Стеклянный колпак-цилиндр с золотой крышкой (для мелких экспонатов).
-local function glassCover(height: number, diameter: number, bottom: number): { ModelLibrary.StubPart }
-	return {
-		with(vcyl("Glass", height, diameter, Vector3.new(0, bottom + height / 2, 0), GLASS, Enum.Material.Glass), { transparency = 0.6, collide = false }),
-		vcyl("GlassRing", 0.06, diameter + 0.06, Vector3.new(0, bottom + 0.03, 0), GOLD, Metal),
-		vcyl("Cap", 0.1, diameter + 0.08, Vector3.new(0, bottom + height + 0.05, 0), GOLD, Metal),
-		ball("CapKnob", 0.16, Vector3.new(0, bottom + height + 0.15, 0), GOLD_BRIGHT, Metal),
-	}
-end
-
 -- Заглушки экспонатов из деталей (друг может заменить моделью с тем же именем: exhibit_<вид>_01).
 -- R1: детализация всех 18 экспонатов (20–60 деталей, скругления, фаски, SurfaceGui таблички, читаемость в ч/б).
 local STUBS: { [string]: { ModelLibrary.StubPart } } = {
 	GoldVase = Art.vase(true),
 	AncientClock = join({
-		{ name = "Base", size = Vector3.new(1.66, 0.24, 1.24), offset = CFrame.new(0, 0.2, 0), color = GOLD, material = Metal },
-		ball("FootFL", 0.22, Vector3.new(-0.7, 0.09, -0.5), GOLD_BRIGHT, Metal),
-		ball("FootFR", 0.22, Vector3.new(0.7, 0.09, -0.5), GOLD_BRIGHT, Metal),
-		ball("FootBL", 0.22, Vector3.new(-0.7, 0.09, 0.5), GOLD_BRIGHT, Metal),
-		ball("FootBR", 0.22, Vector3.new(0.7, 0.09, 0.5), GOLD_BRIGHT, Metal),
-		box("Plaque", Vector3.new(0.72, 0.18, 0.04), CFrame.new(0, 0.2, -0.63), GOLD_BRIGHT, Metal),
-		{ name = "Body", size = Vector3.new(1.4, 2.06, 1), offset = CFrame.new(0, 1.32, 0), color = WOOD, material = Enum.Material.Wood },
-		vcyl("ColumnL", 1.86, 0.16, Vector3.new(-0.62, 1.32, -0.5), GOLD_BRIGHT, Metal),
-		vcyl("ColumnR", 1.86, 0.16, Vector3.new(0.62, 1.32, -0.5), GOLD_BRIGHT, Metal),
-		vcyl("CapL", 0.1, 0.24, Vector3.new(-0.62, 2.24, -0.5), GOLD, Metal),
-		vcyl("CapR", 0.1, 0.24, Vector3.new(0.62, 2.24, -0.5), GOLD, Metal),
-		{ name = "Face", size = Vector3.new(0.12, 1.04, 1.04), offset = CFrame.new(0, 1.66, -0.52) * CFrame.Angles(0, rad(90), 0), color = MARBLE, shape = Enum.PartType.Cylinder },
-		{ name = "FaceRim", size = Vector3.new(0.08, 1.18, 1.18), offset = CFrame.new(0, 1.66, -0.5) * CFrame.Angles(0, rad(90), 0), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder },
-		{ name = "HandH", size = Vector3.new(0.08, 0.34, 0.05), offset = CFrame.new(0, 1.8, -0.6), color = NAVY, material = Metal },
-		{ name = "HandM", size = Vector3.new(0.32, 0.06, 0.05), offset = CFrame.new(0.14, 1.66, -0.6), color = NAVY, material = Metal },
-		{ name = "HandS", size = Vector3.new(0.28, 0.025, 0.03), offset = CFrame.new(-0.1, 1.58, -0.61) * CFrame.Angles(0, 0, rad(35)), color = RUBY, material = Metal },
-		disc("Pin", 0.06, 0.1, Vector3.new(0, 1.66, -0.62), GOLD_BRIGHT, Metal),
-		-- Окошко с маятником внизу
-		box("PendulumRod", Vector3.new(0.05, 0.34, 0.04), CFrame.new(0, 0.88, -0.53), GOLD, Metal),
-		{ name = "Pendulum", size = Vector3.new(0.35, 0.35, 0.12), offset = CFrame.new(0, 0.68, -0.52), color = GOLD_BRIGHT, material = Neon, shape = Enum.PartType.Ball },
-		with(box("PendulumGlass", Vector3.new(0.8, 0.66, 0.03), CFrame.new(0, 0.68, -0.62), GLASS, Enum.Material.Glass), { transparency = 0.58, collide = false }),
-		box("WindowTop", Vector3.new(0.9, 0.06, 0.06), CFrame.new(0, 1.02, -0.62), GOLD, Metal),
-		box("WindowBottom", Vector3.new(0.9, 0.06, 0.06), CFrame.new(0, 0.34, -0.62), GOLD, Metal),
-		box("WindowSide", Vector3.new(0.06, 0.7, 0.06), CFrame.new(-0.45, 0.68, -0.62), GOLD, Metal),
-		box("WindowSide", Vector3.new(0.06, 0.7, 0.06), CFrame.new(0.45, 0.68, -0.62), GOLD, Metal),
-		{ name = "Crown", size = Vector3.new(1.66, 0.22, 1.22), offset = CFrame.new(0, 2.45, 0), color = GOLD, material = Metal },
-		wedge("PedimentL", Vector3.new(1.22, 0.34, 0.83), CFrame.new(-0.415, 2.72, 0) * CFrame.Angles(0, rad(90), 0), WOOD, Enum.Material.Wood),
-		wedge("PedimentR", Vector3.new(1.22, 0.34, 0.83), CFrame.new(0.415, 2.72, 0) * CFrame.Angles(0, rad(-90), 0), WOOD, Enum.Material.Wood),
-		vcyl("FinialBase", 0.1, 0.36, Vector3.new(0, 2.9, 0), GOLD, Metal),
-		ball("Finial", 0.28, Vector3.new(0, 3.04, 0), GOLD_BRIGHT, Metal),
-		ball("UrnL", 0.2, Vector3.new(-0.68, 2.66, -0.45), GOLD_BRIGHT, Metal),
-		ball("UrnR", 0.2, Vector3.new(0.68, 2.66, -0.45), GOLD_BRIGHT, Metal),
-	}, clockTicks(Vector3.new(0, 1.66, -0.6), 0.42)),
+		{ name = "Base", size = Vector3.new(1.74, 0.22, 1.26), offset = CFrame.new(0, 0.2, 0), color = Color3.fromHex("3E1E0F"), material = Enum.Material.Wood },
+		box("BaseTrim", Vector3.new(1.68, 0.08, 1.2), CFrame.new(0, 0.34, 0), GOLD, Metal),
+		ball("FootFL", 0.22, Vector3.new(-0.74, 0.09, -0.52), GOLD_BRIGHT, Metal),
+		ball("FootFR", 0.22, Vector3.new(0.74, 0.09, -0.52), GOLD_BRIGHT, Metal),
+		ball("FootBL", 0.22, Vector3.new(-0.74, 0.09, 0.52), GOLD_BRIGHT, Metal),
+		ball("FootBR", 0.22, Vector3.new(0.74, 0.09, 0.52), GOLD_BRIGHT, Metal),
+		box("Plaque", Vector3.new(0.76, 0.18, 0.04), CFrame.new(0, 0.2, -0.65), GOLD_BRIGHT, Metal),
+		{ name = "Body", size = Vector3.new(1.46, 2.12, 1.02), offset = CFrame.new(0, 1.42, 0), color = WOOD, material = Enum.Material.Wood },
+		box("BodyPanelL", Vector3.new(0.05, 1.5, 0.66), CFrame.new(-0.74, 1.4, 0), Color3.fromHex("422010"), Enum.Material.Wood),
+		box("BodyPanelR", Vector3.new(0.05, 1.5, 0.66), CFrame.new(0.74, 1.4, 0), Color3.fromHex("422010"), Enum.Material.Wood),
+		vcyl("ColumnL", 1.92, 0.16, Vector3.new(-0.65, 1.4, -0.52), GOLD, Metal),
+		vcyl("ColumnR", 1.92, 0.16, Vector3.new(0.65, 1.4, -0.52), GOLD, Metal),
+		vcyl("CapL", 0.1, 0.24, Vector3.new(-0.65, 2.36, -0.52), GOLD_BRIGHT, Metal),
+		vcyl("CapR", 0.1, 0.24, Vector3.new(0.65, 2.36, -0.52), GOLD_BRIGHT, Metal),
+		vcyl("PlinthL", 0.12, 0.24, Vector3.new(-0.65, 0.44, -0.52), GOLD_BRIGHT, Metal),
+		vcyl("PlinthR", 0.12, 0.24, Vector3.new(0.65, 0.44, -0.52), GOLD_BRIGHT, Metal),
+		-- Crisp high-contrast ivory clock dial with dark chapter rim & angled hands
+		disc("FaceRim", 0.08, 1.24, Vector3.new(0, 1.84, -0.52), GOLD_BRIGHT, Metal),
+		disc("FaceRing", 0.1, 1.12, Vector3.new(0, 1.84, -0.54), Color3.fromHex("231B16"), Metal),
+		disc("Face", 0.12, 1.04, Vector3.new(0, 1.84, -0.56), Color3.fromHex("FFFDF7"), Enum.Material.SmoothPlastic),
+		{ name = "HandH", size = Vector3.new(0.075, 0.34, 0.04), offset = CFrame.new(-0.12, 1.93, -0.635) * CFrame.Angles(0, 0, rad(52)), color = Color3.fromHex("1A1B22"), material = Metal },
+		{ name = "HandM", size = Vector3.new(0.055, 0.44, 0.04), offset = CFrame.new(0.14, 1.97, -0.64) * CFrame.Angles(0, 0, rad(-42)), color = Color3.fromHex("1A1B22"), material = Metal },
+		{ name = "HandS", size = Vector3.new(0.025, 0.36, 0.025), offset = CFrame.new(0, 1.72, -0.648) * CFrame.Angles(0, 0, rad(145)), color = RUBY, material = Metal },
+		disc("Pin", 0.06, 0.11, Vector3.new(0, 1.84, -0.65), GOLD_BRIGHT, Metal),
+		-- Dark recessed pendulum showcase below dial
+		box("WindowBack", Vector3.new(0.84, 0.72, 0.04), CFrame.new(0, 0.82, -0.52), Color3.fromHex("161318"), Enum.Material.SmoothPlastic),
+		box("PendulumRod", Vector3.new(0.05, 0.42, 0.04), CFrame.new(0, 0.96, -0.55), GOLD, Metal),
+		disc("Pendulum", 0.08, 0.34, Vector3.new(0, 0.7, -0.56), GOLD_BRIGHT, Metal),
+		with(box("PendulumGlass", Vector3.new(0.82, 0.68, 0.025), CFrame.new(0, 0.82, -0.61), GLASS, Enum.Material.Glass), { transparency = 0.64, collide = false }),
+		box("WindowTop", Vector3.new(0.92, 0.06, 0.07), CFrame.new(0, 1.18, -0.6), GOLD, Metal),
+		box("WindowBottom", Vector3.new(0.92, 0.06, 0.07), CFrame.new(0, 0.46, -0.6), GOLD, Metal),
+		box("WindowSide", Vector3.new(0.06, 0.76, 0.07), CFrame.new(-0.46, 0.82, -0.6), GOLD, Metal),
+		box("WindowSide", Vector3.new(0.06, 0.76, 0.07), CFrame.new(0.46, 0.82, -0.6), GOLD, Metal),
+		-- Broken-arch pediment cornice & brass urn finials
+		{ name = "Crown", size = Vector3.new(1.74, 0.2, 1.24), offset = CFrame.new(0, 2.55, 0), color = GOLD, material = Metal },
+		wedge("PedimentL", Vector3.new(1.18, 0.36, 0.76), CFrame.new(-0.48, 2.82, 0) * CFrame.Angles(0, rad(90), 0), WOOD, Enum.Material.Wood),
+		wedge("PedimentR", Vector3.new(1.18, 0.36, 0.76), CFrame.new(0.48, 2.82, 0) * CFrame.Angles(0, rad(-90), 0), WOOD, Enum.Material.Wood),
+		vcyl("FinialBase", 0.14, 0.34, Vector3.new(0, 2.74, 0), GOLD, Metal),
+		ball("Finial", 0.3, Vector3.new(0, 2.94, 0), GOLD_BRIGHT, Metal),
+		ball("FinialTip", 0.12, Vector3.new(0, 3.12, 0), GOLD_BRIGHT, Metal),
+		ball("UrnL", 0.2, Vector3.new(-0.7, 2.74, -0.46), GOLD_BRIGHT, Metal),
+		ball("UrnR", 0.2, Vector3.new(0.7, 2.74, -0.46), GOLD_BRIGHT, Metal),
+	}, clockTicks(Vector3.new(0, 1.84, -0.625), 0.44)),
 
+	-- Ювелирный зал: колье на бархатном бюсте-подставке, круглая филигранная корона, скипетр и гранёный бриллиант
 	Necklace = join({
-		{ name = "Stand", size = Vector3.new(1.52, 0.14, 1.52), offset = CFrame.new(0, 0.07, 0), color = GOLD, material = Metal },
-		{ name = "Cushion", size = Vector3.new(1.4, 0.24, 1.4), offset = CFrame.new(0, 0.26, 0), color = Color3.fromHex("4C2678"), material = Enum.Material.Fabric },
-		{ name = "Trim", size = Vector3.new(1.48, 0.06, 1.48), offset = CFrame.new(0, 0.17, 0), color = GOLD_BRIGHT, material = Metal },
-		wedge("BustSlope", Vector3.new(0.84, 0.34, 0.72), CFrame.new(0, 0.55, 0.04), Color3.fromHex("3B1A60"), Enum.Material.Fabric),
-		{ name = "PearlL", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(-0.44, 0.52, 0.02), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball },
-		{ name = "PearlR", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(0.44, 0.52, 0.02), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball },
-		{ name = "GemL", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(-0.32, 0.46, -0.3), color = SAPPHIRE, material = Neon, shape = Enum.PartType.Ball },
-		{ name = "GemR", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(0.32, 0.46, -0.3), color = EMERALD, material = Neon, shape = Enum.PartType.Ball },
-		{ name = "Clasp", size = Vector3.new(0.3, 0.3, 0.3), offset = CFrame.new(0, 0.62, 0.4), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball },
-		{ name = "Ruby", size = Vector3.new(0.46, 0.46, 0.46), offset = CFrame.new(0, 0.46, -0.44), color = RUBY, material = Neon, shape = Enum.PartType.Ball },
-		disc("Setting", 0.08, 0.56, Vector3.new(0, 0.46, -0.42), GOLD, Metal),
-		ball("Drop", 0.2, Vector3.new(0, 0.36, -0.66), RUBY, Neon),
-		ball("DropTip", 0.12, Vector3.new(0, 0.34, -0.76), GOLD_BRIGHT, Metal),
-	}, around(16, 0.46, 0.46, 0, function(p)
-		local slopeY = p.Y + p.Z * 0.22
-		return ball("Bead", 0.13, Vector3.new(p.X, slopeY, p.Z), Color3.fromHex("FFF7EC"))
-	end), around(4, 0.78, 0.36, math.pi / 4, function(p)
-		return ball("Tuft", 0.12, p, GOLD_BRIGHT, Metal)
+		vcyl("StandBase", 0.14, 1.44, Vector3.new(0, 0.07, 0), Color3.fromHex("2B1710"), Enum.Material.Wood),
+		vcyl("StandRim", 0.07, 1.52, Vector3.new(0, 0.15, 0), GOLD, Metal),
+		vcyl("Post", 0.36, 0.2, Vector3.new(0, 0.36, 0.08), GOLD, Metal),
+		vcyl("PostCollar", 0.08, 0.34, Vector3.new(0, 0.52, 0.08), GOLD_BRIGHT, Metal),
+		-- Sculpted angled velvet jewelry bust (broad tapered shoulders + slender tall neck)
+		box("BustLower", Vector3.new(0.84, 0.56, 0.44), CFrame.new(0, 0.84, 0.06) * CFrame.Angles(rad(-16), 0, 0), VELVET, Enum.Material.Fabric),
+		box("BustUpper", Vector3.new(1.36, 0.46, 0.42), CFrame.new(0, 1.18, -0.02) * CFrame.Angles(rad(-16), 0, 0), VELVET, Enum.Material.Fabric),
+		wedge("BustShoulderL", Vector3.new(0.42, 0.56, 0.3), CFrame.new(-0.56, 0.92, 0.04) * CFrame.Angles(rad(-16), rad(-90), 0), VELVET, Enum.Material.Fabric),
+		wedge("BustShoulderR", Vector3.new(0.42, 0.56, 0.3), CFrame.new(0.56, 0.92, 0.04) * CFrame.Angles(rad(-16), rad(90), 0), VELVET, Enum.Material.Fabric),
+		{ name = "BustNeck", size = Vector3.new(0.72, 0.34, 0.34), offset = CFrame.new(0, 1.66, 0.1) * CFrame.Angles(rad(-12), 0, 0) * CFrame.Angles(0, 0, rad(90)), color = VELVET, material = Enum.Material.Fabric, shape = Enum.PartType.Cylinder },
+		{ name = "BustCap", size = Vector3.new(0.08, 0.36, 0.36), offset = CFrame.new(0, 2.02, 0.18) * CFrame.Angles(rad(-12), 0, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder },
+		-- Layered gold necklace drape & faceted ruby medallion resting on front velvet (-Z)
+		rod("ChainL1", Vector3.new(-0.34, 1.38, -0.08), Vector3.new(-0.22, 1.12, -0.22), 0.06, GOLD_BRIGHT, Metal),
+		rod("ChainL2", Vector3.new(-0.22, 1.12, -0.22), Vector3.new(0, 0.94, -0.27), 0.06, GOLD_BRIGHT, Metal),
+		rod("ChainR1", Vector3.new(0.34, 1.38, -0.08), Vector3.new(0.22, 1.12, -0.22), 0.06, GOLD_BRIGHT, Metal),
+		rod("ChainR2", Vector3.new(0.22, 1.12, -0.22), Vector3.new(0, 0.94, -0.27), 0.06, GOLD_BRIGHT, Metal),
+		disc("PendantFrame", 0.08, 0.38, Vector3.new(0, 0.94, -0.29), GOLD_BRIGHT, Metal),
+		{ name = "Ruby", size = Vector3.new(0.24, 0.3, 0.14), offset = CFrame.new(0, 0.94, -0.32) * CFrame.Angles(0, 0, rad(45)), color = RUBY, material = Neon },
+		rod("DropLink", Vector3.new(0, 0.78, -0.3), Vector3.new(0, 0.68, -0.27), 0.045, GOLD_BRIGHT, Metal),
+		{ name = "Drop", size = Vector3.new(0.14, 0.22, 0.12), offset = CFrame.new(0, 0.62, -0.26) * CFrame.Angles(0, 0, rad(45)), color = RUBY, material = Neon },
+		ball("SapphireL", 0.14, Vector3.new(-0.22, 1.12, -0.24), SAPPHIRE, Neon),
+		ball("SapphireR", 0.14, Vector3.new(0.22, 1.12, -0.24), EMERALD, Neon),
+		ball("PearlL", 0.11, Vector3.new(-0.34, 1.38, -0.1), Color3.fromHex("FFF7EC")),
+		ball("PearlR", 0.11, Vector3.new(0.34, 1.38, -0.1), Color3.fromHex("FFF7EC")),
+	}, around(10, 0.22, 1.48, 0, function(p)
+		return ball("NeckChain", 0.08, Vector3.new(p.X, 1.48 + math.max(0, -p.Z) * 0.2, p.Z + 0.08), GOLD_BRIGHT, Metal)
 	end)),
 
 	Crown = join({
-		{ name = "Velvet", size = Vector3.new(1.38, 0.85, 1.38), offset = CFrame.new(0, 0.52, 0), color = VELVET, material = Enum.Material.Fabric, sphere = true },
-		box("Ermine", Vector3.new(1.74, 0.16, 1.74), CFrame.new(0, 0.08, 0), Color3.fromHex("FFF9F0"), Enum.Material.Fabric),
-		{ name = "Band", size = Vector3.new(1.65, 0.46, 1.65), offset = CFrame.new(0, 0.28, 0), color = GOLD_BRIGHT, material = Metal, reflectance = 0.35 },
-		box("BandRimTop", Vector3.new(1.7, 0.07, 1.7), CFrame.new(0, 0.53, 0), GOLD, Metal),
-		box("BandRimBot", Vector3.new(1.7, 0.07, 1.7), CFrame.new(0, 0.17, 0), GOLD, Metal),
-		{ name = "SpikeFL", size = Vector3.new(0.28, 0.62, 0.28), offset = CFrame.new(-0.65, 0.84, -0.65), color = GOLD, material = Metal },
-		{ name = "SpikeFR", size = Vector3.new(0.28, 0.62, 0.28), offset = CFrame.new(0.65, 0.84, -0.65), color = GOLD, material = Metal },
-		{ name = "SpikeBL", size = Vector3.new(0.28, 0.62, 0.28), offset = CFrame.new(-0.65, 0.84, 0.65), color = GOLD, material = Metal },
-		{ name = "SpikeBR", size = Vector3.new(0.28, 0.62, 0.28), offset = CFrame.new(0.65, 0.84, 0.65), color = GOLD, material = Metal },
-		-- Дужки от зубцов к державе наверху, на ней крестик
-		rod("Arch", Vector3.new(-0.6, 1.12, -0.6), Vector3.new(0, 1.24, 0), 0.1, GOLD_BRIGHT, Metal),
-		rod("Arch", Vector3.new(0.6, 1.12, -0.6), Vector3.new(0, 1.24, 0), 0.1, GOLD_BRIGHT, Metal),
-		rod("Arch", Vector3.new(-0.6, 1.12, 0.6), Vector3.new(0, 1.24, 0), 0.1, GOLD_BRIGHT, Metal),
-		rod("Arch", Vector3.new(0.6, 1.12, 0.6), Vector3.new(0, 1.24, 0), 0.1, GOLD_BRIGHT, Metal),
-		{ name = "Orb", size = Vector3.new(0.34, 0.34, 0.34), offset = CFrame.new(0, 1.36, 0), color = GOLD_BRIGHT, material = Neon, shape = Enum.PartType.Ball },
-		box("Cross", Vector3.new(0.07, 0.32, 0.07), CFrame.new(0, 1.64, 0), GOLD, Metal),
-		box("Cross", Vector3.new(0.24, 0.07, 0.07), CFrame.new(0, 1.68, 0), GOLD, Metal),
-		{ name = "Ruby", size = Vector3.new(0.42, 0.42, 0.42), offset = CFrame.new(0, 0.34, -0.86), color = RUBY, material = Neon, shape = Enum.PartType.Ball },
-		{ name = "SapphireL", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(-0.85, 0.34, 0), color = SAPPHIRE, material = Neon, shape = Enum.PartType.Ball },
-		{ name = "EmeraldR", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(0.85, 0.34, 0), color = EMERALD, material = Neon, shape = Enum.PartType.Ball },
-		ball("AmethystB", 0.32, Vector3.new(0, 0.34, 0.85), AMETHYST, Neon),
-	}, around(4, 0.92, 1.18, math.pi / 4, function(p)
-		return ball("Pearl", 0.2, p, Color3.fromHex("FFF7EC"))
-	end), around(4, 0.82, 0.74, 0, function(p)
-		return box("SpikeMid", Vector3.new(0.2, 0.45, 0.2), CFrame.new(p), GOLD, Metal)
-	end), around(4, 0.88, 0.08, 0, function(p, outward)
-		return box("ErmineSpot", Vector3.new(0.14, 0.08, 0.04), CFrame.lookAt(p, p + outward), PAINT_DARK)
-	end), around(4, 0.36, 1.24, math.pi / 4, function(p)
-		return ball("ArchPearl", 0.14, p, Color3.fromHex("FFF7EC"))
+		vcyl("Cushion", 0.18, 1.9, Vector3.new(0, 0.09, 0), VELVET, Enum.Material.Fabric),
+		vcyl("CushionRim", 0.06, 1.96, Vector3.new(0, 0.04, 0), GOLD, Metal),
+		{ name = "Velvet", size = Vector3.new(1.42, 0.92, 1.42), offset = CFrame.new(0, 0.68, 0), color = VELVET, material = Enum.Material.Fabric, sphere = true },
+		vcyl("Ermine", 0.16, 1.72, Vector3.new(0, 0.26, 0), Color3.fromHex("FFF9F0"), Enum.Material.Fabric),
+		-- Круглый золотой венец с бортиками и филигранными дужками
+		{ name = "Band", size = Vector3.new(0.42, 1.66, 1.66), offset = CFrame.new(0, 0.54, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder, reflectance = 0.35 },
+		vcyl("BandRimTop", 0.07, 1.72, Vector3.new(0, 0.76, 0), GOLD, Metal),
+		vcyl("BandRimBot", 0.07, 1.72, Vector3.new(0, 0.34, 0), GOLD, Metal),
+		{ name = "Orb", size = Vector3.new(0.32, 0.32, 0.32), offset = CFrame.new(0, 1.44, 0), color = GOLD_BRIGHT, material = Neon, shape = Enum.PartType.Ball },
+		box("CrossV", Vector3.new(0.07, 0.34, 0.07), CFrame.new(0, 1.72, 0), GOLD, Metal),
+		box("CrossH", Vector3.new(0.24, 0.07, 0.07), CFrame.new(0, 1.76, 0), GOLD, Metal),
+	}, around(8, 0.84, 0.94, 0, function(p, outward)
+		return box("Trefoil", Vector3.new(0.16, 0.34, 0.1), CFrame.lookAt(p, p + outward), GOLD_BRIGHT, Metal)
+	end), around(8, 0.84, 1.14, 0, function(p)
+		return ball("CrownPearl", 0.16, p, Color3.fromHex("FFF7EC"))
+	end), around(4, 0.76, 0.95, 0, function(p)
+		return rod("ArchLow", Vector3.new(p.X, 0.95, p.Z), Vector3.new(p.X * 0.55, 1.34, p.Z * 0.55), 0.08, GOLD_BRIGHT, Metal)
+	end), around(4, 0.42, 1.34, 0, function(p)
+		return rod("ArchTop", Vector3.new(p.X, 1.34, p.Z), Vector3.new(0, 1.4, 0), 0.08, GOLD, Metal)
+	end), around(4, 0.86, 0.54, 0, function(p)
+		local col = if math.abs(p.Z) > 0.4 then RUBY else SAPPHIRE
+		return ball("CircletGem", 0.24, p, col, Neon)
+	end), around(4, 0.86, 0.54, math.pi / 4, function(p)
+		return ball("SideGem", 0.18, p, EMERALD, Neon)
 	end)),
 
 	Scepter = join({
-		{ name = "Base", size = Vector3.new(0.9, 0.18, 0.9), offset = CFrame.new(0, 0.09, 0), color = VELVET, material = Enum.Material.Fabric },
-		vcyl("BaseTrim", 0.08, 0.96, Vector3.new(0, 0.04, 0), GOLD, Metal),
-		vcyl("Tier", 0.14, 0.54, Vector3.new(0, 0.25, 0), GOLD_BRIGHT, Metal),
-		ball("Knob", 0.36, Vector3.new(0, 0.46, 0), GOLD_BRIGHT, Metal),
-		ball("PommelGem", 0.16, Vector3.new(0, 0.46, -0.17), RUBY, Neon),
-		{ name = "Shaft", size = Vector3.new(2.25, 0.28, 0.28), offset = CFrame.new(0, 1.28, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder, reflectance = 0.35 },
-		vcyl("Grip", 0.08, 0.36, Vector3.new(0, 0.85, 0), GOLD, Metal),
-		vcyl("Grip", 0.08, 0.36, Vector3.new(0, 1.15, 0), GOLD, Metal),
-		vcyl("Grip", 0.08, 0.36, Vector3.new(0, 1.45, 0), GOLD, Metal),
-		vcyl("Grip", 0.08, 0.36, Vector3.new(0, 1.75, 0), GOLD, Metal),
-		{ name = "Collar", size = Vector3.new(0.22, 0.68, 0.68), offset = CFrame.new(0, 2.25, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD, material = Metal, shape = Enum.PartType.Cylinder },
-		vcyl("CollarRim", 0.06, 0.74, Vector3.new(0, 2.36, 0), GOLD_BRIGHT, Metal),
-		{ name = "Orb", size = Vector3.new(0.76, 0.76, 0.76), offset = CFrame.new(0, 2.68, 0), color = AMETHYST, material = Neon, shape = Enum.PartType.Ball },
-		vcyl("TopRing", 0.08, 0.42, Vector3.new(0, 3.06, 0), GOLD, Metal),
-		{ name = "Finial", size = Vector3.new(0.24, 0.24, 0.24), offset = CFrame.new(0, 3.16, 0), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball },
-		box("Cross", Vector3.new(0.06, 0.26, 0.06), CFrame.new(0, 3.36, 0), GOLD, Metal),
-		box("Cross", Vector3.new(0.18, 0.06, 0.06), CFrame.new(0, 3.39, 0), GOLD, Metal),
-	}, around(4, 0.35, 2.25, math.pi / 4, function(p)
+		vcyl("Base", 0.16, 1.05, Vector3.new(0, 0.08, 0), VELVET, Enum.Material.Fabric),
+		vcyl("BaseTrim", 0.08, 1.12, Vector3.new(0, 0.04, 0), GOLD, Metal),
+		vcyl("Tier", 0.16, 0.56, Vector3.new(0, 0.24, 0), GOLD_BRIGHT, Metal),
+		ball("Knob", 0.38, Vector3.new(0, 0.46, 0), GOLD_BRIGHT, Metal),
+		ball("PommelGem", 0.18, Vector3.new(0, 0.46, -0.18), RUBY, Neon),
+		{ name = "Shaft", size = Vector3.new(2.15, 0.26, 0.26), offset = CFrame.new(0, 1.34, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Cylinder, reflectance = 0.35 },
+		vcyl("Grip", 0.09, 0.34, Vector3.new(0, 0.88, 0), GOLD, Metal),
+		vcyl("Grip", 0.09, 0.34, Vector3.new(0, 1.24, 0), GOLD, Metal),
+		vcyl("Grip", 0.09, 0.34, Vector3.new(0, 1.6, 0), GOLD, Metal),
+		vcyl("Grip", 0.09, 0.34, Vector3.new(0, 1.96, 0), GOLD, Metal),
+		{ name = "Collar", size = Vector3.new(0.24, 0.74, 0.74), offset = CFrame.new(0, 2.28, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD, material = Metal, shape = Enum.PartType.Cylinder },
+		vcyl("CollarRim", 0.07, 0.8, Vector3.new(0, 2.4, 0), GOLD_BRIGHT, Metal),
+		{ name = "Orb", size = Vector3.new(0.76, 0.76, 0.76), offset = CFrame.new(0, 2.74, 0), color = AMETHYST, material = Neon, shape = Enum.PartType.Ball },
+		vcyl("TopRing", 0.08, 0.44, Vector3.new(0, 3.12, 0), GOLD, Metal),
+		{ name = "Finial", size = Vector3.new(0.24, 0.24, 0.24), offset = CFrame.new(0, 3.22, 0), color = GOLD_BRIGHT, material = Metal, shape = Enum.PartType.Ball },
+		box("CrossV", Vector3.new(0.06, 0.3, 0.06), CFrame.new(0, 3.44, 0), GOLD, Metal),
+		box("CrossH", Vector3.new(0.2, 0.06, 0.06), CFrame.new(0, 3.47, 0), GOLD, Metal),
+	}, around(6, 0.38, 2.28, 0, function(p)
 		return ball("Gem", 0.14, p, RUBY, Neon)
-	end), around(4, 0.3, 0, 0, function(p)
-		return rod("Prong", Vector3.new(p.X, 2.33, p.Z), Vector3.new(p.X * 1.15, 2.92, p.Z * 1.15), 0.06, GOLD, Metal)
+	end), around(6, 0.34, 0, 0, function(p)
+		return rod("Prong", Vector3.new(p.X, 2.38, p.Z), Vector3.new(p.X * 1.22, 2.98, p.Z * 1.22), 0.055, GOLD_BRIGHT, Metal)
 	end)),
 
+	-- Brilliant-cut faceted diamond held in 4 slender gold prongs above velvet cushion
 	Diamond = join({
-		vcyl("Plate", 0.12, 1.7, Vector3.new(0, 0.06, 0), VELVET, Enum.Material.Fabric),
-		vcyl("PlateTrim", 0.06, 1.76, Vector3.new(0, 0.03, 0), GOLD, Metal),
-		{ name = "Stand", size = Vector3.new(0.95, 0.32, 0.95), offset = CFrame.new(0, 0.22, 0), color = GOLD, material = Metal, reflectance = 0.35 },
-		{ name = "StandTop", size = Vector3.new(0.95, 0.32, 0.95), offset = CFrame.new(0, 0.22, 0) * CFrame.Angles(0, rad(45), 0), color = GOLD_BRIGHT, material = Metal, reflectance = 0.35 },
-		rod("Prong", Vector3.new(-0.32, 0.38, -0.32), Vector3.new(-0.4, 0.94, -0.4), 0.07, GOLD_BRIGHT, Metal),
-		rod("Prong", Vector3.new(0.32, 0.38, -0.32), Vector3.new(0.4, 0.94, -0.4), 0.07, GOLD_BRIGHT, Metal),
-		rod("Prong", Vector3.new(-0.32, 0.38, 0.32), Vector3.new(-0.4, 0.94, 0.4), 0.07, GOLD_BRIGHT, Metal),
-		rod("Prong", Vector3.new(0.32, 0.38, 0.32), Vector3.new(0.4, 0.94, 0.4), 0.07, GOLD_BRIGHT, Metal),
-		{ name = "Core", size = Vector3.new(0.65, 0.65, 0.65), offset = CFrame.new(0, 1.24, 0) * CFrame.Angles(rad(45), 0, rad(45)), color = Color3.fromHex("8CF6FF"), material = Neon },
-		{ name = "Crystal", size = Vector3.new(1.15, 1.15, 1.15), offset = CFrame.new(0, 1.24, 0) * CFrame.Angles(rad(45), 0, rad(45)), color = Color3.fromHex("6BF0FF"), material = Enum.Material.Glass, transparency = 0.28, reflectance = 0.42 },
-		{ name = "Table", size = Vector3.new(0.08, 0.85, 0.85), offset = CFrame.new(0, 1.72, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("B8FAFF"), material = Enum.Material.Glass, transparency = 0.35, shape = Enum.PartType.Cylinder, collide = false },
-		-- Искорки и стеклянный колпак
-		box("Sparkle", Vector3.new(0.04, 0.4, 0.04), CFrame.new(0.55, 1.78, -0.35), Color3.fromHex("FFFFFF"), Neon),
-		box("Sparkle", Vector3.new(0.4, 0.04, 0.04), CFrame.new(0.55, 1.78, -0.35), Color3.fromHex("FFFFFF"), Neon),
-		box("Sparkle", Vector3.new(0.03, 0.26, 0.03), CFrame.new(-0.5, 0.98, -0.45), Color3.fromHex("FFFFFF"), Neon),
-		box("Sparkle", Vector3.new(0.26, 0.03, 0.03), CFrame.new(-0.5, 0.98, -0.45), Color3.fromHex("FFFFFF"), Neon),
-		{ name = "Dome", size = Vector3.new(1.9, 2.4, 1.9), offset = CFrame.new(0, 1.32, 0), color = GLASS, material = Enum.Material.Glass, transparency = 0.62, sphere = true, collide = false },
-		vcyl("DomeRing", 0.1, 1.95, Vector3.new(0, 0.16, 0), GOLD_BRIGHT, Metal),
-		ball("DomeKnob", 0.18, Vector3.new(0, 2.55, 0), GOLD_BRIGHT, Metal),
-	}, around(4, 0.44, 0.92, math.pi / 4, function(p)
-		return ball("ClawTip", 0.12, p, GOLD_BRIGHT, Metal)
+		vcyl("Plate", 0.14, 1.72, Vector3.new(0, 0.07, 0), VELVET, Enum.Material.Fabric),
+		vcyl("PlateTrim", 0.07, 1.8, Vector3.new(0, 0.035, 0), GOLD, Metal),
+		vcyl("PedestalStep", 0.16, 1.0, Vector3.new(0, 0.22, 0), GOLD, Metal),
+		vcyl("StandCollar", 0.16, 0.66, Vector3.new(0, 0.38, 0), GOLD_BRIGHT, Metal),
+		-- Inner refraction core + crisp octagonal table, girdle & pavilion culet
+		{ name = "Core", size = Vector3.new(0.62, 0.62, 0.62), offset = CFrame.new(0, 1.16, 0) * CFrame.Angles(rad(45), 0, rad(45)), color = Color3.fromHex("9AF6FF"), material = Neon },
+		vcyl("Girdle", 0.09, 1.48, Vector3.new(0, 1.24, 0), Color3.fromHex("C4FCFF"), Enum.Material.Glass),
+		vcyl("Table", 0.28, 0.94, Vector3.new(0, 1.42, 0), Color3.fromHex("E4FEFF"), Enum.Material.Glass),
+		vcyl("PavilionMid", 0.28, 0.88, Vector3.new(0, 1.06, 0), Color3.fromHex("7CEEFF"), Enum.Material.Glass),
+		vcyl("PavilionLow", 0.28, 0.44, Vector3.new(0, 0.82, 0), Color3.fromHex("5AE5FF"), Enum.Material.Glass),
+		ball("Culet", 0.24, Vector3.new(0, 0.64, 0), Color3.fromHex("9AF6FF"), Neon),
+	}, around(4, 0.28, 0.42, math.pi / 4, function(p)
+		return rod("Prong", Vector3.new(p.X, 0.42, p.Z), Vector3.new(p.X * 2.45, 1.3, p.Z * 2.45), 0.065, GOLD_BRIGHT, Metal)
+	end), around(4, 0.7, 1.3, math.pi / 4, function(p)
+		return ball("ClawTip", 0.13, p, GOLD_BRIGHT, Metal)
+	end), around(8, 0.52, 1.42, 0, function(p, outward)
+		return wedge("CrownFacet", Vector3.new(0.42, 0.28, 0.44), CFrame.lookAt(p, p + outward), Color3.fromHex("B2F8FF"), Enum.Material.Glass)
+	end), around(8, 0.42, 0.92, math.pi / 8, function(p, outward)
+		return wedge("PavilionFacet", Vector3.new(0.42, 0.58, 0.62), CFrame.lookAt(p, p + outward) * CFrame.Angles(0, 0, math.pi), Color3.fromHex("79E8FF"), Enum.Material.Glass)
 	end)),
 
 	Amphora = Art.vase(false),
 	Bust = Art.bust(),
 	Statue = Art.victory(),
 	TRexSkull = join({
-		{ name = "Stand", size = Vector3.new(1.48, 0.14, 1.9), offset = CFrame.new(0, 0.07, 0.15), color = STAND, material = Metal },
-		box("StandTrim", Vector3.new(1.54, 0.05, 1.96), CFrame.new(0, 0.15, 0.15), GOLD, Metal),
-		vcyl("MountPost", 0.55, 0.12, Vector3.new(0, 0.42, 0.55), Color3.fromHex("4A5160"), Metal),
-		{ name = "Jaw", size = Vector3.new(1.56, 0.32, 2.5), offset = CFrame.new(0, 0.38, -0.45) * CFrame.Angles(rad(-6), 0, 0), color = BONE_DARK },
-		wedge("JawChin", Vector3.new(1.1, 0.24, 0.55), CFrame.new(0, 0.34, -1.85) * CFrame.Angles(math.pi, 0, 0), BONE_DARK),
-		{ name = "Cranium", size = Vector3.new(2, 1.28, 1.48), offset = CFrame.new(0, 1.16, 0.55), color = BONE },
-		{ name = "Brow", size = Vector3.new(2.1, 0.32, 0.8), offset = CFrame.new(0, 1.9, 0.35), color = BONE },
-		{ name = "HornL", size = Vector3.new(0.26, 0.36, 0.32), offset = CFrame.new(-0.75, 2.16, 0.35), color = BONE_DARK, wedge = true },
-		{ name = "HornR", size = Vector3.new(0.26, 0.36, 0.32), offset = CFrame.new(0.75, 2.16, 0.35), color = BONE_DARK, wedge = true },
-		{ name = "Snout", size = Vector3.new(1.4, 0.88, 1.56), offset = CFrame.new(0, 1.02, -0.9), color = BONE },
-		wedge("SnoutSlope", Vector3.new(1.36, 0.34, 1.3), CFrame.new(0, 1.62, -0.82), BONE),
-		{ name = "SnoutTip", size = Vector3.new(1.15, 0.7, 0.6), offset = CFrame.new(0, 0.94, -1.9), color = BONE },
-		{ name = "Ridge", size = Vector3.new(0.3, 0.16, 1.8), offset = CFrame.new(0, 1.52, -1.05), color = BONE_DARK },
-		{ name = "Nostrils", size = Vector3.new(0.7, 0.12, 0.25), offset = CFrame.new(0, 1.3, -1.95), color = SOCKET },
-		{ name = "EyeL", size = Vector3.new(0.12, 0.5, 0.5), offset = CFrame.new(-1.01, 1.32, 0.35), color = SOCKET },
-		{ name = "EyeR", size = Vector3.new(0.12, 0.5, 0.5), offset = CFrame.new(1.01, 1.32, 0.35), color = SOCKET },
-		{ name = "CheekL", size = Vector3.new(0.12, 0.35, 0.8), offset = CFrame.new(-0.71, 0.98, -0.7), color = SOCKET },
-		{ name = "CheekR", size = Vector3.new(0.12, 0.35, 0.8), offset = CFrame.new(0.71, 0.98, -0.7), color = SOCKET },
-		{ name = "FrillL", size = Vector3.new(0.3, 0.6, 0.5), offset = CFrame.new(-0.95, 1.22, 1.15) * CFrame.Angles(0, 0, rad(12)), color = BONE_DARK },
-		{ name = "FrillR", size = Vector3.new(0.3, 0.6, 0.5), offset = CFrame.new(0.95, 1.22, 1.15) * CFrame.Angles(0, 0, rad(-12)), color = BONE_DARK },
-		{ name = "Neck", size = Vector3.new(0.84, 0.84, 0.6), offset = CFrame.new(0, 1.02, 1.55), color = BONE_DARK },
-	}, teeth(0.5, -2.05, -0.55, 5), teeth(0.52, -1.85, -0.65, 3)),
+		box("Stand", Vector3.new(1.56, 0.16, 1.96), CFrame.new(0, 0.08, 0.12), Color3.fromHex("3A3229"), Enum.Material.Slate),
+		box("StandTrim", Vector3.new(1.62, 0.06, 2.02), CFrame.new(0, 0.18, 0.12), GOLD, Metal),
+		vcyl("MountPost", 0.68, 0.13, Vector3.new(0, 0.48, 0.65), Color3.fromHex("4A5160"), Metal),
+		vcyl("FrontSupport", 0.4, 0.09, Vector3.new(0, 0.36, -0.55), GOLD, Metal),
+		-- Разинутая шарнирная нижняя челюсть с заострённым подбородком
+		box("Jaw", Vector3.new(1.38, 0.28, 2.38), CFrame.new(0, 0.52, -0.35) * CFrame.Angles(rad(-14), 0, 0), BONE_DARK),
+		wedge("JawChin", Vector3.new(0.96, 0.24, 0.55), CFrame.new(0, 0.3, -1.7) * CFrame.Angles(rad(-14) + math.pi, 0, 0), BONE_DARK),
+		-- Скульптурный череп с надбровными рогами и глубокими тёмными впадинами (глазницы + окна)
+		box("Cranium", Vector3.new(1.88, 1.18, 1.38), CFrame.new(0, 1.34, 0.62) * CFrame.Angles(rad(6), 0, 0), BONE),
+		box("Brow", Vector3.new(1.96, 0.28, 0.85), CFrame.new(0, 1.98, 0.46) * CFrame.Angles(rad(6), 0, 0), BONE_DARK),
+		wedge("HornL", Vector3.new(0.24, 0.38, 0.42), CFrame.new(-0.76, 2.22, 0.42), BONE_DARK),
+		wedge("HornR", Vector3.new(0.24, 0.38, 0.42), CFrame.new(0.76, 2.22, 0.42), BONE_DARK),
+		box("Snout", Vector3.new(1.24, 0.8, 1.56), CFrame.new(0, 1.24, -0.78) * CFrame.Angles(rad(6), 0, 0), BONE),
+		wedge("SnoutSlope", Vector3.new(1.18, 0.36, 1.45), CFrame.new(0, 1.74, -0.68) * CFrame.Angles(rad(6), 0, 0), BONE),
+		wedge("SnoutTip", Vector3.new(0.96, 0.68, 0.62), CFrame.new(0, 1.16, -1.78) * CFrame.Angles(rad(6), 0, 0), BONE),
+		box("Ridge", Vector3.new(0.28, 0.14, 1.7), CFrame.new(0, 1.66, -0.92) * CFrame.Angles(rad(6), 0, 0), BONE_DARK),
+		box("Nostrils", Vector3.new(0.56, 0.14, 0.24), CFrame.new(0, 1.42, -1.8), SOCKET),
+		box("EyeL", Vector3.new(0.26, 0.56, 0.54), CFrame.new(-0.88, 1.48, 0.42), SOCKET),
+		box("EyeR", Vector3.new(0.26, 0.56, 0.54), CFrame.new(0.88, 1.48, 0.42), SOCKET),
+		box("CheekL", Vector3.new(0.24, 0.44, 0.72), CFrame.new(-0.62, 1.22, -0.62), SOCKET),
+		box("CheekR", Vector3.new(0.24, 0.44, 0.72), CFrame.new(0.62, 1.22, -0.62), SOCKET),
+		box("TempleL", Vector3.new(0.22, 0.48, 0.46), CFrame.new(-0.88, 1.5, 1.04), SOCKET),
+		box("TempleR", Vector3.new(0.22, 0.48, 0.46), CFrame.new(0.88, 1.5, 1.04), SOCKET),
+		box("FrillL", Vector3.new(0.28, 0.62, 0.52), CFrame.new(-0.88, 1.38, 1.24) * CFrame.Angles(0, 0, rad(12)), BONE_DARK),
+		box("FrillR", Vector3.new(0.28, 0.62, 0.52), CFrame.new(0.88, 1.38, 1.24) * CFrame.Angles(0, 0, rad(-12)), BONE_DARK),
+		box("Neck", Vector3.new(0.82, 0.78, 0.62), CFrame.new(0, 1.22, 1.58), BONE_DARK),
+	}, teeth(0.76, -1.82, -0.35, 5), teeth(0.56, -1.56, -0.45, 3)),
 
-	DinoEgg = {
-		{ name = "Nest", size = Vector3.new(0.5, 1.9, 1.9), offset = CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("7A5A34"), material = Enum.Material.Grass, shape = Enum.PartType.Cylinder },
-		{ name = "NestRim", size = Vector3.new(0.3, 2.1, 2.1), offset = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("5C4326"), material = Enum.Material.Wood, shape = Enum.PartType.Cylinder },
-		{ name = "Twig", size = Vector3.new(0.12, 0.12, 1.9), offset = CFrame.new(0.4, 0.62, 0) * CFrame.Angles(0, rad(20), rad(10)), color = Color3.fromHex("4A3520"), material = Enum.Material.Wood },
-		{ name = "Twig", size = Vector3.new(0.12, 0.12, 1.9), offset = CFrame.new(-0.4, 0.62, 0.1) * CFrame.Angles(0, rad(-35), rad(-8)), color = Color3.fromHex("4A3520"), material = Enum.Material.Wood },
-		{ name = "Twig", size = Vector3.new(1.9, 0.12, 0.12), offset = CFrame.new(0, 0.62, -0.45) * CFrame.Angles(0, rad(10), 0), color = Color3.fromHex("4A3520"), material = Enum.Material.Wood },
-		{ name = "Twig", size = Vector3.new(1.7, 0.1, 0.1), offset = CFrame.new(0.1, 0.64, 0.5) * CFrame.Angles(0, rad(-15), rad(5)), color = Color3.fromHex("6B4E2E"), material = Enum.Material.Wood },
-		{ name = "Twig", size = Vector3.new(0.1, 0.1, 1.6), offset = CFrame.new(-0.7, 0.66, -0.2) * CFrame.Angles(rad(6), rad(50), 0), color = Color3.fromHex("6B4E2E"), material = Enum.Material.Wood },
-		ball("Pebble", 0.2, Vector3.new(0.72, 0.62, 0.45), Color3.fromHex("8E8A80"), Enum.Material.Slate),
-		ball("Pebble", 0.16, Vector3.new(-0.62, 0.62, -0.58), Color3.fromHex("A39E92"), Enum.Material.Slate),
-		box("ShellBit", Vector3.new(0.3, 0.06, 0.22), CFrame.new(-0.62, 0.66, 0.5) * CFrame.Angles(0, 0.5, 0.3), Color3.fromHex("D8CBA8")),
-		{ name = "Egg", size = Vector3.new(1.1, 1.5, 1.1), offset = CFrame.new(0, 1.25, 0), color = Color3.fromHex("D8CBA8"), sphere = true },
-		{ name = "Spot", size = Vector3.new(0.26, 0.26, 0.26), offset = CFrame.new(0.42, 1.35, -0.2), color = Color3.fromHex("8E7A52"), shape = Enum.PartType.Ball },
-		{ name = "Spot", size = Vector3.new(0.22, 0.22, 0.22), offset = CFrame.new(-0.36, 1.05, -0.32), color = Color3.fromHex("8E7A52"), shape = Enum.PartType.Ball },
-		{ name = "Spot", size = Vector3.new(0.2, 0.2, 0.2), offset = CFrame.new(0.05, 1.72, -0.36), color = Color3.fromHex("8E7A52"), shape = Enum.PartType.Ball },
-		{ name = "Spot", size = Vector3.new(0.24, 0.24, 0.24), offset = CFrame.new(-0.32, 1.5, 0.34), color = Color3.fromHex("8E7A52"), shape = Enum.PartType.Ball },
-		-- Светящаяся трещина: вот-вот вылупится
-		rod("Crack", Vector3.new(0.12, 1.78, -0.42), Vector3.new(-0.08, 1.55, -0.52), 0.05, Color3.fromHex("FFB347"), Neon),
-		rod("Crack", Vector3.new(-0.08, 1.55, -0.52), Vector3.new(0.12, 1.38, -0.55), 0.05, Color3.fromHex("FFB347"), Neon),
-		rod("Crack", Vector3.new(0.12, 1.38, -0.55), Vector3.new(-0.02, 1.2, -0.57), 0.05, Color3.fromHex("FFB347"), Neon),
-	},
+	DinoEgg = join({
+		vcyl("Base", 0.16, 2.04, Vector3.new(0, 0.08, 0), Color3.fromHex("4E3B28"), Enum.Material.Slate),
+		vcyl("Nest", 0.34, 1.94, Vector3.new(0, 0.32, 0), Color3.fromHex("6B4F2E"), Enum.Material.Ground),
+		vcyl("NestInner", 0.18, 1.44, Vector3.new(0, 0.44, 0), Color3.fromHex("48341E"), Enum.Material.Ground),
+		{ name = "Egg", size = Vector3.new(1.2, 1.66, 1.2), offset = CFrame.new(0, 1.18, 0) * CFrame.Angles(0, 0, rad(-4)), color = Color3.fromHex("DED0AE"), sphere = true },
+		{ name = "EggCap", size = Vector3.new(0.95, 0.78, 0.95), offset = CFrame.new(-0.02, 1.54, 0), color = Color3.fromHex("E6DAC0"), sphere = true },
+		ball("Spot", 0.26, Vector3.new(0.46, 1.28, -0.24), Color3.fromHex("8A7550")),
+		ball("Spot", 0.22, Vector3.new(-0.38, 0.98, -0.36), Color3.fromHex("786442")),
+		ball("Spot", 0.2, Vector3.new(0.08, 1.64, -0.38), Color3.fromHex("8A7550")),
+		ball("Spot", 0.24, Vector3.new(-0.34, 1.42, 0.36), Color3.fromHex("786442")),
+		ball("Spot", 0.18, Vector3.new(0.32, 0.92, 0.38), Color3.fromHex("9C8660")),
+		rod("Crack", Vector3.new(0.14, 1.68, -0.45), Vector3.new(-0.06, 1.46, -0.55), 0.045, Color3.fromHex("5A4A32")),
+		rod("Crack", Vector3.new(-0.06, 1.46, -0.55), Vector3.new(0.12, 1.28, -0.58), 0.045, Color3.fromHex("5A4A32")),
+		rod("Crack", Vector3.new(0.12, 1.28, -0.58), Vector3.new(-0.02, 1.08, -0.59), 0.045, Color3.fromHex("5A4A32")),
+	}, around(12, 0.88, 0.56, 0, function(p, outward)
+		local cf = CFrame.lookAt(p, p + outward) * CFrame.Angles(rad(18), rad(72), 0)
+		return box("Twig", Vector3.new(0.76, 0.11, 0.13), cf, Color3.fromHex("5E4226"), Enum.Material.Wood)
+	end), around(4, 0.82, 0.62, math.pi / 4, function(p)
+		return ball("Pebble", 0.2, p, Color3.fromHex("8E8A80"), Enum.Material.Slate)
+	end)),
 
+	-- Изогнутый серповидный коготь раптора с желобком кровостока и суставным основанием
 	RaptorClaw = {
-		{ name = "Stand", size = Vector3.new(1.2, 0.3, 0.9), offset = CFrame.new(0, 0.15, 0), color = STAND, material = Metal },
-		box("StandTrim", Vector3.new(1.26, 0.06, 0.96), CFrame.new(0, 0.31, 0), GOLD, Metal),
-		{ name = "Label", size = Vector3.new(0.8, 0.12, 0.05), offset = CFrame.new(0, 0.15, -0.47), color = GOLD, material = Metal },
-		vcyl("Support", 1.5, 0.06, Vector3.new(0, 1.05, 0.36), STAND, Metal),
-		{ name = "Root", size = Vector3.new(0.45, 0.45, 0.4), offset = CFrame.new(0, 0.5, 0.2), color = BONE_DARK },
-		rod("Toe", Vector3.new(0, 0.42, 0.35), Vector3.new(0, 0.38, -0.3), 0.2, BONE),
-		ball("Knuckle", 0.3, Vector3.new(0, 0.72, 0.22), BONE_DARK),
-		{ name = "Claw", size = Vector3.new(0.4, 0.6, 0.36), offset = CFrame.new(0, 0.95, 0.12), color = BONE },
-		{ name = "Claw", size = Vector3.new(0.34, 0.55, 0.3), offset = CFrame.new(0, 1.42, -0.02) * CFrame.Angles(rad(-20), 0, 0), color = BONE },
-		{ name = "Claw", size = Vector3.new(0.28, 0.5, 0.25), offset = CFrame.new(0, 1.82, -0.28) * CFrame.Angles(rad(-42), 0, 0), color = BONE_DARK },
-		{ name = "Claw", size = Vector3.new(0.22, 0.45, 0.2), offset = CFrame.new(0, 2.08, -0.62) * CFrame.Angles(rad(-68), 0, 0), color = Color3.fromHex("9C8A64") },
-		{ name = "Tip", size = Vector3.new(0.15, 0.35, 0.14), offset = CFrame.new(0, 2.16, -0.95) * CFrame.Angles(rad(-95), 0, 0), color = Color3.fromHex("6B5A40") },
+		box("Stand", Vector3.new(1.36, 0.24, 0.98), CFrame.new(0, 0.12, 0), Color3.fromHex("3C3228"), Enum.Material.Slate),
+		box("StandTrim", Vector3.new(1.42, 0.06, 1.04), CFrame.new(0, 0.25, 0), GOLD, Metal),
+		box("Plaque", Vector3.new(0.82, 0.14, 0.05), CFrame.new(0, 0.13, -0.5), GOLD_BRIGHT, Metal),
+		vcyl("Support", 0.92, 0.07, Vector3.new(0, 0.7, 0.3), GOLD, Metal),
+		ball("Knuckle", 0.42, Vector3.new(0, 0.72, 0.26), BONE_DARK),
+		{ name = "RootPad", size = Vector3.new(0.36, 0.44, 0.48), offset = CFrame.new(0, 0.94, 0.24) * CFrame.Angles(rad(-8), 0, 0), color = BONE_DARK, sphere = true },
+		{ name = "ClawBase", size = Vector3.new(0.28, 0.52, 0.4), offset = CFrame.new(0, 1.24, 0.14) * CFrame.Angles(rad(-22), 0, 0), color = BONE, sphere = true },
+		{ name = "ClawMid", size = Vector3.new(0.22, 0.56, 0.32), offset = CFrame.new(0, 1.6, -0.08) * CFrame.Angles(rad(-46), 0, 0), color = BONE, sphere = true },
+		{ name = "ClawCurve", size = Vector3.new(0.17, 0.52, 0.24), offset = CFrame.new(0, 1.84, -0.4) * CFrame.Angles(rad(-74), 0, 0), color = BONE_DARK, sphere = true },
+		{ name = "ClawEdge", size = Vector3.new(0.11, 0.46, 0.16), offset = CFrame.new(0, 1.92, -0.74) * CFrame.Angles(rad(-102), 0, 0), color = Color3.fromHex("6E5D44"), sphere = true },
+		wedge("ClawTip", Vector3.new(0.09, 0.4, 0.14), CFrame.new(0, 1.82, -1.04) * CFrame.Angles(rad(-124), 0, 0), Color3.fromHex("2B231A")),
+		rod("BloodGroove", Vector3.new(0.11, 1.2, 0.18), Vector3.new(0.08, 1.76, -0.45), 0.04, Color3.fromHex("4A3B2C")),
+		rod("BloodGroove", Vector3.new(-0.11, 1.2, 0.18), Vector3.new(-0.08, 1.76, -0.45), 0.04, Color3.fromHex("4A3B2C")),
 	},
 
-	DinoTooth = join({
-		{ name = "Stand", size = Vector3.new(1, 0.3, 1), offset = CFrame.new(0, 0.15, 0), color = STAND, material = Metal },
-		box("StandTrim", Vector3.new(1.06, 0.06, 1.06), CFrame.new(0, 0.31, 0), GOLD, Metal),
-		{ name = "Rod", size = Vector3.new(0.12, 0.35, 0.12), offset = CFrame.new(0, 0.47, 0), color = STAND, material = Metal },
-		{ name = "Root", size = Vector3.new(0.5, 0.3, 0.36), offset = CFrame.new(0, 0.78, 0), color = Color3.fromHex("B8A47E") },
-		{ name = "Tooth", size = Vector3.new(0.6, 0.5, 0.42), offset = CFrame.new(0, 1.15, 0), color = BONE },
-		{ name = "Tooth", size = Vector3.new(0.48, 0.5, 0.35), offset = CFrame.new(0, 1.6, 0.04) * CFrame.Angles(rad(8), 0, 0), color = BONE },
-		{ name = "Tooth", size = Vector3.new(0.34, 0.5, 0.26), offset = CFrame.new(0, 2.02, 0.1) * CFrame.Angles(rad(14), 0, 0), color = BONE },
-		{ name = "Tip", size = Vector3.new(0.18, 0.32, 0.15), offset = CFrame.new(0, 2.34, 0.17) * CFrame.Angles(rad(20), 0, 0), color = Color3.fromHex("F7F3EA") },
-		box("Ridge", Vector3.new(0.05, 1.2, 0.05), CFrame.new(0, 1.62, 0.25) * CFrame.Angles(rad(12), 0, 0), BONE_DARK),
-	}, glassCover(2.25, 0.95, 0.34)),
+	-- Curved T-Rex fang with gnarled dark root, enamel taper, and serrated inner curve
+	DinoTooth = {
+		vcyl("Stand", 0.24, 1.24, Vector3.new(0, 0.12, 0), Color3.fromHex("3C3228"), Enum.Material.Slate),
+		vcyl("StandTrim", 0.06, 1.3, Vector3.new(0, 0.26, 0), GOLD, Metal),
+		box("Plaque", Vector3.new(0.66, 0.14, 0.05), CFrame.new(0, 0.12, -0.62), GOLD_BRIGHT, Metal),
+		vcyl("MountRod", 0.44, 0.1, Vector3.new(0, 0.46, 0.04), GOLD, Metal),
+		box("Clamp", Vector3.new(0.5, 0.1, 0.36), CFrame.new(0, 0.7, 0.02), GOLD_BRIGHT, Metal),
+		-- Textured dark-amber root socket
+		box("RootBase", Vector3.new(0.44, 0.52, 0.34), CFrame.new(0, 0.92, 0.04) * CFrame.Angles(rad(-8), 0, 0), Color3.fromHex("6B4D2E"), Enum.Material.Slate),
+		box("RootRidge", Vector3.new(0.48, 0.14, 0.38), CFrame.new(0, 1.18, 0.07) * CFrame.Angles(rad(-8), 0, 0), Color3.fromHex("8A6740"), Enum.Material.Sandstone),
+		-- Smoothly sweeping curved enamel dagger blade
+		box("BladeLow", Vector3.new(0.36, 0.52, 0.28), CFrame.new(0, 1.44, 0.06) * CFrame.Angles(rad(-10), 0, 0), Color3.fromHex("EAE0C8")),
+		box("BladeMid", Vector3.new(0.28, 0.52, 0.23), CFrame.new(0, 1.84, 0.14) * CFrame.Angles(rad(-20), 0, 0), Color3.fromHex("F3ECD9")),
+		wedge("BladeUpper", Vector3.new(0.22, 0.48, 0.2), CFrame.new(0, 2.2, 0.28) * CFrame.Angles(rad(-30), 0, 0), Color3.fromHex("FAF5E8")),
+		wedge("CrownTip", Vector3.new(0.14, 0.44, 0.16), CFrame.new(0, 2.52, 0.46) * CFrame.Angles(rad(-42), 0, 0), Color3.fromHex("FFFDF6")),
+		rod("SerrationEdge", Vector3.new(0, 1.24, 0.21), Vector3.new(0, 2.38, 0.42), 0.045, Color3.fromHex("8C7554")),
+	},
 
-	-- Космос (блок 2)
+	-- High-contrast faceted iron-nickel meteorite with silver-metallic ribs & glowing thermal veins
 	Meteorite = {
-		{ name = "Stand", size = Vector3.new(0.3, 1.4, 1.4), offset = CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, rad(90)), color = STAND, material = Metal, shape = Enum.PartType.Cylinder },
-		vcyl("StandRing", 0.06, 1.46, Vector3.new(0, 0.31, 0), GOLD, Metal),
-		{ name = "Prong", size = Vector3.new(0.1, 0.8, 0.1), offset = CFrame.new(0.45, 0.6, 0) * CFrame.Angles(0, 0, rad(-15)), color = GOLD, material = Metal },
-		{ name = "Prong", size = Vector3.new(0.1, 0.8, 0.1), offset = CFrame.new(-0.25, 0.6, 0.4) * CFrame.Angles(rad(15), 0, rad(10)), color = GOLD, material = Metal },
-		{ name = "Prong", size = Vector3.new(0.1, 0.8, 0.1), offset = CFrame.new(-0.25, 0.6, -0.4) * CFrame.Angles(rad(-15), 0, rad(10)), color = GOLD, material = Metal },
-		{ name = "Rock", size = Vector3.new(1.3, 1.3, 1.3), offset = CFrame.new(0, 1.3, 0), color = Color3.fromHex("3B3530"), material = Enum.Material.Basalt, shape = Enum.PartType.Ball },
-		{ name = "Rock", size = Vector3.new(0.9, 0.9, 0.9), offset = CFrame.new(0.42, 1.6, 0.2), color = Color3.fromHex("4A403A"), material = Enum.Material.Slate, shape = Enum.PartType.Ball },
-		{ name = "Rock", size = Vector3.new(0.8, 0.8, 0.8), offset = CFrame.new(-0.36, 1.1, -0.25), color = Color3.fromHex("2F2925"), material = Enum.Material.Basalt, shape = Enum.PartType.Ball },
-		ball("Crater", 0.24, Vector3.new(0.12, 1.62, -0.56), Color3.fromHex("1E1A17"), Enum.Material.Basalt),
-		ball("Crater", 0.2, Vector3.new(-0.62, 1.32, -0.3), Color3.fromHex("1E1A17"), Enum.Material.Basalt),
-		ball("Crater", 0.18, Vector3.new(0.6, 1.05, -0.32), Color3.fromHex("1E1A17"), Enum.Material.Basalt),
-		{ name = "Glow", size = Vector3.new(0.08, 0.55, 0.06), offset = CFrame.new(0.3, 1.25, -0.6) * CFrame.Angles(0, 0, rad(25)), color = Color3.fromHex("FF8A3D"), material = Neon },
-		{ name = "Glow", size = Vector3.new(0.08, 0.45, 0.06), offset = CFrame.new(-0.45, 1.5, 0.45) * CFrame.Angles(0, rad(40), rad(-30)), color = Color3.fromHex("FF8A3D"), material = Neon },
-		{ name = "Glow", size = Vector3.new(0.06, 0.35, 0.06), offset = CFrame.new(0.6, 1.75, 0.1) * CFrame.Angles(0, 0, rad(-40)), color = Color3.fromHex("FFC24A"), material = Neon },
-		{ name = "Glow", size = Vector3.new(0.06, 0.4, 0.06), offset = CFrame.new(-0.15, 0.85, -0.5) * CFrame.Angles(rad(20), 0, rad(60)), color = Color3.fromHex("FF8A3D"), material = Neon },
+		vcyl("Stand", 0.24, 1.42, Vector3.new(0, 0.12, 0), Color3.fromHex("2B2F3A"), Metal),
+		vcyl("StandRing", 0.06, 1.48, Vector3.new(0, 0.26, 0), GOLD, Metal),
+		box("Plaque", Vector3.new(0.7, 0.14, 0.05), CFrame.new(0, 0.12, -0.72), GOLD_BRIGHT, Metal),
+		rod("Prong", Vector3.new(0.46, 0.24, 0), Vector3.new(0.24, 0.88, 0), 0.08, GOLD, Metal),
+		rod("Prong", Vector3.new(-0.24, 0.24, 0.42), Vector3.new(-0.14, 0.88, 0.24), 0.08, GOLD, Metal),
+		rod("Prong", Vector3.new(-0.24, 0.24, -0.42), Vector3.new(-0.14, 0.88, -0.24), 0.08, GOLD, Metal),
+		{ name = "Rock", size = Vector3.new(1.18, 1.06, 1.12), offset = CFrame.new(0, 1.24, 0) * CFrame.Angles(rad(18), rad(24), rad(-12)), color = Color3.fromHex("3E434E"), material = Enum.Material.Basalt },
+		wedge("FacetT", Vector3.new(1.0, 0.56, 0.92), CFrame.new(0.06, 1.88, 0.04) * CFrame.Angles(0, rad(32), rad(8)), Color3.fromHex("555B68"), Enum.Material.Basalt),
+		wedge("FacetL", Vector3.new(0.64, 0.72, 0.78), CFrame.new(-0.52, 1.24, -0.14) * CFrame.Angles(rad(12), rad(-75), rad(-15)), Color3.fromHex("323640"), Enum.Material.Basalt),
+		wedge("FacetR", Vector3.new(0.62, 0.68, 0.74), CFrame.new(0.52, 1.18, 0.18) * CFrame.Angles(rad(-18), rad(80), rad(14)), Color3.fromHex("4B515E"), Enum.Material.Basalt),
+		ball("Regmaglypt1", 0.34, Vector3.new(0.18, 1.45, -0.48), Color3.fromHex("20232B"), Enum.Material.Basalt),
+		ball("Regmaglypt2", 0.3, Vector3.new(-0.46, 1.15, -0.34), Color3.fromHex("20232B"), Enum.Material.Basalt),
+		ball("Regmaglypt3", 0.28, Vector3.new(0.44, 0.98, 0.32), Color3.fromHex("20232B"), Enum.Material.Basalt),
+		box("NickelRib1", Vector3.new(0.12, 0.72, 0.12), CFrame.new(-0.18, 1.38, -0.5) * CFrame.Angles(rad(10), 0, rad(34)), Color3.fromHex("8A94A6"), Metal),
+		box("NickelRib2", Vector3.new(0.11, 0.64, 0.11), CFrame.new(0.32, 1.26, -0.45) * CFrame.Angles(rad(-12), rad(18), rad(-28)), Color3.fromHex("8A94A6"), Metal),
+		box("Vein1", Vector3.new(0.08, 0.56, 0.08), CFrame.new(0.2, 1.44, -0.53) * CFrame.Angles(0, 0, rad(32)), Color3.fromHex("FF8A3D"), Neon),
+		box("Vein2", Vector3.new(0.08, 0.46, 0.08), CFrame.new(-0.32, 1.02, -0.48) * CFrame.Angles(0, 0, rad(-40)), Color3.fromHex("FFB44C"), Neon),
 	},
 
 	AstronautHelmet = {
-		{ name = "Collar", size = Vector3.new(0.35, 1.55, 1.55), offset = CFrame.new(0, 0.18, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("A9B0BC"), material = Metal, shape = Enum.PartType.Cylinder },
-		vcyl("CollarRing", 0.1, 1.62, Vector3.new(0, 0.38, 0), Color3.fromHex("2E6FD8"), Metal),
-		disc("ValveRed", 0.16, 0.24, Vector3.new(-0.38, 0.22, -0.74), Color3.fromHex("E63946"), Metal),
-		disc("ValveBlue", 0.16, 0.24, Vector3.new(0.38, 0.22, -0.74), Color3.fromHex("2E6FD8"), Metal),
-		{ name = "Helmet", size = Vector3.new(1.6, 1.6, 1.6), offset = CFrame.new(0, 1.15, 0), color = Color3.fromHex("F2F4F7"), shape = Enum.PartType.Ball },
-		{ name = "Visor", size = Vector3.new(1.15, 0.85, 0.5), offset = CFrame.new(0, 1.22, -0.6), color = GOLD, material = Metal, sphere = true, reflectance = 0.45 },
-		{ name = "VisorRim", size = Vector3.new(1.3, 0.14, 0.2), offset = CFrame.new(0, 1.7, -0.58), color = Color3.fromHex("A9B0BC"), material = Metal },
-		{ name = "Lamp", size = Vector3.new(0.26, 0.26, 0.26), offset = CFrame.new(0.55, 1.72, -0.42), color = Color3.fromHex("FFFFFF"), material = Neon, shape = Enum.PartType.Ball },
-		ball("LampL", 0.26, Vector3.new(-0.55, 1.72, -0.42), Color3.fromHex("FFFFFF"), Neon),
-		{ name = "CommL", size = Vector3.new(0.15, 0.42, 0.42), offset = CFrame.new(-0.8, 1.15, 0), color = Color3.fromHex("A9B0BC"), material = Metal, shape = Enum.PartType.Cylinder },
-		{ name = "Antenna", size = Vector3.new(0.06, 0.6, 0.06), offset = CFrame.new(-0.45, 2.05, 0.25), color = Color3.fromHex("A9B0BC"), material = Metal },
-		ball("AntennaTip", 0.12, Vector3.new(-0.45, 2.36, 0.25), Color3.fromHex("E63946"), Neon),
-		{ name = "Patch", size = Vector3.new(0.06, 0.3, 0.45), offset = CFrame.new(0.79, 1.15, 0.12), color = Color3.fromHex("2E6FD8") },
-		{ name = "PatchStripe", size = Vector3.new(0.07, 0.08, 0.45), offset = CFrame.new(0.8, 1.15, 0.12), color = Color3.fromHex("E63946") },
+		vcyl("Collar", 0.28, 1.46, Vector3.new(0, 0.14, 0), Color3.fromHex("2B3240"), Metal),
+		vcyl("CollarRing", 0.12, 1.56, Vector3.new(0, 0.34, 0), Color3.fromHex("D6323F"), Metal),
+		disc("ValveRed", 0.14, 0.22, Vector3.new(-0.36, 0.18, -0.7), Color3.fromHex("E63946"), Metal),
+		disc("ValveBlue", 0.14, 0.22, Vector3.new(0.36, 0.18, -0.7), Color3.fromHex("2CE6D8"), Metal),
+		{ name = "Helmet", size = Vector3.new(1.56, 1.56, 1.56), offset = CFrame.new(0, 1.15, 0), color = Color3.fromHex("F4F6FA") , shape = Enum.PartType.Ball },
+		-- Высококонтрастный золотой солнцезащитный визор в тёмной утопленной рамке
+		{ name = "VisorTrack", size = Vector3.new(1.3, 0.94, 0.56), offset = CFrame.new(0, 1.2, -0.54), color = Color3.fromHex("151B28"), material = Metal, sphere = true },
+		{ name = "Visor", size = Vector3.new(1.16, 0.78, 0.62), offset = CFrame.new(0, 1.18, -0.59), color = Color3.fromHex("F5B82E"), material = Metal, sphere = true, reflectance = 0.58 },
+		{ name = "VisorShield", size = Vector3.new(1.34, 0.24, 0.48), offset = CFrame.new(0, 1.66, -0.48) * CFrame.Angles(rad(18), 0, 0), color = Color3.fromHex("E6ECF4"), material = Enum.Material.SmoothPlastic, sphere = true },
+		ball("Lamp", 0.24, Vector3.new(0.64, 1.42, -0.34), Color3.fromHex("E8F8FF"), Neon),
+		ball("LampL", 0.24, Vector3.new(-0.64, 1.42, -0.34), Color3.fromHex("E8F8FF"), Neon),
+		{ name = "CommL", size = Vector3.new(0.14, 0.42, 0.42), offset = CFrame.new(-0.78, 1.15, 0), color = Color3.fromHex("8A94A6"), material = Metal, shape = Enum.PartType.Cylinder },
+		{ name = "CommR", size = Vector3.new(0.14, 0.42, 0.42), offset = CFrame.new(0.78, 1.15, 0), color = Color3.fromHex("8A94A6"), material = Metal, shape = Enum.PartType.Cylinder },
+		box("Antenna", Vector3.new(0.05, 0.62, 0.05), CFrame.new(-0.48, 2.02, 0.24), Color3.fromHex("A9B0BC"), Metal),
+		ball("AntennaTip", 0.12, Vector3.new(-0.48, 2.34, 0.24), RUBY, Neon),
 	},
 
 	RocketModel = join({
-		{ name = "Stand", size = Vector3.new(1.2, 0.2, 1.2), offset = CFrame.new(0, 0.1, 0), color = STAND, material = Metal },
-		vcyl("StandRing", 0.06, 1.0, Vector3.new(0, 0.21, 0), GOLD, Metal),
-		vcyl("Exhaust", 0.04, 0.42, Vector3.new(0, 0.23, 0), Color3.fromHex("FF8A3D"), Neon),
-		{ name = "Nozzle", size = Vector3.new(0.3, 0.5, 0.5), offset = CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("3A3F4B"), material = Metal, shape = Enum.PartType.Cylinder },
-		{ name = "Body", size = Vector3.new(1.6, 0.7, 0.7), offset = CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("F2F4F7"), shape = Enum.PartType.Cylinder },
-		{ name = "Band", size = Vector3.new(0.18, 0.74, 0.74), offset = CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0, rad(90)), color = RUBY, shape = Enum.PartType.Cylinder },
-		{ name = "Band", size = Vector3.new(0.14, 0.74, 0.74), offset = CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, rad(90)), color = RUBY, shape = Enum.PartType.Cylinder },
-		{ name = "Window", size = Vector3.new(0.08, 0.3, 0.3), offset = CFrame.new(0, 1.45, -0.36) * CFrame.Angles(0, rad(90), 0), color = Color3.fromHex("7FE7FF"), material = Neon, shape = Enum.PartType.Cylinder },
-		disc("WindowRim", 0.06, 0.38, Vector3.new(0, 1.45, -0.34), GOLD, Metal),
-		disc("Porthole", 0.08, 0.18, Vector3.new(0, 1.12, -0.36), Color3.fromHex("7FE7FF"), Neon),
-		{ name = "Nose", size = Vector3.new(0.4, 0.56, 0.56), offset = CFrame.new(0, 2.3, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("F2F4F7"), shape = Enum.PartType.Cylinder },
-		{ name = "Nose", size = Vector3.new(0.3, 0.36, 0.36), offset = CFrame.new(0, 2.63, 0) * CFrame.Angles(0, 0, rad(90)), color = Color3.fromHex("F2F4F7"), shape = Enum.PartType.Cylinder },
-		{ name = "Tip", size = Vector3.new(0.26, 0.26, 0.26), offset = CFrame.new(0, 2.86, 0), color = RUBY, shape = Enum.PartType.Ball },
-		{ name = "Fin", size = Vector3.new(0.1, 0.7, 0.45), offset = CFrame.new(0, 0.85, -0.55), color = RUBY, wedge = true },
-		{ name = "Fin", size = Vector3.new(0.1, 0.7, 0.45), offset = CFrame.Angles(0, rad(120), 0) * CFrame.new(0, 0.85, -0.55), color = RUBY, wedge = true },
-		{ name = "Fin", size = Vector3.new(0.1, 0.7, 0.45), offset = CFrame.Angles(0, rad(240), 0) * CFrame.new(0, 0.85, -0.55), color = RUBY, wedge = true },
-	}, around(3, 0.46, 0.85, math.pi / 3, function(p)
-		-- Боковые ускорители между крыльями
-		return vcyl("Booster", 0.9, 0.22, p, Color3.fromHex("F2F4F7"))
-	end), around(3, 0.46, 1.3, math.pi / 3, function(p)
-		return ball("BoosterTip", 0.22, p, RUBY)
+		vcyl("Stand", 0.18, 1.38, Vector3.new(0, 0.09, 0), Color3.fromHex("232A40"), Metal),
+		vcyl("StandRing", 0.06, 1.24, Vector3.new(0, 0.2, 0), GOLD, Metal),
+		vcyl("Exhaust", 0.05, 0.44, Vector3.new(0, 0.22, 0), Color3.fromHex("FF8A3D"), Neon),
+		-- Ступень 1 с чёрно-белой шахматной полосой и 3 соплами
+		vcyl("Stage1", 1.18, 0.72, Vector3.new(0, 1.0, 0), Color3.fromHex("F4F6FA")),
+		vcyl("Stage1Band", 0.16, 0.74, Vector3.new(0, 0.56, 0), Color3.fromHex("1A1F2C")),
+		box("RollStripe1", Vector3.new(0.24, 0.48, 0.75), CFrame.new(0, 1.16, 0), Color3.fromHex("1A1F2C")),
+		box("RollStripe2", Vector3.new(0.75, 0.48, 0.24), CFrame.new(0, 1.16, 0), Color3.fromHex("1A1F2C")),
+		-- Межступенчатое тёмное кольцо, Ступень 2, обтекатель и башня спасения
+		vcyl("Interstage", 0.18, 0.64, Vector3.new(0, 1.66, 0), Color3.fromHex("2B3240"), Metal),
+		vcyl("Stage2", 0.68, 0.56, Vector3.new(0, 2.08, 0), Color3.fromHex("F4F6FA")),
+		vcyl("MissionBand", 0.12, 0.58, Vector3.new(0, 1.92, 0), RUBY),
+		disc("Porthole", 0.06, 0.22, Vector3.new(0, 2.2, -0.28), Color3.fromHex("5AE5FF"), Neon),
+		vcyl("Capsule", 0.34, 0.42, Vector3.new(0, 2.56, 0), Color3.fromHex("243B6B"), Metal),
+		vcyl("NoseCone", 0.24, 0.26, Vector3.new(0, 2.82, 0), Color3.fromHex("F4F6FA")),
+		vcyl("EscapeTower", 0.34, 0.08, Vector3.new(0, 3.08, 0), RUBY, Metal),
+		ball("Tip", 0.16, Vector3.new(0, 3.26, 0), GOLD_BRIGHT, Metal),
+	}, around(4, 0.46, 0.66, math.pi / 4, function(p, outward)
+		return wedge("Fin", Vector3.new(0.08, 0.66, 0.42), CFrame.lookAt(p, p + outward) * CFrame.Angles(0, math.pi, 0), RUBY)
+	end), around(3, 0.22, 0.34, 0, function(p)
+		return vcyl("Nozzle", 0.24, 0.22, p, Color3.fromHex("3A3F4B"), Metal)
 	end)),
 
-	MoonRock = {
-		{ name = "Base", size = Vector3.new(0.3, 1.3, 1.3), offset = CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, rad(90)), color = NAVY, shape = Enum.PartType.Cylinder },
-		{ name = "Ring", size = Vector3.new(0.08, 1.36, 1.36), offset = CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, rad(90)), color = GOLD, material = Metal, shape = Enum.PartType.Cylinder },
-		vcyl("LedRing", 0.05, 1.16, Vector3.new(0, 0.34, 0), Color3.fromHex("7FE7FF"), Neon),
-		{ name = "Rock", size = Vector3.new(0.8, 0.8, 0.8), offset = CFrame.new(0, 0.72, 0), color = Color3.fromHex("A7A9AC"), material = Enum.Material.Slate, shape = Enum.PartType.Ball },
-		{ name = "Rock", size = Vector3.new(0.5, 0.5, 0.5), offset = CFrame.new(0.25, 0.86, 0.15), color = Color3.fromHex("8E9094"), material = Enum.Material.Slate, shape = Enum.PartType.Ball },
-		ball("Rock", 0.3, Vector3.new(-0.28, 0.5, 0.18), Color3.fromHex("BDBFC2"), Enum.Material.Slate),
-		box("FlagPole", Vector3.new(0.03, 0.5, 0.03), CFrame.new(0.3, 0.85, -0.22), Color3.fromHex("A9B0BC"), Metal),
-		box("Flag", Vector3.new(0.2, 0.12, 0.02), CFrame.new(0.4, 1.04, -0.22), Color3.fromHex("2E6FD8")),
-		{ name = "Dome", size = Vector3.new(1.15, 1.45, 1.15), offset = CFrame.new(0, 0.98, 0), color = Color3.fromHex("BFE3F2"), material = Enum.Material.Glass, transparency = 0.75, sphere = true },
-		ball("DomeKnob", 0.16, Vector3.new(0, 1.74, 0), GOLD, Metal),
-		{ name = "Label", size = Vector3.new(0.6, 0.14, 0.05), offset = CFrame.new(0, 0.16, -0.66), color = GOLD, material = Metal },
-	},
+	MoonRock = join({
+		vcyl("Base", 0.24, 1.44, Vector3.new(0, 0.12, 0), Color3.fromHex("232A40"), Metal),
+		vcyl("Ring", 0.07, 1.5, Vector3.new(0, 0.26, 0), GOLD, Metal),
+		vcyl("LedRing", 0.05, 1.24, Vector3.new(0, 0.3, 0), Color3.fromHex("2CE6D8"), Neon),
+		box("Plaque", Vector3.new(0.66, 0.14, 0.05), CFrame.new(0, 0.13, -0.72), GOLD_BRIGHT, Metal),
+		-- Пористый кратерный лунный базальт на трёх лапках-зажимах
+		{ name = "Rock", size = Vector3.new(1.06, 0.88, 0.98), offset = CFrame.new(0, 0.86, 0), color = Color3.fromHex("9A9FA8"), material = Enum.Material.Slate, sphere = true },
+		{ name = "RockLobe", size = Vector3.new(0.72, 0.62, 0.66), offset = CFrame.new(-0.34, 0.98, 0.16), color = Color3.fromHex("7E838C"), material = Enum.Material.Slate, sphere = true },
+		{ name = "RockRidge", size = Vector3.new(0.68, 0.52, 0.62), offset = CFrame.new(0.32, 0.72, -0.18), color = Color3.fromHex("B2B6BE"), material = Enum.Material.Slate, sphere = true },
+		-- Кратеры с тёмной воронкой и светлым валом
+		ball("Crater1", 0.26, Vector3.new(-0.08, 1.06, -0.42), Color3.fromHex("3F444E"), Enum.Material.Slate),
+		ball("Crater2", 0.22, Vector3.new(0.34, 0.88, -0.36), Color3.fromHex("3F444E"), Enum.Material.Slate),
+		ball("Crater3", 0.24, Vector3.new(-0.42, 0.94, -0.24), Color3.fromHex("3F444E"), Enum.Material.Slate),
+		ball("Crater4", 0.2, Vector3.new(0.16, 1.24, 0.08), Color3.fromHex("3F444E"), Enum.Material.Slate),
+		ball("Crater5", 0.18, Vector3.new(-0.14, 0.72, -0.44), Color3.fromHex("3F444E"), Enum.Material.Slate),
+		ball("Speck1", 0.1, Vector3.new(0.12, 0.96, -0.48), Color3.fromHex("E2E6EC"), Enum.Material.Slate),
+		ball("Speck2", 0.09, Vector3.new(-0.24, 1.18, -0.32), Color3.fromHex("E2E6EC"), Enum.Material.Slate),
+	}, around(3, 0.42, 0.34, 0, function(p)
+		return rod("ClampProng", Vector3.new(p.X, 0.3, p.Z), Vector3.new(p.X * 1.12, 0.76, p.Z * 1.12), 0.06, Color3.fromHex("A9B0BC"), Metal)
+	end)),
 
 	Lion = Art.lion(),
 }

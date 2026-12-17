@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -45,7 +46,9 @@ local baseShadows: { [Light]: boolean } = {}
 local lamps: { FlickerLamp } = {}
 local registeredLights: { [Light]: boolean } = {}
 local chandelierByCore: { [BasePart]: FlickerLamp } = {}
-local moonLights: { Light } = {}
+local moonLights: { SpotLight } = {}
+local moonLightBase: { [SpotLight]: number } = {}
+local moonTweens: { [SpotLight]: Tween } = {}
 local dustEmitters: { ParticleEmitter } = {}
 local windowGlasses: { WindowGlass } = {}
 local processedSources: { [BasePart]: boolean } = {}
@@ -126,12 +129,13 @@ local function buildWindowMoonlight(windowPart: BasePart)
 	spot.Name = "MoonSpot"
 	spot.Face = Enum.NormalId.Front
 	spot.Color = MoonCfg.Color
-	spot.Brightness = MoonCfg.WindowSpotBrightness
+	spot.Brightness = if isNight() then MoonCfg.WindowSpotBrightness else 0
 	spot.Range = MoonCfg.WindowSpotRange
 	spot.Angle = MoonCfg.WindowSpotAngle
 	spot.Shadows = false
 	spot.Enabled = isNight()
 	spot.Parent = beamPart
+	moonLightBase[spot] = MoonCfg.WindowSpotBrightness
 	table.insert(moonLights, spot)
 
 	local dustCF = windowPart.CFrame * CFrame.new(0, -5, -10)
@@ -160,12 +164,13 @@ local function buildSkylightMoonlight(glass: BasePart)
 		spot.Name = "MoonSpot"
 		spot.Face = Enum.NormalId.Bottom
 		spot.Color = MoonCfg.Color
-		spot.Brightness = MoonCfg.SkylightSpotBrightness
+		spot.Brightness = if isNight() then MoonCfg.SkylightSpotBrightness else 0
 		spot.Range = MoonCfg.SkylightSpotRange
 		spot.Angle = MoonCfg.SkylightSpotAngle
 		spot.Shadows = false
 		spot.Enabled = isNight()
 		spot.Parent = beamPart
+		moonLightBase[spot] = MoonCfg.SkylightSpotBrightness
 		table.insert(moonLights, spot)
 	end
 
@@ -184,7 +189,7 @@ local function findNearbyChandelierBulbs(core: BasePart): { BasePart }
 	end
 	local origin = core.Position
 	for _, child in parent:GetChildren() do
-		if child:IsA("BasePart") and child.Name == "Bulb" and (child.Position - origin).Magnitude <= 3.5 then
+		if child:IsA("BasePart") and child.Name == "Bulb" and (child.Position - origin).Magnitude <= 8.0 then
 			table.insert(parts, child)
 		end
 	end
@@ -259,7 +264,7 @@ local function onMapDescendant(inst: Instance)
 			buildSkylightMoonlight(inst)
 		elseif inst.Name == "Bulb" then
 			for core, entry in chandelierByCore do
-				if core.Parent == inst.Parent and (inst.Position - core.Position).Magnitude <= 3.5 then
+				if core.Parent == inst.Parent and (inst.Position - core.Position).Magnitude <= 8.0 then
 					if not table.find(entry.parts, inst) then
 						table.insert(entry.parts, inst)
 					end
@@ -319,9 +324,30 @@ local function refreshMood()
 		flickerGen += 1
 	end
 
+	local moonDuration = Config.Lighting.TransitionSeconds or Config.Lighting.AtmosphereTweenSeconds or 1.8
+	local moonInfo = TweenInfo.new(moonDuration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	for _, spot in moonLights do
 		if spot.Parent then
-			spot.Enabled = night
+			if moonTweens[spot] then
+				moonTweens[spot]:Cancel()
+				moonTweens[spot] = nil
+			end
+			local baseBrightness = moonLightBase[spot] or spot.Brightness
+			local targetBrightness = if night then baseBrightness else 0
+			if night then
+				spot.Enabled = true
+			end
+			local tween = TweenService:Create(spot, moonInfo, { Brightness = targetBrightness })
+			moonTweens[spot] = tween
+			tween.Completed:Connect(function()
+				if moonTweens[spot] == tween then
+					moonTweens[spot] = nil
+				end
+				if not night and not isNight() and spot.Parent then
+					spot.Enabled = false
+				end
+			end)
+			tween:Play()
 		end
 	end
 
