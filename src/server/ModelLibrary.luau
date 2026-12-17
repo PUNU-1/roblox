@@ -313,4 +313,146 @@ function ModelLibrary.weldTo(instance: PVInstance, target: BasePart, cframe: CFr
 	end)
 end
 
+export type BodyStyleOptions = {
+	skin: Color3,
+	torsoMaterial: Enum.Material?,
+	legMaterial: Enum.Material?,
+	shortSleeves: boolean?,
+	sleeveless: boolean?,
+	faceStyle: string?,
+	hairColor: Color3?,
+	beard: boolean?,
+	hideBrows: boolean?,
+}
+
+local function makeFacePart(parent: Instance, name: string, pos: UDim2, size: UDim2, color: Color3, z: number, radius: number?, rot: number?, transparency: number?): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = pos
+	frame.Size = size
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = transparency or 0
+	frame.BorderSizePixel = 0
+	frame.ZIndex = z
+	if rot then
+		frame.Rotation = rot
+	end
+	if radius and radius > 0 then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(radius, 0)
+		corner.Parent = frame
+	end
+	frame.Parent = parent
+	return frame
+end
+
+local function applyCustomFace(head: BasePart, options: BodyStyleOptions)
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") or child.Name == "CustomFace" then
+			child:Destroy()
+		end
+	end
+	local style = options.faceStyle or "friendly"
+	if style == "none" then
+		return
+	end
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "CustomFace"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(128, 128)
+	gui.LightInfluence = 0.85
+	gui.Parent = head
+
+	local hair = options.hairColor or Color3.fromRGB(40, 30, 22)
+	local irisColor = if style == "stern" then Color3.fromRGB(30, 34, 42) else Color3.fromRGB(38, 52, 68)
+
+	-- Eyes with sclera, iris, pupil and specular catchlight
+	for _, sx in { -1, 1 } do
+		local cx = 0.5 + sx * 0.165
+		local eyeH = if style == "stern" then 0.11 else 0.13
+		makeFacePart(gui, "Sclera", UDim2.fromScale(cx, 0.44), UDim2.fromScale(0.145, eyeH), Color3.fromRGB(248, 248, 250), 2, 0.5)
+		makeFacePart(gui, "Iris", UDim2.fromScale(cx, 0.445), UDim2.fromScale(0.088, eyeH * 0.82), irisColor, 3, 0.5)
+		makeFacePart(gui, "Pupil", UDim2.fromScale(cx, 0.445), UDim2.fromScale(0.048, eyeH * 0.48), Color3.fromRGB(16, 18, 24), 4, 0.5)
+		makeFacePart(gui, "Glint", UDim2.fromScale(cx - 0.018, 0.425), UDim2.fromScale(0.022, 0.022), Color3.new(1, 1, 1), 5, 0.5)
+	end
+
+	-- Expressive eyebrows
+	if not options.hideBrows then
+		local browRot = if style == "stern" then 13 elseif style == "focused" then 4 else -5
+		local browY = if style == "stern" then 0.345 else 0.33
+		local browH = if style == "stern" then 0.044 else 0.032
+		makeFacePart(gui, "BrowL", UDim2.fromScale(0.335, browY), UDim2.fromScale(0.17, browH), hair, 4, 0.4, browRot)
+		makeFacePart(gui, "BrowR", UDim2.fromScale(0.665, browY), UDim2.fromScale(0.17, browH), hair, 4, 0.4, -browRot)
+	end
+
+	-- Subtle nose bridge shadow
+	local noseTone = options.skin:Lerp(Color3.new(0, 0, 0), 0.17)
+	makeFacePart(gui, "Nose", UDim2.fromScale(0.5, 0.555), UDim2.fromScale(0.055, 0.095), noseTone, 2, 0.5)
+
+	-- Optional trimmed beard / stubble
+	if options.beard then
+		local stubble = hair:Lerp(options.skin, 0.32)
+		makeFacePart(gui, "Beard", UDim2.fromScale(0.5, 0.785), UDim2.fromScale(0.56, 0.24), stubble, 1, 0.32, nil, 0.22)
+		makeFacePart(gui, "ChinPatch", UDim2.fromScale(0.5, 0.72), UDim2.fromScale(0.24, 0.08), options.skin, 2, 0.4, nil, 0.15)
+	end
+
+	-- Natural mouth
+	if style == "friendly" or style == "vendor" then
+		local lip = Color3.fromRGB(152, 82, 76)
+		makeFacePart(gui, "Smile", UDim2.fromScale(0.5, 0.705), UDim2.fromScale(0.21, 0.058), lip, 3, 0.5)
+		makeFacePart(gui, "SmileCut", UDim2.fromScale(0.5, 0.688), UDim2.fromScale(0.18, 0.036), options.skin, 4, 0.5)
+	elseif style == "focused" then
+		makeFacePart(gui, "Mouth", UDim2.fromScale(0.5, 0.705), UDim2.fromScale(0.16, 0.026), Color3.fromRGB(122, 68, 64), 3, 0.4)
+	else
+		makeFacePart(gui, "Mouth", UDim2.fromScale(0.5, 0.715), UDim2.fromScale(0.18, 0.028), Color3.fromRGB(92, 52, 50), 3, 0.3, -3)
+	end
+end
+
+-- Applies realistic material separation (skin vs fabric vs leather) and replaces default Roblox smiley decals.
+function ModelLibrary.styleHumanBody(model: Model, options: BodyStyleOptions)
+	local torsoMat = options.torsoMaterial or Enum.Material.Fabric
+	local legMat = options.legMaterial or Enum.Material.Fabric
+	local short = options.shortSleeves == true
+	local sleeveless = options.sleeveless == true
+
+	for _, child in model:GetChildren() do
+		if not child:IsA("BasePart") then
+			continue
+		end
+		local n = child.Name
+		if n == "Head" or n == "LeftHand" or n == "RightHand" then
+			child.Color = options.skin
+			child.Material = Enum.Material.SmoothPlastic
+		elseif n == "LeftLowerArm" or n == "RightLowerArm" then
+			if short or sleeveless then
+				child.Color = options.skin
+				child.Material = Enum.Material.SmoothPlastic
+			else
+				child.Material = torsoMat
+			end
+		elseif n == "LeftUpperArm" or n == "RightUpperArm" then
+			if sleeveless then
+				child.Color = options.skin
+				child.Material = Enum.Material.SmoothPlastic
+			else
+				child.Material = torsoMat
+			end
+		elseif n == "UpperTorso" or n == "LowerTorso" then
+			child.Material = torsoMat
+		elseif n == "LeftUpperLeg" or n == "RightUpperLeg" or n == "LeftLowerLeg" or n == "RightLowerLeg" then
+			child.Material = legMat
+		elseif n == "LeftFoot" or n == "RightFoot" then
+			child.Material = Enum.Material.Leather
+		end
+	end
+
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		applyCustomFace(head, options)
+	end
+end
+
 return ModelLibrary

@@ -1092,7 +1092,18 @@ end
 local function buildRobber(role: string, gun: string?): Model?
 	local colors = (Settings.Colors :: any)[role]
 	local skin = Settings.Colors.Skin
-	local model = ThiefKinds.rig({ head = skin, torso = colors.Shirt, arms = colors.Shirt, legs = colors.Pants })
+	local model = ThiefKinds.rig({
+		head = skin,
+		torso = colors.Shirt,
+		arms = colors.Shirt,
+		legs = colors.Pants,
+		scale = 1.03,
+		bodyType = 0.76,
+		proportion = 0.80,
+		headScale = 0.91,
+		skin = skin,
+		faceStyle = "none",
+	})
 	if not model then
 		return nil
 	end

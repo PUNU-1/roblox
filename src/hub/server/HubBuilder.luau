@@ -1039,11 +1039,22 @@ local function buildVendorNpc(parent: Instance, spec: StallSpec, cframe: CFrame)
 	desc.RightArmColor = spec.shirt
 	desc.LeftLegColor = NAVY_DARK
 	desc.RightLegColor = NAVY_DARK
+	desc.BodyTypeScale = 0.72
+	desc.ProportionScale = 0.76
+	desc.HeadScale = 0.92
 	local rig = ModelLibrary.createRig(desc)
 	desc:Destroy()
 
 	if rig then
 		rig.Name = "VendorNpc"
+		ModelLibrary.styleHumanBody(rig, {
+			skin = spec.skin,
+			torsoMaterial = Enum.Material.Fabric,
+			legMaterial = Enum.Material.Fabric,
+			shortSleeves = false,
+			faceStyle = "vendor",
+			hairColor = Color3.fromHex("2B1C11"),
+		})
 		local humanoid = rig:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -1065,15 +1076,24 @@ local function buildVendorNpc(parent: Instance, spec: StallSpec, cframe: CFrame)
 		local box,extent=rig:GetBoundingBox()
 		local lift=rig:GetPivot().Position.Y-box.Position.Y+extent.Y/2
 		rig:PivotTo(cframe*CFrame.new(0,lift,0))
-		-- Козырёк продавца и бейдж
+		-- Vendor cap with visor brim, hair, shop apron and brass name badge
 		local head = rig:FindFirstChild("Head")
 		if head and head:IsA("BasePart") then
-			local cap = partIn(rig, "VendorCap", Vector3.new(1.3, 0.35, 1.35), head.CFrame * CFrame.new(0, 0.55, -0.05), spec.accent, Enum.Material.Fabric, { collide = false, query = false })
-			cap.Anchored = false
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = head
-			weld.Part1 = cap
-			weld.Parent = cap
+			ModelLibrary.attachTo(rig, "Head", "vendor_headgear", {
+				{ name = "HairBack", size = Vector3.new(head.Size.X * 1.04, head.Size.Y * 0.56, head.Size.Z * 0.44), offset = CFrame.new(0, head.Size.Y * 0.04, head.Size.Z * 0.34), color = Color3.fromHex("2B1C11"), material = Enum.Material.Fabric },
+				{ name = "CapCrown", size = Vector3.new(head.Size.X * 1.08, head.Size.Y * 0.58, head.Size.Z * 1.08), offset = CFrame.new(0, head.Size.Y * 0.32, 0), color = spec.accent, material = Enum.Material.Fabric, sphere = true },
+				{ name = "CapVisor", size = Vector3.new(head.Size.X * 0.84, 0.09, head.Size.Z * 0.55), offset = CFrame.new(0, head.Size.Y * 0.16, -head.Size.Z * 0.7), color = spec.accent:Lerp(Color3.new(0, 0, 0), 0.22), material = Enum.Material.Fabric },
+				{ name = "CapLogo", size = Vector3.new(0.28, 0.16, 0.04), offset = CFrame.new(0, head.Size.Y * 0.38, -head.Size.Z * 0.54), color = GOLD, material = Enum.Material.Metal },
+			}, CFrame.identity)
+		end
+		local torso = rig:FindFirstChild("UpperTorso")
+		if torso and torso:IsA("BasePart") then
+			local t = torso.Size
+			ModelLibrary.attachTo(rig, "UpperTorso", "vendor_apron", {
+				{ name = "Apron", size = Vector3.new(t.X * 0.78, t.Y * 0.86, 0.06), offset = CFrame.new(0, -t.Y * 0.06, -t.Z * 0.52), color = NAVY_DARK, material = Enum.Material.Fabric },
+				{ name = "ApronTrim", size = Vector3.new(t.X * 0.78, 0.08, 0.07), offset = CFrame.new(0, t.Y * 0.34, -t.Z * 0.525), color = spec.accent, material = Enum.Material.Fabric },
+				{ name = "NameBadge", size = Vector3.new(0.36, 0.18, 0.04), offset = CFrame.new(t.X * 0.2, t.Y * 0.22, -t.Z * 0.56), color = GOLD, material = Enum.Material.Metal },
+			}, CFrame.identity)
 		end
 		rig.Parent = parent
 		return rig

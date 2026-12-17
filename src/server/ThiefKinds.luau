@@ -45,9 +45,17 @@ export type Look = {
 	legs: Color3,
 	scale: number?, -- общий размер (Громила крупнее)
 	width: number?, -- шире в плечах
+	bodyType: number?,
+	proportion: number?,
+	headScale: number?,
+	skin: Color3?,
+	faceStyle: string?,
+	torsoMaterial: Enum.Material?,
+	sleeveless: boolean?,
+	hideBrows: boolean?,
 }
 
--- Персонаж из HumanoidDescription с цветами и размерами.
+-- Персонаж из HumanoidDescription с реалистичными пропорциями, материалами и лицом.
 function ThiefKinds.rig(look: Look): Model?
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = look.head
@@ -58,11 +66,24 @@ function ThiefKinds.rig(look: Look): Model?
 	description.RightLegColor = look.legs
 	local scale = look.scale or 1
 	description.HeightScale = scale
-	description.HeadScale = scale
+	description.HeadScale = scale * (look.headScale or 0.91)
+	description.BodyTypeScale = look.bodyType or 0.74
+	description.ProportionScale = look.proportion or 0.78
 	description.DepthScale = scale * (look.width or 1)
 	description.WidthScale = scale * (look.width or 1)
 	local model = ModelLibrary.createRig(description)
 	description:Destroy()
+	if model then
+		ModelLibrary.styleHumanBody(model, {
+			skin = look.skin or look.head,
+			torsoMaterial = look.torsoMaterial or Enum.Material.Fabric,
+			legMaterial = Enum.Material.Fabric,
+			shortSleeves = false,
+			sleeveless = look.sleeveless,
+			faceStyle = look.faceStyle or "stern",
+			hideBrows = look.hideBrows,
+		})
+	end
 	return model
 end
 
@@ -166,11 +187,18 @@ local function boots(model: Model, name: string, color: Color3, sole: Color3)
 	end
 end
 
--- Глаза в прорезях маски: белок и чуть скошенный зрачок.
+-- Eyes inside mask slits: shadowed eye socket, upper eyelid brow, sclera, dark iris/pupil and catchlight glint.
 local function eyes(stub: { StubPart }, h: Vector3, y: number, z: number)
+	local socket = Color3.fromHex("1A1718")
+	local iris = Color3.fromHex("2A3340")
 	for _, side in { -1, 1 } do
-		table.insert(stub, part("Eye", Vector3.new(h.X * 0.17, h.Y * 0.14, 0.04), CFrame.new(side * h.X * 0.18, y, z), WHITE))
-		table.insert(stub, part("Pupil", Vector3.new(h.X * 0.08, h.Y * 0.09, 0.04), CFrame.new(side * h.X * 0.18 + h.X * 0.03, y - h.Y * 0.01, z - 0.02), DARK))
+		local x = side * h.X * 0.18
+		table.insert(stub, part("EyeSocket", Vector3.new(h.X * 0.21, h.Y * 0.17, 0.03), CFrame.new(x, y, z + 0.008), socket))
+		table.insert(stub, part("Eye", Vector3.new(h.X * 0.17, h.Y * 0.125, 0.04), CFrame.new(x, y - h.Y * 0.005, z), WHITE))
+		table.insert(stub, part("EyeLid", Vector3.new(h.X * 0.185, h.Y * 0.04, 0.046), CFrame.new(x, y + h.Y * 0.055, z - 0.006) * CFrame.Angles(0, 0, -side * 0.14), socket))
+		table.insert(stub, part("Iris", Vector3.new(h.X * 0.09, h.Y * 0.095, 0.042), CFrame.new(x + h.X * 0.02, y - h.Y * 0.01, z - 0.015), iris))
+		table.insert(stub, part("Pupil", Vector3.new(h.X * 0.052, h.Y * 0.06, 0.044), CFrame.new(x + h.X * 0.02, y - h.Y * 0.01, z - 0.022), DARK))
+		table.insert(stub, part("Glint", Vector3.new(h.X * 0.022, h.Y * 0.024, 0.046), CFrame.new(x + h.X * 0.005, y + h.Y * 0.012, z - 0.026), WHITE))
 	end
 end
 
@@ -180,7 +208,7 @@ end
 -- полосатая кофта с воротником, диагональный ремень с пряжкой, вместительная сумка с эмблемой «$» и отмычки.
 local function pickpocket(): Model?
 	local color = Config.ThiefTypes.Pickpocket.Color
-	local model = ThiefKinds.rig({ head = SKIN, torso = color, arms = color, legs = color })
+	local model = ThiefKinds.rig({ head = SKIN, torso = color, arms = color, legs = color, faceStyle = "none" })
 	if not model then
 		return nil
 	end
@@ -246,7 +274,7 @@ end
 -- большая красная монтировка со стальным крюком-гвоздодёром.
 local function breaker(): Model?
 	local color = Config.ThiefTypes.Breaker.Color
-	local model = ThiefKinds.rig({ head = SKIN, torso = color, arms = color, legs = color })
+	local model = ThiefKinds.rig({ head = SKIN, torso = color, arms = color, legs = color, faceStyle = "none" })
 	if not model then
 		return nil
 	end
@@ -308,7 +336,20 @@ end
 -- белая майка с толстой золотой цепью и медальоном, кожаный пояс и перчатки с металлическими заклёпками.
 local function brute(): Model?
 	local info = Config.ThiefTypes.Brute
-	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Shirt, arms = info.Skin, legs = info.Pants, scale = info.Scale, width = info.Width })
+	local model = ThiefKinds.rig({
+		head = info.Skin,
+		torso = info.Shirt,
+		arms = info.Skin,
+		legs = info.Pants,
+		scale = info.Scale,
+		width = info.Width,
+		bodyType = 0.58,
+		proportion = 0.62,
+		headScale = 0.88,
+		sleeveless = true,
+		faceStyle = "stern",
+		hideBrows = true,
+	})
 	if not model then
 		return nil
 	end
@@ -363,7 +404,16 @@ end
 -- тень на лице с узкими тусклыми глазами, толстовка с карманом-кенгуру, шнурками и нагрудным ремнём.
 local function shadow(): Model?
 	local info = Config.ThiefTypes.Shadow
-	local model = ThiefKinds.rig({ head = info.Color, torso = info.Hoodie, arms = info.Hoodie, legs = info.Color })
+	local model = ThiefKinds.rig({
+		head = info.Color,
+		torso = info.Hoodie,
+		arms = info.Hoodie,
+		legs = info.Color,
+		bodyType = 0.86,
+		proportion = 0.88,
+		headScale = 0.90,
+		faceStyle = "none",
+	})
 	if not model then
 		return nil
 	end
@@ -410,7 +460,17 @@ end
 -- синий джинсовый комбинезон с X-лямками и карманом, кованая кирка за спиной.
 local function miner(): Model?
 	local info = Config.ThiefTypes.Miner
-	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Overalls, arms = info.Shirt, legs = info.Overalls })
+	local model = ThiefKinds.rig({
+		head = info.Skin,
+		torso = info.Overalls,
+		arms = info.Shirt,
+		legs = info.Overalls,
+		bodyType = 0.68,
+		proportion = 0.72,
+		headScale = 0.91,
+		faceStyle = "focused",
+		hideBrows = true,
+	})
 	if not model then
 		return nil
 	end
@@ -491,7 +551,7 @@ end
 -- оранжевая страховочная обвязка с карабинами и бухтой верёвки, в руке присоска-стеклорез.
 local function glazier(): Model?
 	local info = Config.ThiefTypes.Glazier
-	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Suit, arms = info.Suit, legs = info.Suit })
+	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Suit, arms = info.Suit, legs = info.Suit, faceStyle = "none" })
 	if not model then
 		return nil
 	end
@@ -548,7 +608,7 @@ end
 -- полосой и нашивкой VOLT, тяжёлый пояс электрика с тестером и красные кусачки-болторез.
 local function cutter(): Model?
 	local info = Config.ThiefTypes.Cutter
-	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Coverall, arms = info.Coverall, legs = info.Coverall })
+	local model = ThiefKinds.rig({ head = info.Skin, torso = info.Coverall, arms = info.Coverall, legs = info.Coverall, faceStyle = "none" })
 	if not model then
 		return nil
 	end
@@ -680,6 +740,10 @@ local function mastermind(): Model?
 		legs = DARK,
 		scale = boss.Scale,
 		width = boss.Width,
+		bodyType = 0.85,
+		proportion = 0.88,
+		headScale = 0.90,
+		faceStyle = "none",
 	})
 	if not model then
 		return nil
